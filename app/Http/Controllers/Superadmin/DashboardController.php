@@ -48,7 +48,7 @@ class DashboardController extends Controller
         'commercial' => [
             'signup', 'signup_plan_changed', 'checkout_started', 'checkout_uncertain', 'checkout_expired', 'checkout_paid', 'checkout_paid_after_cancel', 'plan_canceled', 'plan_resumed', 'plan_ended', 'plan_refunded', 'plan_change_scheduled', 'plan_change_undone', 'plan_change_applied', 'payment_method_changed',
             'usage_started', 'usage_scheduled', 'usage_canceled', 'usage_declined', 'usage_forgiven', 'usage_waived', 'overage_on', 'overage_off', 'card_saved', 'card_removed',
-            'trial_started', 'trial_ended', 'trial_extended', 'free_ended', 'free_extended', 'suspended_overdue', 'reactivated_paid', 'reactivated_plan', 'coupon_redeemed', 'referral_*', 'marketing_spend_updated', 'marketing_click_ids', 'ad_tracking_changed', 'site_page_published',
+            'trial_started', 'trial_ended', 'trial_extended', 'free_ended', 'free_extended', 'suspended_overdue', 'reactivated_paid', 'reactivated_plan', 'coupon_redeemed', 'referral_*', 'marketing_spend_updated', 'marketing_click_ids', 'ad_tracking_changed', 'whatsapp_marketing_changed', 'site_page_published',
         ],
         'system' => [
             'system_*', 'setting_changed', 'channel_resumed', 'channel_disconnected', 'git_commit', 'git_push', 'git_pull', 'module_review_started', 'module_review_queued', 'module_review_canceled', 'module_review_dequeued', 'module_review_queue_cleared', 'host_hostname', 'host_dns', 'short_link_blocked', 'short_link_unblocked',

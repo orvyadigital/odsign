@@ -29,6 +29,7 @@ use App\Services\Sms\SmsProviders;
 use App\Services\Sms\SmsService;
 use App\Services\SystemInfo;
 use App\Services\WhatsApp\Qr\QrConnection;
+use App\Services\WhatsApp\WhatsAppMarketing;
 use App\Services\WhatsApp\WhatsAppService;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -130,6 +131,8 @@ Artisan::command('whatsapp:qr-check', function (QrConnection $qr) {
         $this->warn('O WAHA guarda as mensagens que passam por este número. Desconecte e conecte de novo em Superadmin › WhatsApp › Conexão: o que ele guardou sai, e nada mais fica.');
     }
 })->purpose('Confere o número do WhatsApp por QR Code');
+
+Artisan::command('whatsapp:marketing', fn (WhatsAppMarketing $marketing) => $this->info('Na fila: '.$marketing->run().'.'))->purpose('Marketing pelo WhatsApp: põe na fila o próximo lote das campanhas e automações');
 
 Artisan::command('billing:sms-reminders', function (BillingReminders $reminders) {
     $sent = $reminders->run();

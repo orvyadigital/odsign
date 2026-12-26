@@ -6,6 +6,7 @@ import AuthLayout from '@/Layouts/AuthLayout.vue';
 import SignupPreviewBar, { showStep } from '@/Components/Auth/SignupPreviewBar.vue';
 import UiAlert from '@/Components/ui/UiAlert.vue';
 import UiButton from '@/Components/ui/UiButton.vue';
+import UiCheckbox from '@/Components/ui/UiCheckbox.vue';
 import UiCodeInput from '@/Components/ui/UiCodeInput.vue';
 import UiInput from '@/Components/ui/UiInput.vue';
 import UiCodeSubmit from '@/Components/ui/UiCodeSubmit.vue';
@@ -43,6 +44,8 @@ const props = defineProps<{
     fromProfile?: boolean;
     /** Com o celular confirmado, a pessoa passa a entrar só com ele. */
     signsIn?: boolean;
+    /** Oferece as novidades pelo WhatsApp, com a caixa desmarcada (só com o marketing ligado). */
+    asksMarketing?: boolean;
     /** Pré-visualização do Superadmin: dados de exemplo, e os botões só levam à etapa seguinte. */
     preview?: boolean;
 }>();
@@ -50,7 +53,7 @@ const props = defineProps<{
 const phoneForm = useForm({ phone: props.changing ? '' : phoneFieldValue(props.phone), channel: (props.channel ?? 'whatsapp') as Channel, current_password: '' });
 const sentBy = computed(() => (props.via === 'sms' ? 'por SMS' : 'pelo WhatsApp'));
 const ChannelIcon = computed(() => (props.via === 'sms' ? Sms : WhatsAppIcon));
-const codeForm = useForm({ code: '' });
+const codeForm = useForm({ code: '', marketing: false });
 const step = ref(props.step);
 /** Saindo da conta ou deixando para depois, pelo link de baixo (o carregamento aparece nele). */
 const leaving = ref(false);
@@ -145,6 +148,7 @@ const subtitle = computed(() =>
         <form v-else class="space-y-6" @submit.prevent="verify">
             <p class="ods-auth-text">Enviamos um código {{ sentBy }} para <b>{{ masked }}</b>.</p>
             <UiCodeInput id="code" v-model="codeForm.code" required autofocus :error="codeForm.errors.code" :help="`O código vale por ${ttl} minutos.`" />
+            <UiCheckbox v-if="asksMarketing" v-model="codeForm.marketing" label="Quero receber novidades e ofertas do ODSign pelo WhatsApp" description="Opcional. Você sai quando quiser, em Meu perfil." />
             <UiCodeSubmit :code="codeForm.code" :loading="codeForm.processing" :wait="wait" :sending="phoneForm.processing" @resend="resend">
                 Confirmar
                 <template #aside><UiButton variant="ghost" @click="preview ? showStep('phone') : (step = 'phone')">Usar outro número</UiButton></template>

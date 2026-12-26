@@ -34,7 +34,7 @@ use RuntimeException;
 /**
  * Superadmin › WhatsApp, com tudo do canal num lugar só (as mesmas abas do SMS): Visão geral (números conectados e conta),
  * Mensagens (o modelo de cada ação da plataforma), Modelos (criar, ver, editar, excluir, sincronizar), Envios com
- * falha e Conexão (credenciais, teste e webhook; salvas e testadas pelas rotas de Integrações, com a mesma validação e
+ * falha, Marketing (WhatsAppMarketingController) e Conexão (credenciais, teste e webhook; salvas e testadas pelas rotas de Integrações, com a mesma validação e
  * cifra).
  */
 class WhatsAppController extends Controller
@@ -108,6 +108,7 @@ class WhatsAppController extends Controller
                 ->push(['name' => WhatsAppService::SIGNING_FLOW_DOCUMENT, 'label' => 'Confirmação com a foto do documento pessoal (Flow)', 'category' => 'FLOW', 'exists' => (bool) $this->whatsapp->action('signing_whatsapp')?->option('flow_document_id')]),
             'linkBase' => WhatsAppActions::linkBase(),
             'failures' => fn () => $this->failures($request),
+            'marketing' => fn () => app(WhatsAppMarketingController::class)->props(),
             'failureFilters' => $this->failureFilters($request),
             'appName' => config('app.name'),
         ]);
@@ -307,7 +308,7 @@ class WhatsAppController extends Controller
         $data = $request->validate(TemplateBuilder::rules((bool) $editing), TemplateBuilder::messages(), TemplateBuilder::attributes());
         if ($editing) {
             // Nome, idioma e categoria não mudam na edição.
-            $data = ['name' => $editing->name, 'language' => $editing->language, 'category' => $editing->category === 'AUTHENTICATION' ? 'AUTHENTICATION' : 'UTILITY'] + $data;
+            $data = ['name' => $editing->name, 'language' => $editing->language, 'category' => in_array($editing->category, TemplateBuilder::CATEGORIES, true) ? $editing->category : 'UTILITY'] + $data;
         }
         if ($errors = TemplateBuilder::problems($data)) {
             throw ValidationException::withMessages($errors);

@@ -657,6 +657,13 @@ class WhatsAppService
         return $message;
     }
 
+    /** Registro da mensagem de marketing (WhatsAppMarketing), sem ação configurada e fora da cota da conta. */
+    public function createMarketing(WhatsappTemplate $template, User $user): WhatsappMessage
+    {
+        return WhatsappMessage::create($this->base(WhatsAppMarketing::ACTION, (string) $user->phone, ['user_id' => $user->id, 'account_id' => $user->account_id])
+            + ['template_name' => $template->name, 'language' => $template->language, 'status' => 'queued', 'counts_quota' => false]);
+    }
+
     /** @return array<string, mixed> */
     protected function base(string $action, string $to, array $context): array
     {
@@ -1080,6 +1087,7 @@ class WhatsAppService
                     'message_template_status_update' => $this->templateStatus($value),
                     'message_template_quality_update' => $this->templateChange($value, ['quality' => strtoupper((string) ($value['new_quality_score'] ?? 'UNKNOWN'))]),
                     'template_category_update' => $this->categoryChange($value),
+                    'user_preferences' => app(WhatsAppMarketing::class)->preferences($value),
                     'phone_number_quality_update', 'phone_number_name_update', 'account_update', 'account_review_update', 'business_capability_update' => $this->snapshotChanged($change['field'], $value),
                     default => null,
                 };
@@ -1177,6 +1185,9 @@ class WhatsAppService
                 $message->update($data);
                 if ($doubt) {
                     app(QueuedNotices::class)->left($message, confirmed: true);
+                }
+                if ($message->action === WhatsAppMarketing::ACTION && isset($data['failed_at'])) {
+                    app(WhatsAppMarketing::class)->failed($message);
                 }
                 // Assinatura pelo WhatsApp: "lida" entra na trilha (Documento visualizado no WhatsApp), sem valer para assinar.
                 if ($message->action === 'signing_whatsapp' && isset($data['read_at'])) {

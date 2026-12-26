@@ -36,6 +36,7 @@ export const ACTION_LABELS: Record<string, string> = {
     marketing_spend_updated: 'registrou o gasto com anúncios:',
     marketing_click_ids: 'mudou a gravação dos identificadores de clique:',
     ad_tracking_changed: 'mudou a medição de anúncios de',
+    whatsapp_marketing_changed: 'mudou as novidades pelo WhatsApp de',
     site_page_published: 'mudou a publicação da página do site',
     feature_toggled: 'alterou a funcionalidade',
     ai_requested: 'pediu a leitura pela IA do',
@@ -156,6 +157,7 @@ export const TARGET_LABELS: Record<string, string> = {
     FeatureOverride: 'ajuste de funcionalidade',
     Partner: 'parceiro',
     WhatsappAction: 'mensagem do WhatsApp',
+    WhatsappCampaign: 'campanha do WhatsApp',
     WhatsappTemplate: 'modelo do WhatsApp',
     SmsAction: 'mensagem de SMS',
 };

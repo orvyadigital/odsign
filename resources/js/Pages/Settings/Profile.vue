@@ -18,7 +18,7 @@ import UiCodeInput from '@/Components/ui/UiCodeInput.vue';
 import { phoneFieldValue } from '@/lib/phone';
 
 /**
- * Meu perfil, em três cartões: Dados pessoais (com a foto), Celular e Medição de anúncios (salva na hora). A
+ * Meu perfil, em cartões: Dados pessoais (com a foto), Celular, Novidades pelo WhatsApp e Medição de anúncios (salvas na hora). A
  * assinatura e a segurança (formas de entrar e a senha) têm páginas próprias em Configurações (Signature, Security).
  * Formulário salva no rodapé do cartão; configuração em linha de resumo tem a ação à direita.
  */
@@ -30,6 +30,8 @@ const props = defineProps<{
     timezones: string[];
     /** Medição de anúncios (envio das conversões ao Google Ads): null quando ela não está ligada para a pessoa ver. */
     ads: boolean | null;
+    /** Novidades pelo WhatsApp: o aceite da pessoa; null quando o marketing está desligado. */
+    marketing: boolean | null;
     impersonating: boolean;
 }>();
 
@@ -42,6 +44,14 @@ function saveAdTracking(enabled: boolean) {
     let saved = false;
     adTracking.enabled = enabled;
     adTracking.put(route('settings.ad-tracking.update'), { preserveScroll: true, onSuccess: () => (saved = true), onFinish: () => saved || (adTracking.enabled = before) });
+}
+
+const news = useForm({ enabled: !!props.marketing });
+function saveNews(enabled: boolean) {
+    const before = news.enabled;
+    let saved = false;
+    news.enabled = enabled;
+    news.put(route('settings.whatsapp-marketing.update'), { preserveScroll: true, onSuccess: () => (saved = true), onFinish: () => saved || (news.enabled = before) });
 }
 
 const form = useForm({ name: props.profile.name, timezone: props.profile.timezone });
@@ -184,7 +194,7 @@ function removePhoto() {
             </UiCard>
 
             <!-- Celular e Medição de anúncios lado a lado; um embaixo do outro em telas menores. -->
-            <div class="grid grid-cols-1 gap-6" :class="{ 'lg:grid-cols-2': ads !== null }">
+            <div class="grid grid-cols-1 gap-6" :class="{ 'lg:grid-cols-2': ads !== null || marketing !== null }">
             <UiCard title="Celular (WhatsApp)" class="h-full" description="Para os códigos de verificação e para recuperar a senha.">
                 <div v-if="phone.whatsapp" class="flex flex-wrap items-center gap-x-4 gap-y-3">
                     <div class="min-w-[12rem] flex-1">
@@ -212,6 +222,19 @@ function removePhoto() {
                     </div>
                 </form>
                 <template v-if="!phone.whatsapp && !impersonating" #footer><UiButton type="submit" form="phone-form" variant="primary" :loading="phoneForm.processing">Salvar</UiButton></template>
+            </UiCard>
+
+            <!-- O aceite das novidades (Superadmin › WhatsApp › Marketing): sai quem quiser, na hora. -->
+            <UiCard v-if="marketing !== null" title="Novidades pelo WhatsApp" class="h-full">
+                <UiSwitch
+                    :model-value="news.enabled"
+                    :disabled="impersonating || news.processing"
+                    label="Receber novidades do ODSign"
+                    description="Dicas, novidades e ofertas do ODSign no seu celular confirmado. Desligue quando quiser: os códigos e os avisos dos seus documentos continuam."
+                    @update:model-value="(v) => saveNews(!!v)"
+                />
+                <p v-if="news.enabled && !phone.verified" class="mt-4 text-xs text-on-surface-variant">As mensagens começam quando você confirmar o celular.</p>
+                <p v-if="impersonating" class="mt-4 text-xs text-warning-600">A escolha é da própria pessoa: não dá para alterar no "acessar como".</p>
             </UiCard>
 
             <!-- Oposição ao envio das conversões ao Google Ads (Política de privacidade, seção 13): vale para a conta. -->

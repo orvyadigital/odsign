@@ -165,6 +165,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('whatsapp:sync')->hourly();
         // WhatsApp por QR Code: situação da sessão e limites do número também sem o webhook.
         $schedule->command('whatsapp:qr-check')->everyFiveMinutes()->withoutOverlapping();
+        // Marketing pelo WhatsApp: o próximo lote das campanhas e automações, só com ele ligado e das 8h às 20h de Brasília.
+        $schedule->command('whatsapp:marketing')->everyMinute()->withoutOverlapping();
         // Conversa aberta na Cloud API: o número (em hash) e a hora da última mensagem somem 24 h depois.
         $schedule->command('model:prune', ['--model' => [WhatsappWindow::class]])->hourly();
         // Lembretes de cobrança por SMS às 09:00 de Brasília (12:00 UTC); de hora em hora, saldo dos provedores de SMS

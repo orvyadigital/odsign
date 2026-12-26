@@ -15,6 +15,8 @@ use App\Models\EnvelopeProof;
 use App\Models\FeatureOverride;
 use App\Models\Plan;
 use App\Models\User;
+use App\Models\WhatsappCampaign;
+use App\Models\WhatsappTemplate;
 use App\Services\Auth\Totp;
 use App\Services\FeatureManager;
 use Illuminate\Contracts\Console\Kernel;
@@ -60,6 +62,14 @@ switch ($argv[1] ?? '') {
                 array_replace($failed, ['status' => 'uncertain', 'failed_at' => null]) + ['provider' => 'smsmais', 'body' => 'ODSign: documento para assinar.', 'error' => null],
             ]);
             DB::table('whatsapp_messages')->insert($failed + ['template_name' => 'odsign_convite_para_assinar_documento', 'error_code' => '131026', 'error' => 'A Meta não entregou: o número não tem WhatsApp ou não aceitou os termos de uso.']);
+            // Marketing do WhatsApp: um modelo aprovado e duas campanhas de nome comprido, uma com resultado e outra parada pela Meta.
+            $template = WhatsappTemplate::create(['name' => 'novidades_de_janeiro_para_quem_ja_usa', 'language' => 'pt_BR', 'category' => 'MARKETING', 'status' => 'APPROVED', 'variables' => ['body.1' => 'nome'], 'components' => [
+                ['type' => 'BODY', 'text' => 'Olá, {{1}}! Agora dá para assinar pelo WhatsApp sem abrir nenhum link.'], ['type' => 'FOOTER', 'text' => 'Para não receber mais: Meu perfil, no ODSign.'],
+                ['type' => 'BUTTONS', 'buttons' => [['type' => 'URL', 'text' => 'Conhecer', 'url' => 'https://example.com/novidades']]]]]);
+            $campaign = ['whatsapp_template_id' => $template->id, 'audience' => ['segment' => 'all'], 'started_at' => now()];
+            $sent = WhatsappCampaign::create($campaign + ['name' => 'Novidades de janeiro para quem já usa o ODSign há mais de um ano', 'kind' => 'campaign', 'status' => 'sent', 'finished_at' => now()]);
+            $sent->sends()->create(['user_id' => $maria->id, 'status' => 'sent', 'whatsapp_message_id' => DB::table('whatsapp_messages')->insertGetId($row + ['to' => '5511987654321', 'action' => 'marketing', 'status' => 'read'])]);
+            WhatsappCampaign::create($campaign + ['name' => 'Primeiro envio', 'kind' => 'automation', 'trigger' => 'first_send', 'delay_days' => 3, 'status' => 'paused', 'status_detail' => 'Meta (131048): limite antispam: muitas mensagens bloqueadas ou denunciadas; reduza o volume.']);
             EnvelopeProof::forceCreate(['envelope_id' => $envelope->id, 'account_id' => $long->id, 'kind' => 'timestamp', 'status' => 'failed', 'subject_sha256' => str_repeat('a', 64), 'attempts' => 9, 'last_attempt_at' => now(), 'last_error' => 'A autoridade do carimbo não respondeu.']);
         }
         echo json_encode(['conta' => $long->id, 'pessoa' => User::where('email', 'maria@example.com')->value('id')]);

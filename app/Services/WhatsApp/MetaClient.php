@@ -31,7 +31,7 @@ class MetaClient
      * das mensagens enviadas e, da assinatura pelo WhatsApp, só o clique nos botões e a resposta do Flow (o resto é
      * descartado sem ser lido).
      */
-    public const WEBHOOK_FIELDS = ['messages', 'message_template_status_update', 'message_template_quality_update', 'template_category_update', 'phone_number_quality_update', 'phone_number_name_update', 'account_update', 'account_review_update', 'business_capability_update'];
+    public const WEBHOOK_FIELDS = ['messages', 'message_template_status_update', 'message_template_quality_update', 'template_category_update', 'phone_number_quality_update', 'phone_number_name_update', 'account_update', 'account_review_update', 'business_capability_update', 'user_preferences'];
 
     public const TEMPLATE_FIELDS = 'id,name,language,status,category,parameter_format,components,quality_score,rejected_reason,previous_category';
 

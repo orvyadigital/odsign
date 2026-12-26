@@ -16,6 +16,7 @@ use Illuminate\Validation\Rule;
  * - Utilidade com documento (assinatura pelo WhatsApp, 11/12/2026): o PDF no cabeçalho (o exemplo da aprovação sobe pela
  *   Resumable Upload API e entra como header_handle) e botões de resposta rápida (até 3), sem botão de link: misturar os
  *   dois faz o modelo não abrir no WhatsApp Desktop.
+ * - Marketing (26/12/2026): como a Utilidade, só com o nome e a empresa, e o botão com um endereço fixo.
  * - Autenticação: texto padrão da Meta ("{{1}} é seu código de verificação."), aviso de segurança opcional,
  *   validade do código no rodapé e botão "Copiar código" (o único que funciona sem app Android).
  */
@@ -23,7 +24,7 @@ final class TemplateBuilder
 {
     public const LANGUAGES = ['pt_BR' => 'Português (Brasil)', 'en_US' => 'Inglês (EUA)', 'es' => 'Espanhol'];
 
-    public const CATEGORIES = ['UTILITY', 'AUTHENTICATION'];
+    public const CATEGORIES = ['UTILITY', 'MARKETING', 'AUTHENTICATION'];
 
     /** A palavra que fez a Meta recusar um modelo de Utilidade em 11/12/2026 (INCORRECT_CATEGORY); o editor mostra o mesmo texto. */
     public const CODE_WORD = 'A Meta lê "código" como código de acesso, da categoria Autenticação, e pode recusar ou reclassificar o modelo. Use outra palavra, como "identificação".';
@@ -39,6 +40,7 @@ final class TemplateBuilder
             'body' => ['nullable', 'string', 'max:1024'],
             'footer' => ['nullable', 'string', 'max:60'],
             'button_text' => ['nullable', 'string', 'max:25'],
+            'button_url' => ['nullable', 'string', 'max:2000', 'url:https'],
             'header_type' => ['nullable', Rule::in(['text', 'document'])],
             'quick_replies' => ['nullable', 'array', 'max:3'],
             'quick_replies.*' => ['string', 'max:25'],
@@ -50,7 +52,7 @@ final class TemplateBuilder
     /** @return array<string, string> */
     public static function attributes(): array
     {
-        return ['name' => 'nome', 'language' => 'idioma', 'category' => 'categoria', 'header' => 'cabeçalho', 'body' => 'texto', 'footer' => 'rodapé', 'button_text' => 'texto do botão', 'code_expiration_minutes' => 'validade do código'];
+        return ['name' => 'nome', 'language' => 'idioma', 'category' => 'categoria', 'header' => 'cabeçalho', 'body' => 'texto', 'footer' => 'rodapé', 'button_text' => 'texto do botão', 'button_url' => 'endereço do botão', 'code_expiration_minutes' => 'validade do código'];
     }
 
     /** @return array<string, string> */
@@ -67,14 +69,15 @@ final class TemplateBuilder
      */
     public static function problems(array $data): array
     {
-        if (($data['category'] ?? '') !== 'UTILITY') {
+        $marketing = ($data['category'] ?? '') === 'MARKETING';
+        if (! $marketing && ($data['category'] ?? '') !== 'UTILITY') {
             return [];
         }
         $errors = [];
         if (trim((string) ($data['body'] ?? '')) === '') {
             $errors['body'] = 'Escreva o texto da mensagem.';
         }
-        $known = array_keys(array_filter(WhatsAppActions::VARIABLES, fn ($v) => empty($v['button'])));
+        $known = $marketing ? WhatsAppMarketing::VARIABLES : array_keys(array_filter(WhatsAppActions::VARIABLES, fn ($v) => empty($v['button'])));
         foreach (['header' => 1, 'body' => 20] as $field => $max) {
             $text = trim((string) ($data[$field] ?? ''));
             if ($text === '') {
@@ -99,8 +102,11 @@ final class TemplateBuilder
         if (str_contains((string) ($data['footer'] ?? ''), '{{')) {
             $errors['footer'] = 'O rodapé não aceita variáveis.';
         }
+        if ($marketing && (trim((string) ($data['button_text'] ?? '')) === '') !== (trim((string) ($data['button_url'] ?? '')) === '')) {
+            $errors[trim((string) ($data['button_text'] ?? '')) === '' ? 'button_text' : 'button_url'] = 'O botão precisa do texto e do endereço.';
+        }
         // O código de acesso de verdade ({{codigo}}) em Utilidade é uma escolha, com o aviso próprio do editor.
-        if (! preg_match('/\{\{\s*codigo\s*\}\}/i', ($data['header'] ?? '').($data['body'] ?? ''))) {
+        if (! $marketing && ! preg_match('/\{\{\s*codigo\s*\}\}/i', ($data['header'] ?? '').($data['body'] ?? ''))) {
             foreach (['header', 'body', 'footer', 'button_text'] as $field) {
                 if (! isset($errors[$field]) && self::speaksOfCode((string) ($data[$field] ?? ''))) {
                     $errors[$field] = self::CODE_WORD;
@@ -196,6 +202,10 @@ final class TemplateBuilder
         }
         if ($replies = self::quickReplies($data)) {
             $components[] = ['type' => 'BUTTONS', 'buttons' => array_map(fn ($text) => ['type' => 'QUICK_REPLY', 'text' => $text], $replies)];
+        } elseif (($data['category'] ?? '') === 'MARKETING') {
+            if ($button = trim((string) ($data['button_text'] ?? ''))) {
+                $components[] = ['type' => 'BUTTONS', 'buttons' => [['type' => 'URL', 'text' => $button, 'url' => trim((string) ($data['button_url'] ?? ''))]]];
+            }
         } elseif ($button = trim((string) ($data['button_text'] ?? ''))) {
             // Variável só no fim da URL; o exemplo é o sufixo (como nos exemplos da Meta).
             $components[] = ['type' => 'BUTTONS', 'buttons' => [['type' => 'URL', 'text' => $button, 'url' => WhatsAppActions::linkBase().'{{1}}', 'example' => [self::example('link')]]]];
@@ -262,7 +272,8 @@ final class TemplateBuilder
                 'header' => '', 'body' => '', 'footer' => '',
             ];
         }
-        if ($t->category !== 'UTILITY') {
+        $marketing = $t->category === 'MARKETING';
+        if (! $marketing && $t->category !== 'UTILITY') {
             return null;
         }
         $hint = $t->variables ?? [];
@@ -273,7 +284,8 @@ final class TemplateBuilder
             return null;
         }
         $buttons = $t->component('BUTTONS')['buttons'] ?? [];
-        if (count($buttons) > 1 || ($buttons && (strtoupper((string) ($buttons[0]['type'] ?? '')) !== 'URL' || WhatsAppActions::buttonVariable((string) ($buttons[0]['url'] ?? '')) !== 'link'))) {
+        $url = (string) ($buttons[0]['url'] ?? '');
+        if (count($buttons) > 1 || ($buttons && (strtoupper((string) ($buttons[0]['type'] ?? '')) !== 'URL' || ($marketing ? str_contains($url, '{{') : WhatsAppActions::buttonVariable($url) !== 'link')))) {
             return null;
         }
 
@@ -282,6 +294,7 @@ final class TemplateBuilder
             'body' => $named('body', (string) ($t->component('BODY')['text'] ?? '')),
             'footer' => (string) ($t->component('FOOTER')['text'] ?? ''),
             'button_text' => (string) ($buttons[0]['text'] ?? ''),
+            'button_url' => $marketing ? $url : '',
             'security_recommendation' => true,
             'code_expiration_minutes' => WhatsAppCodes::TTL_MINUTES,
         ];

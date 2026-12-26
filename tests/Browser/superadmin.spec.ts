@@ -132,6 +132,7 @@ test('O nome da pessoa, da conta e do destinatário cabe nas listas em qualquer 
         ['/superadmin/cobrancas?tab=subscriptions', 'Associação Beneficente', [390, 768, 1024, 1280], 160],
         ['/superadmin/sms?tab=messages', 'fora do ar', [390, 1024, 1280], 160],
         ['/superadmin/whatsapp?tab=falhas', 'Convite', [390, 1024, 1280], 160],
+        ['/superadmin/whatsapp?tab=marketing', 'Novidades de janeiro', [390, 1024, 1280], 160],
     ];
     for (const [url, text, widths, least] of lists) {
         for (const width of widths) {
@@ -153,7 +154,7 @@ test('O nome da pessoa, da conta e do destinatário cabe nas listas em qualquer 
 test('Nada rola de lado no celular, com o maior texto e nomes sem espaço', async ({ visit }) => {
     const page = await enter(visit, PHONE);
     await page.evaluate(() => localStorage.setItem('odsign.escala', '2'));
-    const urls = ['dashboard', `contas/${data.conta}`, `contas/${data.conta}?tab=activity`, `usuarios/${data.pessoa}`, 'usuarios', 'cobrancas', 'cobrancas?tab=subscriptions', 'cobrancas?tab=reminders', 'planos', 'whatsapp', 'sms?tab=messages', 'integracoes'];
+    const urls = ['dashboard', `contas/${data.conta}`, `contas/${data.conta}?tab=activity`, `usuarios/${data.pessoa}`, 'usuarios', 'cobrancas', 'cobrancas?tab=subscriptions', 'cobrancas?tab=reminders', 'planos', 'whatsapp', 'whatsapp?tab=marketing', 'sms?tab=messages', 'integracoes'];
     for (const url of urls) {
         await open(page, `/superadmin/${url}`);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), url).toBeLessThanOrEqual(0);

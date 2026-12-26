@@ -16,10 +16,11 @@ import { useConfirm } from '@/composables/useConfirm';
 import WaActionDrawer from '@/Components/Superadmin/WhatsApp/WaActionDrawer.vue';
 import WaActions from '@/Components/Superadmin/WhatsApp/WaActions.vue';
 import WaConnectionTab from '@/Components/Superadmin/WhatsApp/WaConnection.vue';
+import WaMarketingTab from '@/Components/Superadmin/WhatsApp/WaMarketing.vue';
 import WaOverview from '@/Components/Superadmin/WhatsApp/WaOverview.vue';
 import WaTemplateDrawer from '@/Components/Superadmin/WhatsApp/WaTemplateDrawer.vue';
 import WaTemplates from '@/Components/Superadmin/WhatsApp/WaTemplates.vue';
-import type { WaAction, WaConnection, WaKpis, WaMethod, WaQrConnection, WaSessionText, WaTemplate, WaVariable } from '@/Components/Superadmin/WhatsApp/types';
+import type { WaAction, WaCategory, WaConnection, WaKpis, WaMarketing, WaMethod, WaQrConnection, WaSessionText, WaTemplate, WaVariable } from '@/Components/Superadmin/WhatsApp/types';
 import { relativeTime } from '@/lib/format';
 import type { Paginated } from '@/types';
 
@@ -27,7 +28,7 @@ import type { Paginated } from '@/types';
  * Superadmin › WhatsApp: WhatsApp da plataforma (Cloud API da Meta), exclusivo do Superadmin. Contas e usuários
  * não conectam o próprio WhatsApp: todos os envios saem do número escolhido aqui. Tudo do canal num lugar só, com as
  * mesmas abas do SMS: Visão geral · Mensagens (o modelo de cada ação; ?tab=actions) · Modelos · Envios com falha
- * (?tab=falhas) · Conexão (credenciais, teste e webhook; ?tab=conexao, e o antigo Integrações › WhatsApp leva para cá).
+ * (?tab=falhas) · Marketing (?tab=marketing: campanhas, automações e envio único a quem aceitou receber) · Conexão (credenciais, teste e webhook; ?tab=conexao, e o antigo Integrações › WhatsApp leva para cá).
  * Dois métodos de conexão, um por vez (15/12/2026): a Cloud API da Meta ou um número comum conectado por QR Code (WAHA).
  */
 const props = defineProps<{
@@ -45,10 +46,11 @@ const props = defineProps<{
     linkBase: string;
     failures: Paginated<FailedSend>;
     failureFilters: FailureFilters;
+    marketing: WaMarketing;
     appName: string;
 }>();
 
-const tab = useTabUrl(props.tab, ['overview', 'actions', 'templates', 'falhas', 'conexao']);
+const tab = useTabUrl(props.tab, ['overview', 'actions', 'templates', 'marketing', 'falhas', 'conexao']);
 const SETUP_STEPS = [
     'No Meta for Developers, crie um app do tipo Empresa e adicione o produto WhatsApp.',
     'No Gerenciador de Negócios, crie um usuário do sistema, dê acesso ao app e à conta WhatsApp Business e gere um token permanente com whatsapp_business_management e whatsapp_business_messaging.',
@@ -61,6 +63,7 @@ const tabs = computed(() => [
     { key: 'overview', label: 'Visão geral' },
     { key: 'actions', label: 'Mensagens', count: readyActions.value },
     { key: 'templates', label: 'Modelos', count: props.kpis.templates },
+    { key: 'marketing', label: 'Marketing' },
     { key: 'falhas', label: 'Envios com falha', count: props.kpis.failed || undefined },
     { key: 'conexao', label: 'Conexão', tone: props.method === 'qr' ? (props.qr.status === 'WORKING' && !props.qr.paused_until ? ('success' as const) : ('danger' as const)) : props.connection.configured ? (props.connection.last_test_ok === false || props.connection.snapshot.error ? ('danger' as const) : ('success' as const)) : ('neutral' as const) },
 ]);
@@ -84,7 +87,9 @@ const plural = (n: number, one: string, many: string) => `${n.toLocaleString('pt
 const drawer = ref(false);
 const mode = ref<'create' | 'edit' | 'duplicate'>('create');
 const source = ref<WaTemplate | null>(null);
-function openTemplate(m: 'create' | 'edit' | 'duplicate', t: WaTemplate | null = null) {
+const category = ref<WaCategory>('UTILITY');
+function openTemplate(m: 'create' | 'edit' | 'duplicate', t: WaTemplate | null = null, c: WaCategory = 'UTILITY') {
+    category.value = c;
     mode.value = m;
     source.value = t;
     drawer.value = true;
@@ -161,6 +166,7 @@ const actionOpen = computed({ get: () => !!configuring.value, set: (v) => !v && 
             @recommended="confirmRecommended"
         />
         <WaActions v-else-if="tab === 'actions'" :actions="actions" :templates="templates" :method="method" :session-text="sessionText" @configure="(a) => (configuring = a)" />
+        <WaMarketingTab v-else-if="tab === 'marketing'" :marketing="marketing" @template="openTemplate('create', null, 'MARKETING')" />
         <ChannelFailures v-else-if="tab === 'falhas'" :rows="failures" :filters="failureFilters" route-name="superadmin.whatsapp.index" provider="Meta" />
         <WaConnectionTab v-else :connection="connection" :qr="qr" :method="method" />
 
@@ -168,6 +174,7 @@ const actionOpen = computed({ get: () => !!configuring.value, set: (v) => !v && 
             v-model:open="drawer"
             :mode="mode"
             :source="source"
+            :category="category"
             :variables="variables"
             :languages="languages"
             :link-base="linkBase"

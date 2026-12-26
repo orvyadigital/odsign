@@ -29,6 +29,7 @@ use App\Services\OAuth\OAuthServer;
 use App\Services\PhoneVerification;
 use App\Services\Sms\SmsService;
 use App\Services\Storage\DocumentStorage;
+use App\Services\WhatsApp\WhatsAppMarketing;
 use App\Support\ListPage;
 use App\Support\NameSearch;
 use App\Support\OutboundUrl;
@@ -62,6 +63,8 @@ class SettingsController extends Controller
             'timezones' => ['America/Sao_Paulo', 'America/Manaus', 'America/Belem', 'America/Fortaleza', 'America/Recife', 'America/Cuiaba', 'America/Rio_Branco', 'America/Noronha', 'UTC', 'Europe/Lisbon'],
             // Medição de anúncios: a oposição ao envio das conversões ao Google Ads, só quando ele está ligado (ou já se opôs).
             'ads' => ConversionDestinations::anyEnabled() || $u->ad_tracking_opt_out_at ? ! $u->ad_tracking_opt_out_at : null,
+            // Novidades pelo WhatsApp: o aceite da própria pessoa, com o marketing ligado no Superadmin (ou para quem já aceitou sair).
+            'marketing' => app(WhatsAppMarketing::class)->enabled() || WhatsAppMarketing::accepts($u) ? WhatsAppMarketing::accepts($u) : null,
             'impersonating' => $request->session()->has('impersonator_id'),
         ]);
     }
@@ -140,6 +143,17 @@ class SettingsController extends Controller
             $u->forceFill(['ad_tracking_opt_out_at' => $enabled ? null : now()])->save();
             ActivityLog::record('ad_tracking_changed', $u, ['enabled' => $enabled], $u->activityLabel().($enabled ? ' (medição ligada)' : ' (oposição registrada)'));
         }
+
+        return back()->with('success', 'Preferência salva.');
+    }
+
+    /** Meu perfil › Novidades pelo WhatsApp: aceitar ou sair, a qualquer momento. */
+    public function updateWhatsAppMarketing(Request $request, WhatsAppMarketing $marketing)
+    {
+        abort_if($request->session()->has('impersonator_id'), 403, 'A escolha é da própria pessoa: não pode ser alterada no "acessar como".');
+        $accepts = (bool) $request->validate(['enabled' => ['required', 'boolean']])['enabled'];
+        abort_if($accepts && ! $marketing->enabled(), 422, 'As novidades pelo WhatsApp não estão disponíveis agora.');
+        $marketing->choose($request->user(), $accepts, 'profile');
 
         return back()->with('success', 'Preferência salva.');
     }

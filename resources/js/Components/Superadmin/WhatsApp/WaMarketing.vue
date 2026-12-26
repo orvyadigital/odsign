@@ -1,0 +1,198 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import { router, useForm } from '@inertiajs/vue3';
+import { Megaphone, Plus, Send } from '@/icons';
+import StatCard from '@/Components/StatCard.vue';
+import ConfirmDialog from '@/Components/ConfirmDialog.vue';
+import StatGrid from '@/Components/Superadmin/StatGrid.vue';
+import ViewPills from '@/Components/Superadmin/ViewPills.vue';
+import UiAlert from '@/Components/ui/UiAlert.vue';
+import UiBadge from '@/Components/ui/UiBadge.vue';
+import UiButton from '@/Components/ui/UiButton.vue';
+import UiCard from '@/Components/ui/UiCard.vue';
+import UiDataTable from '@/Components/ui/UiDataTable.vue';
+import UiEmptyState from '@/Components/ui/UiEmptyState.vue';
+import UiFilterBar from '@/Components/ui/UiFilterBar.vue';
+import UiIconAvatar from '@/Components/ui/UiIconAvatar.vue';
+import UiInput from '@/Components/ui/UiInput.vue';
+import UiRowMenu from '@/Components/ui/UiRowMenu.vue';
+import UiSwitch from '@/Components/ui/UiSwitch.vue';
+import { useConfirm } from '@/composables/useConfirm';
+import { formatDateTime, relativeTime } from '@/lib/format';
+import WaCampaignDrawer from './WaCampaignDrawer.vue';
+import WaSingleSend from './WaSingleSend.vue';
+import type { WaCampaign, WaMarketing } from './types';
+
+/**
+ * Aba Marketing (26/12/2026): campanhas (um público, uma vez), automações (cada pessoa, tantos dias depois de um acontecimento)
+ * e envio único, com os modelos da categoria Marketing. Só para quem tem cadastro, confirmou o celular e aceitou receber:
+ * signatários e contatos dos clientes não entram. Nasce desligado, com teto por dia e intervalo por pessoa.
+ */
+const props = defineProps<{ marketing: WaMarketing }>();
+const emit = defineEmits<{ template: [] }>();
+
+const m = computed(() => props.marketing);
+const plural = (n: number, one: string, many: string) => `${n.toLocaleString('pt-BR')} ${n === 1 ? one : many}`;
+const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : '0%');
+
+const settings = useForm({ enabled: props.marketing.enabled, daily_limit: props.marketing.daily_limit as number | string, min_days: props.marketing.min_days as number | string });
+const saveSettings = () => settings.put(route('superadmin.whatsapp.marketing.settings'), { preserveScroll: true });
+
+const view = ref('all');
+const views = computed(() => [
+    { key: 'all', label: 'Tudo' },
+    { key: 'campaign', label: 'Campanhas' },
+    { key: 'automation', label: 'Automações' },
+    { key: 'single', label: 'Envios únicos' },
+]);
+const rows = computed(() => m.value.campaigns.data.filter((c) => view.value === 'all' || c.kind === view.value));
+
+const drawer = ref(false);
+const single = ref(false);
+const kind = ref<'campaign' | 'automation'>('campaign');
+const source = ref<WaCampaign | null>(null);
+const duplicate = ref(false);
+function build(k: 'campaign' | 'automation', s: WaCampaign | null = null, copy = false) {
+    kind.value = k;
+    source.value = s;
+    duplicate.value = copy;
+    drawer.value = true;
+}
+
+const { request: confirmRequest, ask } = useConfirm();
+const move = (c: WaCampaign, to: 'pausar' | 'retomar' | 'cancelar', done?: () => void) =>
+    router.post(route('superadmin.whatsapp.marketing.move', [c.id, to]), {}, { preserveScroll: true, onFinish: done });
+const waiting = (c: WaCampaign) => c.results?.waiting ?? 0;
+function cancel(c: WaCampaign) {
+    ask({
+        title: `Cancelar ${c.name}?`,
+        body: waiting(c) ? `${plural(waiting(c), 'pessoa que ainda espera não recebe', 'pessoas que ainda esperam não recebem')}. Não dá para retomar depois.` : 'Nada mais sai, e não dá para retomar depois.',
+        confirm: c.kind === 'automation' ? 'Cancelar automação' : 'Cancelar campanha',
+        danger: true,
+        run: (done) => move(c, 'cancelar', done),
+    });
+}
+function remove(c: WaCampaign) {
+    ask({
+        title: `Excluir ${c.name}?`,
+        body: 'O resultado dela sai da lista e não volta. As mensagens já enviadas não são apagadas do celular de ninguém.',
+        confirm: 'Excluir',
+        danger: true,
+        run: (done) => router.delete(route('superadmin.whatsapp.marketing.destroy', c.id), { preserveScroll: true, onFinish: done }),
+    });
+}
+const running = (c: WaCampaign) => ['scheduled', 'sending', 'active'].includes(c.status);
+const menu = (c: WaCampaign) => {
+    const k = c.kind === 'automation' ? 'automation' : 'campaign';
+    return [
+        { label: 'Editar', hidden: !c.editable, action: () => build(k, c) },
+        { label: 'Duplicar', hidden: c.kind === 'single', action: () => build(k, c, true) },
+        { label: 'Pausar', hidden: !running(c) || c.kind === 'single', action: () => move(c, 'pausar') },
+        { label: 'Retomar', hidden: c.status !== 'paused', action: () => move(c, 'retomar') },
+        { label: 'Cancelar', hidden: !(running(c) || c.status === 'paused'), action: () => cancel(c) },
+        { label: 'Excluir', danger: true, disabled: running(c), action: () => remove(c) },
+    ];
+};
+
+const TONE = { draft: 'neutral', scheduled: 'info', sending: 'info', active: 'success', paused: 'warning', sent: 'success', canceled: 'neutral' } as const;
+function detail(c: WaCampaign) {
+    if (c.kind === 'automation') return `${c.trigger_label}: ${plural(c.delay_days, 'dia', 'dias')}`;
+    if (c.status === 'scheduled' && c.scheduled_at) return `para ${formatDateTime(c.scheduled_at)}`;
+    return c.at ? relativeTime(c.at) : '';
+}
+function results(c: WaCampaign) {
+    const r = c.results;
+    if (!r) return '—';
+    return [
+        r.sent ? `${plural(r.sent, 'enviada', 'enviadas')} · ${pct(r.delivered, r.sent)} entregues · ${pct(r.read, r.sent)} lidas` : null,
+        r.waiting ? `${r.waiting} na espera` : null,
+        r.failed ? plural(r.failed, 'falha', 'falhas') : null,
+        r.skipped ? `${r.skipped} de fora` : null,
+    ].filter(Boolean).join(' · ');
+}
+const canBuild = computed(() => m.value.templates.some((t) => !t.issue));
+const page = (n: number) => router.get(route('superadmin.whatsapp.index'), { tab: 'marketing', campanhas: n }, { preserveScroll: true, preserveState: true });
+</script>
+
+<template>
+    <div class="space-y-6">
+        <UiAlert v-if="!m.enabled" tone="info" title="O marketing está desligado">
+            Nada sai, e ninguém vê a opção de receber novidades. Antes de ligar, a Política de privacidade precisa prever estas mensagens.
+        </UiAlert>
+        <UiAlert v-else-if="m.obstacle" tone="warning" title="Nada sai agora">{{ m.obstacle }}</UiAlert>
+
+        <StatGrid>
+            <StatCard label="Aceitaram receber" :value="m.kpis.accepted" :detail="`de ${plural(m.kpis.people, 'pessoa com celular confirmado', 'pessoas com celular confirmado')}`" />
+            <StatCard label="Enviadas em 30 dias" :value="m.kpis.sent" :detail="`${m.sent_today} hoje, de ${m.daily_limit} por dia`" />
+            <StatCard label="Lidas" :value="pct(m.kpis.read, m.kpis.sent)" :detail="`${pct(m.kpis.delivered, m.kpis.sent)} entregues`" />
+            <StatCard label="Saíram em 30 dias" :value="m.kpis.left" detail="pelo perfil ou pelo WhatsApp" />
+        </StatGrid>
+
+        <div>
+            <UiFilterBar>
+                <ViewPills v-model="view" :views="views" label="Tipo" />
+                <div class="ods-filter-actions">
+                    <UiButton :disabled="!m.enabled || !canBuild" @click="single = true"><Send :size="18" />Envio único</UiButton>
+                    <UiButton :disabled="!canBuild" @click="build('automation')"><Plus :size="18" />Nova automação</UiButton>
+                    <UiButton variant="primary" :disabled="!canBuild" @click="build('campaign')"><Plus :size="18" />Nova campanha</UiButton>
+                </div>
+            </UiFilterBar>
+            <UiDataTable :meta="m.campaigns.meta.last_page > 1 ? m.campaigns.meta : null" @page="page">
+                <table v-if="rows.length" class="ods-table">
+                    <thead><tr><th>Nome</th><th>Situação</th><th class="hidden lg:table-cell">Resultado</th><th class="hidden xl:table-cell">Modelo</th><th class="w-12"><span class="sr-only">Ações</span></th></tr></thead>
+                    <tbody>
+                        <tr v-for="c in rows" :key="c.id">
+                            <td class="w-full max-w-0">
+                                <span class="flex items-center gap-3">
+                                    <UiIconAvatar :icon="c.kind === 'single' ? Send : Megaphone" :color-index="c.id" size="md" />
+                                    <span class="min-w-0">
+                                        <span class="block truncate font-medium">{{ c.name }}</span>
+                                        <span class="block truncate text-xs text-on-surface-variant">{{ c.kind_label }} · {{ detail(c) }}</span>
+                                        <span v-if="c.results" class="block text-xs whitespace-normal text-on-surface-variant lg:hidden">{{ results(c) }}</span>
+                                        <span v-if="c.status_detail" class="block text-xs whitespace-normal text-warning-600">{{ c.status_detail }}</span>
+                                    </span>
+                                </span>
+                            </td>
+                            <td><UiBadge :tone="TONE[c.status] ?? 'neutral'" class="whitespace-nowrap">{{ c.status_label }}</UiBadge></td>
+                            <td class="hidden whitespace-nowrap text-on-surface-variant lg:table-cell">{{ results(c) }}</td>
+                            <td class="hidden whitespace-nowrap text-on-surface-variant xl:table-cell">{{ c.template ?? 'excluído' }}</td>
+                            <td><UiRowMenu :items="menu(c)" :label="`Ações para ${c.name}`" /></td>
+                        </tr>
+                    </tbody>
+                </table>
+                <UiEmptyState
+                    v-else
+                    :title="canBuild ? 'Nada por aqui ainda' : 'Comece por um modelo de Marketing'"
+                    :description="canBuild ? 'Crie uma campanha para um público ou uma automação que sai sozinha.' : 'A Meta precisa aprovar o texto antes do primeiro envio. Costuma levar de minutos a 24 horas.'"
+                >
+                    <UiButton v-if="!canBuild" variant="primary" @click="emit('template')"><Plus :size="18" />Novo modelo de Marketing</UiButton>
+                </UiEmptyState>
+            </UiDataTable>
+        </div>
+
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <UiCard title="Ajustes" class="h-full">
+                <form id="wa-marketing-settings" class="space-y-6" @submit.prevent="saveSettings">
+                    <UiSwitch v-model="settings.enabled" label="Marketing pelo WhatsApp" description="Mostra a opção de receber novidades em Meu perfil e na confirmação do celular, e libera os envios." />
+                    <div class="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
+                        <UiInput v-model="settings.daily_limit" type="number" min="1" max="10000" label="Mensagens por dia" :error="settings.errors.daily_limit" help="O limite do número na Meta é dividido com os convites." />
+                        <UiInput v-model="settings.min_days" type="number" min="1" max="90" label="Dias entre mensagens" :error="settings.errors.min_days" help="Para a mesma pessoa." />
+                    </div>
+                </form>
+                <template #footer><UiButton type="submit" form="wa-marketing-settings" variant="primary" :loading="settings.processing">Salvar</UiButton></template>
+            </UiCard>
+            <UiCard title="Quem recebe" class="h-full">
+                <ul class="list-disc space-y-2 pl-5 text-sm text-on-surface-variant">
+                    <li>Só quem tem cadastro, confirmou o celular e aceitou receber em Meu perfil ou na confirmação do celular.</li>
+                    <li>Signatários e contatos dos clientes ficam de fora: os números são dos clientes, para os documentos deles.</li>
+                    <li>Quem para as mensagens no próprio WhatsApp ou em Meu perfil sai da lista na hora.</li>
+                    <li>Se a Meta acusar problema de qualidade, o envio para sozinho, para proteger os convites e os códigos.</li>
+                </ul>
+            </UiCard>
+        </div>
+
+        <WaCampaignDrawer v-model:open="drawer" :kind="kind" :source="source" :duplicate="duplicate" :marketing="m" />
+        <WaSingleSend v-model:open="single" :templates="m.templates" />
+        <ConfirmDialog v-model:request="confirmRequest" />
+    </div>
+</template>

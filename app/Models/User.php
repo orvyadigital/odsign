@@ -48,6 +48,9 @@ class User extends Authenticatable
             'is_superadmin' => 'boolean',
             // Oposição ao envio das conversões ao Google Ads (ConversionTracker).
             'ad_tracking_opt_out_at' => 'datetime',
+            // Aceite das novidades pelo WhatsApp, e quando saiu (App\Services\WhatsApp\WhatsAppMarketing).
+            'whatsapp_marketing_at' => 'datetime',
+            'whatsapp_marketing_off_at' => 'datetime',
             'notification_preferences' => 'array',
             'send_choice' => 'array',
             'onboarding_dismissed_at' => 'datetime',

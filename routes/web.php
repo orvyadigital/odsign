@@ -275,6 +275,7 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
         Route::post('/senha/link', [SettingsController::class, 'sendOwnPasswordLink'])->middleware('throttle:5,1')->name('password.link');
         Route::put('/celular', [SettingsController::class, 'updatePhone'])->name('phone.update');
         Route::put('/medicao-de-anuncios', [SettingsController::class, 'updateAdTracking'])->name('ad-tracking.update');
+        Route::put('/novidades-pelo-whatsapp', [SettingsController::class, 'updateWhatsAppMarketing'])->name('whatsapp-marketing.update');
         Route::get('/notificacoes', [NotificationController::class, 'preferences'])->name('notifications');
         Route::put('/notificacoes', [NotificationController::class, 'updatePreferences'])->name('notifications.update');
         Route::post('/assinatura', [SettingsController::class, 'saveSignature'])->name('signature.save');
@@ -447,6 +448,15 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
             Route::put('/whatsapp/acoes/{action}', [Superadmin\WhatsAppController::class, 'updateAction'])->name('whatsapp.actions.update');
             Route::post('/whatsapp/acoes/{action}/testar', [Superadmin\WhatsAppController::class, 'testAction'])->middleware('throttle:10,1')->name('whatsapp.actions.test');
             Route::put('/whatsapp/texto-comum', [Superadmin\WhatsAppController::class, 'sessionText'])->name('whatsapp.session-text');
+            // Marketing: ajustes, público, campanhas, automações e envio único, só a quem tem cadastro e aceitou receber.
+            Route::put('/whatsapp/marketing', [Superadmin\WhatsAppMarketingController::class, 'settings'])->name('whatsapp.marketing.settings');
+            Route::get('/whatsapp/marketing/publico', [Superadmin\WhatsAppMarketingController::class, 'audience'])->middleware('throttle:60,1')->name('whatsapp.marketing.audience');
+            Route::get('/whatsapp/marketing/pessoas', [Superadmin\WhatsAppMarketingController::class, 'people'])->middleware('throttle:60,1')->name('whatsapp.marketing.people');
+            Route::post('/whatsapp/marketing/enviar', [Superadmin\WhatsAppMarketingController::class, 'single'])->middleware('throttle:10,1')->name('whatsapp.marketing.single');
+            Route::post('/whatsapp/marketing/campanhas', [Superadmin\WhatsAppMarketingController::class, 'store'])->middleware('throttle:20,1')->name('whatsapp.marketing.store');
+            Route::put('/whatsapp/marketing/campanhas/{whatsappCampaign}', [Superadmin\WhatsAppMarketingController::class, 'update'])->name('whatsapp.marketing.update');
+            Route::post('/whatsapp/marketing/campanhas/{whatsappCampaign}/{move}', [Superadmin\WhatsAppMarketingController::class, 'move'])->whereIn('move', ['pausar', 'retomar', 'cancelar'])->name('whatsapp.marketing.move');
+            Route::delete('/whatsapp/marketing/campanhas/{whatsappCampaign}', [Superadmin\WhatsAppMarketingController::class, 'destroy'])->name('whatsapp.marketing.destroy');
             // WhatsApp por QR Code (WAHA): configuração, conectar (QR Code ou código de pareamento), situação e desconectar.
             Route::put('/whatsapp/qr', [Superadmin\WhatsAppQrController::class, 'update'])->name('whatsapp.qr.update');
             Route::post('/whatsapp/qr/conectar', [Superadmin\WhatsAppQrController::class, 'start'])->middleware('throttle:10,1')->name('whatsapp.qr.start');

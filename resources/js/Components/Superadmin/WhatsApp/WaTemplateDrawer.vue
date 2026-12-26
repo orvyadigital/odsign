@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, watch } from 'vue';
 import { useForm } from '@inertiajs/vue3';
-import { KeyRound, Link2, MessageSquareText, Plus } from '@/icons';
+import { KeyRound, Link2, Megaphone, MessageSquareText, Plus } from '@/icons';
 import UiAlert from '@/Components/ui/UiAlert.vue';
 import UiButton from '@/Components/ui/UiButton.vue';
 import UiChip from '@/Components/ui/UiChip.vue';
@@ -16,7 +16,8 @@ import type { WaCategory, WaPreviewData, WaTemplate, WaVariable } from './types'
 /**
  * Criar, duplicar ou editar um modelo. No texto as variáveis aparecem com nome ({{nome}}); ao enviar para a Meta
  * viram {{1}}, {{2}}... e o app lembra qual informação vai em cada uma. Utilidade aceita cabeçalho
- * de texto, rodapé e um botão com o link pessoal de assinatura.
+ * de texto, rodapé e um botão com o link pessoal de assinatura; Marketing (aba Marketing), só o nome e a empresa, e um
+ * botão com um endereço fixo.
  */
 const props = defineProps<{
     mode: 'create' | 'edit' | 'duplicate';
@@ -25,12 +26,16 @@ const props = defineProps<{
     languages: { value: string; label: string }[];
     linkBase: string;
     appName: string;
+    /** Categoria com que um modelo novo abre (a aba Marketing abre em Marketing). */
+    category?: WaCategory;
 }>();
 const open = defineModel<boolean>('open', { default: false });
 
 const FOOTER = 'Link pessoal: não encaminhe esta mensagem.';
 const SIGN_BUTTON = 'Revisar e assinar';
 const CODE_BUTTON = 'Copiar código';
+/** A saída em toda mensagem de marketing: o app não lê o que a pessoa responde. */
+const MARKETING_FOOTER = 'Para não receber mais: Meu perfil, no ODSign.';
 const form = useForm({
     name: '',
     language: 'pt_BR',
@@ -39,6 +44,7 @@ const form = useForm({
     body: '',
     footer: FOOTER,
     button_text: SIGN_BUTTON,
+    button_url: '',
     security_recommendation: true,
     code_expiration_minutes: 10,
 });
@@ -46,14 +52,16 @@ const form = useForm({
 watch(open, (v) => {
     if (!v) return;
     const f = props.source?.form;
+    const marketing = !f && props.category === 'MARKETING';
     form.defaults({
         name: props.mode === 'duplicate' ? `${f?.name ?? 'modelo'}_copia` : (f?.name ?? ''),
         language: f?.language ?? 'pt_BR',
-        category: f?.category ?? 'UTILITY',
+        category: f?.category ?? props.category ?? 'UTILITY',
         header: f?.header ?? '',
         body: f?.body ?? '',
-        footer: f ? f.footer : FOOTER,
-        button_text: f ? f.button_text : SIGN_BUTTON,
+        footer: f ? f.footer : marketing ? MARKETING_FOOTER : FOOTER,
+        button_text: f ? f.button_text : marketing ? '' : SIGN_BUTTON,
+        button_url: f?.button_url ?? '',
         security_recommendation: f?.security_recommendation ?? true,
         code_expiration_minutes: f?.code_expiration_minutes ?? 10,
     });
@@ -67,7 +75,10 @@ watch(
     (c) => {
         if (props.mode === 'edit' || !open.value) return;
         if (c === 'AUTHENTICATION' && form.button_text === SIGN_BUTTON) form.button_text = CODE_BUTTON;
-        if (c === 'UTILITY' && form.button_text === CODE_BUTTON) form.button_text = SIGN_BUTTON;
+        if (c === 'UTILITY' && ['', CODE_BUTTON].includes(form.button_text)) form.button_text = SIGN_BUTTON;
+        if (c === 'MARKETING' && [SIGN_BUTTON, CODE_BUTTON].includes(form.button_text)) form.button_text = '';
+        if (c === 'MARKETING' && form.footer === FOOTER) form.footer = MARKETING_FOOTER;
+        if (c === 'UTILITY' && form.footer === MARKETING_FOOTER) form.footer = FOOTER;
     },
 );
 
@@ -75,9 +86,10 @@ const editing = computed(() => props.mode === 'edit');
 /** Erro devolvido pela Meta (fora dos campos do formulário). */
 const metaError = computed(() => (form.errors as Record<string, string | undefined>).meta ?? null);
 const auth = computed(() => form.category === 'AUTHENTICATION');
+const marketing = computed(() => form.category === 'MARKETING');
 const title = computed(() => (editing.value ? `Editar modelo · ${props.source?.name}` : props.mode === 'duplicate' ? 'Duplicar modelo' : 'Novo modelo'));
 /** Variáveis de texto (o código também, para modelos de utilidade usados nas ações de código). */
-const textVariables = computed(() => props.variables.filter((v) => !v.button));
+const textVariables = computed(() => props.variables.filter((v) => (marketing.value ? ['nome', 'empresa'].includes(v.key) : !v.button)));
 const usesCode = computed(() => form.category === 'UTILITY' && /\{\{\s*codigo\s*\}\}/i.test(form.body));
 const examples = computed(() => Object.fromEntries(props.variables.map((v) => [v.key, v.example])));
 
@@ -145,6 +157,7 @@ function submit() {
 }
 const categories = [
     { value: 'UTILITY', label: 'Utilidade', icon: MessageSquareText, description: 'Avisos ligados a um documento: convite, lembrete e conclusão.' },
+    { value: 'MARKETING', label: 'Marketing', icon: Megaphone, description: 'Novidades e ofertas da aba Marketing, só a quem aceitou receber.' },
     { value: 'AUTHENTICATION', label: 'Autenticação', icon: KeyRound, description: 'Códigos de verificação: celular, senha e assinatura. Texto padrão da Meta.' },
 ] as const;
 /** Setas no grupo da categoria (como num grupo de rádios): trocam a escolha e levam o foco junto. */
@@ -169,7 +182,7 @@ function categoryKey(e: KeyboardEvent, i: number) {
             <fieldset>
                 <legend class="ods-label">Categoria</legend>
                 <!-- Grupo de rádios: só a escolhida entra no Tab e as setas trocam a categoria. -->
-                <div class="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Categoria">
+                <div class="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Categoria">
                     <button
                         v-for="(c, i) in categories"
                         :key="c.value"
@@ -223,12 +236,14 @@ function categoryKey(e: KeyboardEvent, i: number) {
 
                 <div>
                     <UiInput v-model="form.button_text" label="Texto do botão (opcional)" maxlength="25" :counter="25" :error="form.errors.button_text || codeHint(form.button_text)" />
-                    <p class="mt-1 flex items-start gap-1.5 text-xs break-all text-on-surface-variant">
+                    <UiInput v-if="marketing" v-model="form.button_url" class="mt-6" label="Endereço do botão" type="url" maxlength="2000" :error="form.errors.button_url" help="Começa com https. É o mesmo para todas as pessoas." />
+                    <p v-else class="mt-1 flex items-start gap-1.5 text-xs break-all text-on-surface-variant">
                         <Link2 :size="16" class="shrink-0" />
                         <span>O botão abre o link pessoal de assinatura: {{ linkBase }}<b v-text="'{{1}}'" />. Em branco, a mensagem sai sem botão.</span>
                     </p>
                 </div>
-                <p class="text-xs text-on-surface-variant">Utilidade é para avisos sobre um documento. Texto promocional faz a Meta reclassificar o modelo, com custo maior e regras próprias.</p>
+                <p v-if="marketing" class="text-xs text-on-surface-variant">Diga no rodapé como sair da lista. A Meta cobra mais por mensagem de marketing e pausa o modelo que muita gente bloqueia ou denuncia.</p>
+                <p v-else class="text-xs text-on-surface-variant">Utilidade é para avisos sobre um documento. Texto promocional faz a Meta reclassificar o modelo, com custo maior e regras próprias.</p>
             </template>
         </form>
         <template #footer>

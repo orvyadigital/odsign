@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Services\Auth\PhoneLogin;
 use App\Services\PhoneVerification;
 use App\Services\Verification\VerificationCodes;
+use App\Services\WhatsApp\WhatsAppMarketing;
 use App\Support\Phone;
 use App\Support\RecentPassword;
 use Illuminate\Http\Request;
@@ -57,6 +58,8 @@ class PhoneVerificationController extends Controller
             'current' => $user->phone_verified_at ? Phone::format($user->phone) : null,
             // Trocar o número confirmado (canal do código por SMS e da recuperação da senha) pede a senha atual.
             'passwordRequired' => $user->phone_verified_at && ! RecentPassword::fresh($request),
+            // Aceite das novidades pelo WhatsApp, desmarcado: só com o marketing ligado e para quem ainda não escolheu.
+            'asksMarketing' => app(WhatsAppMarketing::class)->enabled() && ! $user->whatsapp_marketing_at && ! $user->whatsapp_marketing_off_at,
             'impersonating' => $request->session()->has('impersonator_id'),
             'ttl' => $codes?->ttl('phone') ?? VerificationCodes::TTL_MINUTES,
         ]);
@@ -96,7 +99,7 @@ class PhoneVerificationController extends Controller
     public function verify(Request $request)
     {
         abort_if($request->session()->has('impersonator_id'), 403, 'O celular é da própria pessoa: não pode ser alterado no "acessar como".');
-        $request->validate(['code' => ['required', 'string', 'max:12']], [], ['code' => 'código']);
+        $request->validate(['code' => ['required', 'string', 'max:12'], 'marketing' => ['nullable', 'boolean']], [], ['code' => 'código']);
         $user = $request->user();
         $changing = (bool) $user->phone_verified_at;
         $channel = $this->channel($request);
@@ -110,6 +113,10 @@ class PhoneVerificationController extends Controller
         }
         $user->forceFill(['phone' => $row->phone, 'phone_verified_at' => now()])->save();
         $request->session()->forget('phone.channel');
+        $marketing = app(WhatsAppMarketing::class);
+        if ($request->boolean('marketing') && $marketing->enabled()) {
+            $marketing->choose($user, true, 'phone');
+        }
 
         return ($changing ? redirect()->route('settings.profile') : redirect()->intended(route('home')))
             ->with('success', $changing ? 'Celular alterado e confirmado.' : 'Celular confirmado. Tudo pronto!');

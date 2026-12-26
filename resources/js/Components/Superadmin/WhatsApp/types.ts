@@ -1,3 +1,4 @@
+import type { Paginated } from '@/types';
 /** Tipos da página Superadmin › WhatsApp (espelho do WhatsAppController). */
 export interface WaPreviewData {
     header: string | null;
@@ -17,7 +18,7 @@ export interface WaParameter {
     kind?: 'url' | 'copy_code' | 'quick_reply' | 'document';
 }
 
-export type WaCategory = 'UTILITY' | 'AUTHENTICATION';
+export type WaCategory = 'UTILITY' | 'MARKETING' | 'AUTHENTICATION';
 
 export interface WaTemplateForm {
     name: string;
@@ -27,6 +28,8 @@ export interface WaTemplateForm {
     body: string;
     footer: string;
     button_text: string;
+    /** Marketing: o endereço fixo do botão. */
+    button_url?: string;
     security_recommendation: boolean;
     code_expiration_minutes: number;
 }
@@ -248,3 +251,58 @@ export interface WaQrConnection {
 }
 
 export type WaMethod = 'cloud' | 'qr';
+
+/** Aba Marketing (WhatsAppMarketingController::props). */
+export interface WaOption {
+    value: string;
+    label: string;
+}
+
+export interface WaMarketingTemplate {
+    id: number;
+    name: string;
+    preview: WaPreviewData;
+    /** Por que o modelo não serve para marketing (null: serve). */
+    issue: string | null;
+}
+
+export interface WaCampaign {
+    id: number;
+    name: string;
+    kind: 'campaign' | 'automation' | 'single';
+    kind_label: string;
+    status: 'draft' | 'scheduled' | 'sending' | 'active' | 'paused' | 'sent' | 'canceled';
+    status_label: string;
+    status_detail: string | null;
+    template_id: number | null;
+    template: string | null;
+    segment: string;
+    plan_id: number | null;
+    admins: boolean;
+    trigger: string | null;
+    trigger_label: string | null;
+    delay_days: number;
+    scheduled_at: string | null;
+    /** Data e hora marcadas, no horário de Brasília. */
+    date: string | null;
+    hour: number | null;
+    at: string | null;
+    editable: boolean;
+    results: { total: number; waiting: number; sent: number; delivered: number; read: number; failed: number; skipped: number } | null;
+}
+
+export interface WaMarketing {
+    enabled: boolean;
+    obstacle: string | null;
+    daily_limit: number;
+    min_days: number;
+    sent_today: number;
+    /** Horário em que as campanhas saem (Brasília). */
+    hours: [number, number];
+    kpis: { accepted: number; people: number; left: number; sent: number; delivered: number; read: number };
+    segments: WaOption[];
+    triggers: WaOption[];
+    plans: { value: number; label: string }[];
+    templates: WaMarketingTemplate[];
+    campaigns: Paginated<WaCampaign>;
+}

@@ -63,6 +63,8 @@ class MetaApiException extends RuntimeException
             131047 => 'mais de 24 h desde a última mensagem da pessoa: só modelos aprovados podem ser enviados',
             131048 => 'limite antispam: muitas mensagens bloqueadas ou denunciadas; reduza o volume',
             131049 => 'a Meta limitou mensagens de marketing para este número',
+            131050 => 'a pessoa parou de receber mensagens de marketing pelo WhatsApp',
+            131063 => 'os modelos de Marketing estão desligados na Cloud API desta conta',
             131051 => 'tipo de mensagem não suportado',
             131052, 131053 => 'falha ao processar mídia',
             131056 => 'muitas mensagens para o mesmo número em pouco tempo (limite por par)',
