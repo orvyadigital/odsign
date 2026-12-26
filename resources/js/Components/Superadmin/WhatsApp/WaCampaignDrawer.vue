@@ -12,13 +12,13 @@ import UiSelect from '@/Components/ui/UiSelect.vue';
 import { todayISO } from '@/lib/format';
 import { http } from '@/lib/http';
 import WaPreview from './WaPreview.vue';
-import type { WaCampaign, WaMarketing } from './types';
+import { marketingOptions, type WaCampaign, type WaMarketing } from './types';
 
 /**
  * Montar uma campanha (um público, uma vez) ou uma automação (cada pessoa, tantos dias depois de um acontecimento). O número
  * de pessoas é contado no servidor a cada mudança do público.
  */
-const props = defineProps<{ kind: 'campaign' | 'automation'; source: WaCampaign | null; duplicate: boolean; marketing: WaMarketing; appName?: string }>();
+const props = defineProps<{ kind: 'campaign' | 'automation'; source: WaCampaign | null; duplicate: boolean; marketing: WaMarketing; templateId?: number | null }>();
 const open = defineModel<boolean>('open', { default: false });
 
 const form = useForm({
@@ -44,7 +44,7 @@ watch(open, (v) => {
     form.defaults({
         kind: s && s.kind !== 'single' ? s.kind : props.kind,
         name: s ? (props.duplicate ? `${s.name} (cópia)`.slice(0, 120) : s.name) : '',
-        template_id: usable.value.find((t) => t.id === s?.template_id)?.id ?? (usable.value.length === 1 ? usable.value[0].id : null),
+        template_id: usable.value.find((t) => t.id === (s ? s.template_id : props.templateId))?.id ?? (usable.value.length === 1 ? usable.value[0].id : null),
         segment: s?.segment ?? 'all',
         plan_id: s?.plan_id ?? null,
         admins: s?.admins ?? false,
@@ -116,7 +116,7 @@ const title = computed(() => `${editing.value ? 'Editar' : 'Nova'} ${automation.
             <UiCheckbox v-model="form.admins" label="Só os administradores das contas" />
             <p class="text-sm text-on-surface-variant" aria-live="polite">{{ reach }}</p>
 
-            <UiSelect v-model="form.template_id" label="Modelo" required placeholder="Escolha o modelo" :options="usable.map((t) => ({ value: t.id, label: t.name }))" :error="form.errors.template_id" />
+            <UiSelect v-model="form.template_id" label="Modelo" required placeholder="Escolha o modelo" :options="marketingOptions(marketing.templates)" :error="form.errors.template_id" />
             <WaPreview v-if="template" :preview="template.preview" />
 
             <template v-if="!automation">

@@ -26,6 +26,9 @@ final class TemplateBuilder
 
     public const CATEGORIES = ['UTILITY', 'MARKETING', 'AUTHENTICATION'];
 
+    /** A saída em toda mensagem de marketing, o mesmo texto do editor: o app não lê o que a pessoa responde. */
+    public const MARKETING_FOOTER = 'Para não receber mais: Meu perfil, no ODSign.';
+
     /** A palavra que fez a Meta recusar um modelo de Utilidade em 11/12/2026 (INCORRECT_CATEGORY); o editor mostra o mesmo texto. */
     public const CODE_WORD = 'A Meta lê "código" como código de acesso, da categoria Autenticação, e pode recusar ou reclassificar o modelo. Use outra palavra, como "identificação".';
 
@@ -247,6 +250,29 @@ final class TemplateBuilder
     protected static function example(string $variable): string
     {
         return WhatsAppActions::VARIABLES[$variable]['example'] ?? $variable;
+    }
+
+    /**
+     * Formulário para criar de novo um modelo de marketing que saiu da Meta: o texto guardado, o primeiro botão de link e outro
+     * nome (a Meta segura o antigo por 30 dias). O que o editor não monta fica de fora: imagem, outros botões e o endereço que
+     * mudava por pessoa. As informações que o marketing não tem ficam à vista no texto, para reescrever.
+     *
+     * @return array<string, mixed>
+     */
+    public static function recreation(WhatsappTemplate $t): array
+    {
+        $names = ($t->variables ?? []) + TemplateSchema::guess($t);
+        $body = preg_replace_callback('/\{\{\s*([a-z0-9_]+)\s*\}\}/i', fn ($m) => '{{'.(in_array($v = $names["body.{$m[1]}"] ?? $m[1], WhatsAppMarketing::VARIABLES, true) ? $v : (ctype_digit($m[1]) ? 'variavel_'.$m[1] : $m[1])).'}}', (string) ($t->component('BODY')['text'] ?? ''));
+        $button = collect($t->component('BUTTONS')['buttons'] ?? [])->first(fn ($b) => strtoupper((string) ($b['type'] ?? '')) === 'URL');
+        $url = (string) ($button['url'] ?? '');
+        $n = preg_match('/^(.+)_v(\d+)$/', $t->name, $m) ? [$m[1], (int) $m[2] + 1] : [$t->name, 2];
+
+        return [
+            'name' => "{$n[0]}_v{$n[1]}", 'language' => $t->language, 'category' => 'MARKETING', 'header' => '', 'body' => $body,
+            'footer' => (string) ($t->component('FOOTER')['text'] ?? '') ?: self::MARKETING_FOOTER,
+            'button_text' => (string) ($button['text'] ?? ''), 'button_url' => str_contains($url, '{{') ? '' : $url,
+            'security_recommendation' => true, 'code_expiration_minutes' => WhatsAppCodes::TTL_MINUTES,
+        ];
     }
 
     /**

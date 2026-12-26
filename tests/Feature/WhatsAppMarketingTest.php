@@ -256,6 +256,89 @@ class WhatsAppMarketingTest extends TestCase
         $this->assertSame(0, WhatsappCampaignSend::count());
     }
 
+    /** O modelo passa a ter imagem no topo. $broken: endereços que já venceram. */
+    protected function withImage(int $upload = 200, bool $broken = false): string
+    {
+        $img = imagecreatetruecolor(40, 40);
+        ob_start();
+        imagepng($img);
+        $png = (string) ob_get_clean();
+        $header = fn (string $query) => ['type' => 'HEADER', 'format' => 'IMAGE', 'example' => ['header_handle' => ["https://scontent.whatsapp.net/v/imagem.png?{$query}"]]];
+        $rest = $this->template->components;
+        $this->template->update(['components' => [$header('oe=velho'), ...$rest]]);
+        Http::fake([
+            'scontent.whatsapp.net/v/imagem.png?oe=velho' => $broken ? Http::response('', 403) : Http::response($png),
+            'scontent.whatsapp.net/v/imagem.png?oe=novo' => Http::response($png),
+            'graph.facebook.com/*/222/media*' => Http::response($upload === 200 ? ['id' => '777'] : ['error' => ['code' => 100, 'message' => 'Invalid parameter']], $upload),
+            'graph.facebook.com/*/9?*' => Http::response(['id' => '9', 'name' => 'novidades', 'language' => 'pt_BR', 'category' => 'MARKETING', 'status' => 'APPROVED', 'components' => [$header('oe=novo'), ...$rest]]),
+        ]);
+        $this->meta();
+
+        return $png;
+    }
+
+    public function test_a_template_with_an_image_uploads_it_once_and_sends_by_id(): void
+    {
+        $this->withImage(broken: true);
+        $this->person('5511911110001');
+        $this->person('5511911110002');
+        $c = $this->campaign();
+        $this->run_();
+        $this->assertSame(['sent', 'sent'], $c->sends()->pluck('status')->all());
+        $to = fn (string $part) => Http::recorded(fn ($r) => str_contains($r->url(), $part));
+        $this->assertCount(1, $to('/222/media'));
+        $this->assertCount(2, $to('/222/messages'));
+        foreach ($to('/222/messages') as [$request]) {
+            $this->assertSame(['type' => 'header', 'parameters' => [['type' => 'image', 'image' => ['id' => '777']]]], $request['template']['components'][0]);
+        }
+    }
+
+    public function test_without_the_image_nothing_leaves_and_the_campaign_says_why(): void
+    {
+        $this->withImage(upload: 400);
+        $this->person('5511911110001');
+        $c = $this->campaign();
+        $this->run_();
+        $this->assertSame('paused', $c->refresh()->status);
+        $this->assertNotEmpty($c->status_detail);
+        $this->assertSame('pending', $c->sends()->sole()->status);
+        $this->assertSame(0, WhatsappMessage::count());
+
+        // Endereço fora da Meta nunca é lido, e o modelo não serve.
+        $this->template->update(['components' => [['type' => 'HEADER', 'format' => 'IMAGE', 'example' => ['header_handle' => ['https://whatsapp.net.example.com/a.png']]], ['type' => 'BODY', 'text' => 'Olá!']]]);
+        $this->assertSame(['A Meta não devolveu a imagem do modelo. Toque em Sincronizar.'], app(WhatsAppMarketing::class)->templateIssues($this->template->refresh()));
+    }
+
+    public function test_the_preview_shows_the_image_only_to_the_team(): void
+    {
+        $png = $this->withImage();
+        $url = route('superadmin.whatsapp.templates.image', $this->template);
+        $this->actingAs($this->person('5511911110001'))->get($url)->assertForbidden();
+        $this->actingAs($this->sa)->get($url)->assertOk()->assertHeader('Content-Type', 'image/png')->assertContent($png);
+        $this->get(route('superadmin.whatsapp.index', ['tab' => 'marketing']))->assertInertia(fn ($p) => $p
+            ->where('marketing.templates.0.issue', null)->where('marketing.templates.0.preview.image', fn ($v) => str_starts_with($v, $url)));
+    }
+
+    public function test_every_marketing_template_shows_and_the_ones_gone_from_meta_can_be_created_again(): void
+    {
+        $body = ['type' => 'BODY', 'text' => 'Oi, {{1}}! Você já usou {{2}} envelopes neste mês.'];
+        $buttons = ['type' => 'BUTTONS', 'buttons' => [['type' => 'QUICK_REPLY', 'text' => 'Parar'], ['type' => 'URL', 'text' => 'Ver planos', 'url' => 'https://app.odsign.com.br/w/{{1}}']]];
+        $gone = WhatsappTemplate::create(['name' => 'limite', 'language' => 'pt_BR', 'category' => 'MARKETING', 'status' => 'DELETED', 'components' => [$body, $buttons]]);
+        WhatsappTemplate::create(['name' => 'analise', 'language' => 'pt_BR', 'category' => 'MARKETING', 'status' => 'PENDING', 'components' => [$body]]);
+        WhatsappTemplate::create(['name' => 'convite', 'language' => 'pt_BR', 'category' => 'UTILITY', 'status' => 'APPROVED', 'components' => [$body]]);
+
+        $this->actingAs($this->sa)->get(route('superadmin.whatsapp.index', ['tab' => 'marketing']))->assertOk()->assertInertia(fn ($p) => $p
+            ->has('marketing.templates', 3)
+            ->where('marketing.templates.0.name', 'novidades')->where('marketing.templates.0.issue', null)->where('marketing.templates.0.recreate', null)
+            ->where('marketing.templates.1.name', 'analise')->where('marketing.templates.1.issue', 'O modelo não está aprovado pela Meta (em análise).')
+            ->where('marketing.templates.2.name', 'limite')->where('marketing.templates.2.recreate.name', 'limite_v2')
+            ->where('marketing.templates.2.recreate.body', 'Oi, {{nome}}! Você já usou {{variavel_2}} envelopes neste mês.')
+            ->where('marketing.templates.2.recreate.button_text', 'Ver planos')->where('marketing.templates.2.recreate.button_url', ''));
+        $this->post(route('superadmin.whatsapp.marketing.single'), ['user_id' => $this->person('5511911110001')->id, 'template_id' => $gone->id]);
+        Http::assertNothingSent();
+        $this->assertSame(0, WhatsappCampaign::where('status', '!=', 'draft')->count());
+    }
+
     public function test_the_queue_waits_when_the_campaign_is_paused_meanwhile(): void
     {
         $this->meta();

@@ -10,6 +10,7 @@ use App\Models\WhatsappCampaign;
 use App\Models\WhatsappCampaignSend;
 use App\Models\WhatsappMessage;
 use App\Models\WhatsappTemplate;
+use App\Services\WhatsApp\TemplateBuilder;
 use App\Services\WhatsApp\TemplateSchema;
 use App\Services\WhatsApp\WhatsAppMarketing;
 use App\Support\Dates;
@@ -58,10 +59,27 @@ class WhatsAppMarketingController extends Controller
             'segments' => $this->options(WhatsAppMarketing::SEGMENTS),
             'triggers' => $this->options(WhatsAppMarketing::TRIGGERS),
             'plans' => Plan::query()->orderBy('name')->get(['id', 'name'])->map(fn (Plan $p) => ['value' => $p->id, 'label' => $p->name])->values(),
-            'templates' => WhatsappTemplate::where('category', 'MARKETING')->where('status', 'APPROVED')->orderBy('name')->get()
-                ->map(fn (WhatsappTemplate $t) => ['id' => $t->id, 'name' => $t->name, 'preview' => TemplateSchema::preview($t), 'issue' => $this->marketing->templateIssues($t)[0] ?? null])->values(),
+            'templates' => $this->templates(),
             'campaigns' => ['meta' => ListPage::meta($page), 'data' => collect($page->items())->map(fn (WhatsappCampaign $c) => $this->row($c, $results[$c->id] ?? []))->values()->all()],
         ];
+    }
+
+    /**
+     * Todos os modelos de marketing, os que dá para enviar primeiro e os que saíram da Meta por último, cada um com o que impede.
+     *
+     * @return list<array<string, mixed>>
+     */
+    protected function templates(): array
+    {
+        return WhatsappTemplate::where('category', 'MARKETING')->orderBy('name')->orderBy('id')->get()->map(fn (WhatsappTemplate $t) => [
+            'id' => $t->id,
+            'name' => $t->name,
+            'status' => $t->status,
+            'status_label' => WhatsappTemplate::STATUS_LABELS[$t->status] ?? $t->status,
+            'preview' => TemplateSchema::preview($t),
+            'issue' => $this->marketing->templateIssues($t)[0] ?? null,
+            'recreate' => $t->status === 'DELETED' ? TemplateBuilder::recreation($t) : null,
+        ])->sortBy(fn (array $t) => $t['issue'] === null ? 0 : ($t['status'] === 'DELETED' ? 2 : 1))->values()->all();
     }
 
     /** @return list<array{value: string, label: string}> */

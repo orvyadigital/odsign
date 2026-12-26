@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
-import { Megaphone, Plus, Send } from '@/icons';
+import { Megaphone, MessageSquareText, Plus, Send } from '@/icons';
 import StatCard from '@/Components/StatCard.vue';
 import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import StatGrid from '@/Components/Superadmin/StatGrid.vue';
@@ -11,6 +11,7 @@ import UiBadge from '@/Components/ui/UiBadge.vue';
 import UiButton from '@/Components/ui/UiButton.vue';
 import UiCard from '@/Components/ui/UiCard.vue';
 import UiDataTable from '@/Components/ui/UiDataTable.vue';
+import UiDrawer from '@/Components/ui/UiDrawer.vue';
 import UiEmptyState from '@/Components/ui/UiEmptyState.vue';
 import UiFilterBar from '@/Components/ui/UiFilterBar.vue';
 import UiIconAvatar from '@/Components/ui/UiIconAvatar.vue';
@@ -20,8 +21,9 @@ import UiSwitch from '@/Components/ui/UiSwitch.vue';
 import { useConfirm } from '@/composables/useConfirm';
 import { formatDateTime, relativeTime } from '@/lib/format';
 import WaCampaignDrawer from './WaCampaignDrawer.vue';
+import WaPreview from './WaPreview.vue';
 import WaSingleSend from './WaSingleSend.vue';
-import type { WaCampaign, WaMarketing } from './types';
+import type { WaCampaign, WaMarketing, WaMarketingTemplate } from './types';
 
 /**
  * Aba Marketing (26/12/2026): campanhas (um público, uma vez), automações (cada pessoa, tantos dias depois de um acontecimento)
@@ -29,7 +31,7 @@ import type { WaCampaign, WaMarketing } from './types';
  * signatários e contatos dos clientes não entram. Nasce desligado, com teto por dia e intervalo por pessoa.
  */
 const props = defineProps<{ marketing: WaMarketing }>();
-const emit = defineEmits<{ template: [] }>();
+const emit = defineEmits<{ template: []; recreate: [t: WaMarketingTemplate] }>();
 
 const m = computed(() => props.marketing);
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString('pt-BR')} ${n === 1 ? one : many}`;
@@ -52,12 +54,30 @@ const single = ref(false);
 const kind = ref<'campaign' | 'automation'>('campaign');
 const source = ref<WaCampaign | null>(null);
 const duplicate = ref(false);
-function build(k: 'campaign' | 'automation', s: WaCampaign | null = null, copy = false) {
+/** Modelo com que a campanha ou o envio único abre, quando se parte dele. */
+const templateId = ref<number | null>(null);
+function build(k: 'campaign' | 'automation', s: WaCampaign | null = null, copy = false, t: number | null = null) {
+    templateId.value = t;
     kind.value = k;
     source.value = s;
     duplicate.value = copy;
     drawer.value = true;
 }
+function sendOne(t: number | null = null) {
+    templateId.value = t;
+    single.value = true;
+}
+
+const viewing = ref<WaMarketingTemplate | null>(null);
+const viewOpen = computed({ get: () => !!viewing.value, set: (v) => !v && (viewing.value = null) });
+const templateMenu = (t: WaMarketingTemplate) => [
+    { label: 'Ver modelo', action: () => (viewing.value = t) },
+    { label: 'Nova campanha', hidden: !!t.issue, action: () => build('campaign', null, false, t.id) },
+    { label: 'Nova automação', hidden: !!t.issue, action: () => build('automation', null, false, t.id) },
+    { label: 'Envio único', hidden: !!t.issue, disabled: !m.value.enabled, action: () => sendOne(t.id) },
+    { label: 'Criar de novo', hidden: !t.recreate, action: () => emit('recreate', t) },
+];
+const TEMPLATE_TONE: Record<string, 'success' | 'info' | 'danger' | 'warning'> = { APPROVED: 'success', PENDING: 'info', IN_APPEAL: 'info', REJECTED: 'danger', DISABLED: 'danger', PAUSED: 'warning' };
 
 const { request: confirmRequest, ask } = useConfirm();
 const move = (c: WaCampaign, to: 'pausar' | 'retomar' | 'cancelar', done?: () => void) =>
@@ -132,7 +152,7 @@ const page = (n: number) => router.get(route('superadmin.whatsapp.index'), { tab
             <UiFilterBar>
                 <ViewPills v-model="view" :views="views" label="Tipo" />
                 <div class="ods-filter-actions">
-                    <UiButton :disabled="!m.enabled || !canBuild" @click="single = true"><Send :size="18" />Envio único</UiButton>
+                    <UiButton :disabled="!m.enabled || !canBuild" @click="sendOne()"><Send :size="18" />Envio único</UiButton>
                     <UiButton :disabled="!canBuild" @click="build('automation')"><Plus :size="18" />Nova automação</UiButton>
                     <UiButton variant="primary" :disabled="!canBuild" @click="build('campaign')"><Plus :size="18" />Nova campanha</UiButton>
                 </div>
@@ -170,6 +190,35 @@ const page = (n: number) => router.get(route('superadmin.whatsapp.index'), { tab
             </UiDataTable>
         </div>
 
+        <section v-if="m.templates.length" aria-labelledby="wa-marketing-templates">
+            <h2 id="wa-marketing-templates" class="mb-3 text-base font-medium">Modelos de Marketing</h2>
+            <UiDataTable>
+                <table class="ods-table">
+                    <thead><tr><th>Modelo</th><th>Situação</th><th class="hidden lg:table-cell"><span class="sr-only">Usar</span></th><th class="w-12"><span class="sr-only">Ações</span></th></tr></thead>
+                    <tbody>
+                        <tr v-for="t in m.templates" :key="t.id">
+                            <td class="w-full max-w-0">
+                                <button type="button" class="flex w-full items-center gap-3 text-left" @click="viewing = t">
+                                    <UiIconAvatar :icon="MessageSquareText" :color-index="t.id" size="md" />
+                                    <span class="min-w-0">
+                                        <span class="block truncate font-medium hover:underline">{{ t.name }}</span>
+                                        <span class="block truncate text-xs text-on-surface-variant">{{ t.preview.body }}</span>
+                                        <span v-if="t.issue && t.status === 'APPROVED'" class="block text-xs whitespace-normal text-warning-600">{{ t.issue }}</span>
+                                    </span>
+                                </button>
+                            </td>
+                            <td><UiBadge :tone="TEMPLATE_TONE[t.status] ?? 'neutral'" class="whitespace-nowrap">{{ t.status_label }}</UiBadge></td>
+                            <td class="hidden text-right whitespace-nowrap lg:table-cell">
+                                <UiButton v-if="!t.issue" size="sm" @click="build('campaign', null, false, t.id)">Nova campanha</UiButton>
+                                <UiButton v-else-if="t.recreate" size="sm" @click="emit('recreate', t)">Criar de novo</UiButton>
+                            </td>
+                            <td><UiRowMenu :items="templateMenu(t)" :label="`Ações para ${t.name}`" /></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </UiDataTable>
+        </section>
+
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <UiCard title="Ajustes" class="h-full">
                 <form id="wa-marketing-settings" class="space-y-6" @submit.prevent="saveSettings">
@@ -191,8 +240,15 @@ const page = (n: number) => router.get(route('superadmin.whatsapp.index'), { tab
             </UiCard>
         </div>
 
-        <WaCampaignDrawer v-model:open="drawer" :kind="kind" :source="source" :duplicate="duplicate" :marketing="m" />
-        <WaSingleSend v-model:open="single" :templates="m.templates" />
+        <WaCampaignDrawer v-model:open="drawer" :kind="kind" :source="source" :duplicate="duplicate" :marketing="m" :template-id="templateId" />
+        <WaSingleSend v-model:open="single" :templates="m.templates" :template-id="templateId" />
+        <UiDrawer v-model:open="viewOpen" :title="viewing?.name ?? 'Modelo'">
+            <div v-if="viewing" class="space-y-5">
+                <UiBadge :tone="TEMPLATE_TONE[viewing.status] ?? 'neutral'">{{ viewing.status_label }}</UiBadge>
+                <p v-if="viewing.issue" class="text-sm text-on-surface-variant">{{ viewing.issue }}</p>
+                <WaPreview :preview="viewing.preview" />
+            </div>
+        </UiDrawer>
         <ConfirmDialog v-model:request="confirmRequest" />
     </div>
 </template>

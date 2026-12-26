@@ -85,7 +85,7 @@ const suggested = computed(() => (props.action?.suggested && props.action.sugges
 /** Aviso (sem bloquear) quando uma ação de código usa modelo que não é de autenticação. */
 const categoryWarning = computed(() => (props.action?.category === 'AUTHENTICATION' && template.value && template.value.category !== 'AUTHENTICATION' ? template.value.category_label : null));
 /** O PDF do cabeçalho e os botões de resposta são preenchidos pelo app (assinatura pelo WhatsApp): sem associação. */
-const byApp = (p: WaParameter) => p.kind === 'document' || p.kind === 'quick_reply';
+const byApp = (p: WaParameter) => p.kind === 'document' || p.kind === 'image' || p.kind === 'quick_reply';
 const mappable = computed(() => (template.value?.parameters ?? []).filter((p) => !byApp(p)));
 const missing = computed(() => mappable.value.filter((p) => !mapping.value[p.key]));
 const problems = computed(() => textProblems(text.value, props.action?.text_variables ?? [], props.action?.text_required ?? []));

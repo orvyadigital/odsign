@@ -236,7 +236,7 @@ function categoryKey(e: KeyboardEvent, i: number) {
 
                 <div>
                     <UiInput v-model="form.button_text" label="Texto do botão (opcional)" maxlength="25" :counter="25" :error="form.errors.button_text || codeHint(form.button_text)" />
-                    <UiInput v-if="marketing" v-model="form.button_url" class="mt-6" label="Endereço do botão" type="url" maxlength="2000" :error="form.errors.button_url" help="Começa com https. É o mesmo para todas as pessoas." />
+                    <div v-if="marketing" class="mt-6"><UiInput v-model="form.button_url" label="Endereço do botão" type="url" maxlength="2000" :error="form.errors.button_url" help="Começa com https. É o mesmo para todas as pessoas." /></div>
                     <p v-else class="mt-1 flex items-start gap-1.5 text-xs break-all text-on-surface-variant">
                         <Link2 :size="16" class="shrink-0" />
                         <span>O botão abre o link pessoal de assinatura: {{ linkBase }}<b v-text="'{{1}}'" />. Em branco, a mensagem sai sem botão.</span>

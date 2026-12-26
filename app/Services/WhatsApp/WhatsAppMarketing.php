@@ -67,7 +67,10 @@ class WhatsAppMarketing
     /** A pessoa tocou em parar as mensagens de marketing no próprio WhatsApp. */
     public const OPTED_OUT = 131050;
 
-    public function __construct(protected WhatsAppService $whatsapp) {}
+    /** A Meta não conseguiu usar a mídia da mensagem. */
+    protected const BAD_MEDIA = [131052, 131053];
+
+    public function __construct(protected WhatsAppService $whatsapp, protected TemplateImage $images) {}
 
     // ---------------------------------------------------------------- configuração
 
@@ -111,9 +114,10 @@ class WhatsAppMarketing
     {
         return match (true) {
             ! $t => ['O modelo foi excluído. Escolha outro.'],
+            $t->status === 'DELETED' => ['O modelo não existe mais na Meta. Crie de novo para usar.'],
             $t->category !== 'MARKETING' => ['Use um modelo da categoria Marketing.'],
-            ! $t->isApproved() => ['O modelo ainda não está aprovado pela Meta.'],
-            default => TemplateSchema::issues($t, 'MARKETING', self::VARIABLES, TemplateSchema::autoMapping($t, self::VARIABLES)),
+            ! $t->isApproved() => ['O modelo não está aprovado pela Meta ('.mb_strtolower(WhatsappTemplate::STATUS_LABELS[$t->status] ?? $t->status).').'],
+            default => TemplateSchema::issues($t, 'MARKETING', self::VARIABLES, TemplateSchema::autoMapping($t, self::VARIABLES), ['image' => true]),
         };
     }
 
@@ -404,11 +408,20 @@ class WhatsAppMarketing
 
             return;
         }
+        try {
+            $image = TemplateImage::url($c->template) ? $this->images->mediaId($c->template) : null;
+        } catch (MetaApiException $e) {
+            // Sem a imagem, nada sai: a falha de rede espera; a do modelo vale para todos, e a campanha para.
+            $retry = $e->transient() && $send->attempts + 1 < self::MAX_ATTEMPTS;
+            $retry ? $send->update(['status' => 'pending', 'attempts' => $send->attempts + 1]) : $this->pause($c, $e->getMessage());
+
+            return;
+        }
         $mapping = TemplateSchema::autoMapping($c->template, self::VARIABLES);
         $values = ['nome' => str($u->name)->before(' ')->toString(), 'empresa' => $u->account?->name];
         $message = $this->whatsapp->createMarketing($c->template, $u);
         $send->update(['whatsapp_message_id' => $message->id, 'attempts' => $send->attempts + 1]);
-        $error = $this->whatsapp->deliver($message, TemplateSchema::components($c->template, $mapping, $values));
+        $error = $this->whatsapp->deliver($message, TemplateSchema::components($c->template, $mapping, $values, ['image' => $image]));
         if ($error?->transient() && $send->attempts < self::MAX_ATTEMPTS) {
             // Limite da Meta ou rede: nada saiu, e a pessoa volta para a espera.
             $send->update(['status' => 'pending', 'whatsapp_message_id' => null]);
@@ -452,6 +465,9 @@ class WhatsAppMarketing
         $code = (int) $message->error_code;
         $send = WhatsappCampaignSend::with('campaign')->where('whatsapp_message_id', $message->id)->first();
         $send?->update(['status' => 'failed', 'reason' => mb_substr((string) $message->error, 0, 200)]);
+        if (in_array($code, self::BAD_MEDIA, true) && $send?->campaign?->template) {
+            $this->images->forget($send->campaign->template);
+        }
         if ($code === self::OPTED_OUT) {
             $this->optOut((string) $message->to);
         } elseif (in_array($code, self::HALTS, true) && $send?->campaign && in_array($send->campaign->status, WhatsappCampaign::RUNNING, true)) {

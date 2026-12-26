@@ -2,6 +2,8 @@ import type { Paginated } from '@/types';
 /** Tipos da página Superadmin › WhatsApp (espelho do WhatsAppController). */
 export interface WaPreviewData {
     header: string | null;
+    /** Endereço, no app, da imagem do cabeçalho. */
+    image?: string | null;
     body: string;
     footer: string | null;
     buttons: { type: string; text: string }[];
@@ -15,7 +17,7 @@ export interface WaParameter {
     index?: number;
     url?: string;
     /** Botão: "url" (link), "copy_code" (copiar código) ou "quick_reply" (resposta); cabeçalho: "document" (o PDF). */
-    kind?: 'url' | 'copy_code' | 'quick_reply' | 'document';
+    kind?: 'url' | 'copy_code' | 'quick_reply' | 'document' | 'image';
 }
 
 export type WaCategory = 'UTILITY' | 'MARKETING' | 'AUTHENTICATION';
@@ -261,10 +263,18 @@ export interface WaOption {
 export interface WaMarketingTemplate {
     id: number;
     name: string;
+    status: string;
+    status_label: string;
     preview: WaPreviewData;
     /** Por que o modelo não serve para marketing (null: serve). */
     issue: string | null;
+    /** Saiu da Meta: o formulário para criar de novo. */
+    recreate: WaTemplateForm | null;
 }
+
+/** Todos os modelos na escolha; o que não dá para enviar aparece desligado, com a situação. */
+export const marketingOptions = (templates: WaMarketingTemplate[]) =>
+    templates.map((t) => ({ value: t.id, label: t.issue ? `${t.name} (${t.status === 'APPROVED' ? 'não serve' : t.status_label.toLowerCase()})` : t.name, disabled: !!t.issue }));
 
 export interface WaCampaign {
     id: number;

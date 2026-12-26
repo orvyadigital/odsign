@@ -32,6 +32,17 @@ Quem quiser alcançar esse público precisa pedir o aceite à própria pessoa, n
 Ligar ou retomar uma automação nunca dispara para quem já tinha passado do prazo. Quem volta a enviar enquanto espera sai da fila.
 O modelo é criado no mesmo editor, na categoria Marketing: nome e empresa como variáveis e um botão com endereço fixo.
 
+**Todos os modelos de Marketing aparecem** na aba e nas listas de escolha (26/12/2026): dá para partir do modelo para uma
+campanha, uma automação ou um envio único. O que não dá para enviar aparece com a situação e o motivo. O que saiu da Meta, e só
+tem o texto guardado aqui, tem **Criar de novo**: o editor abre com o texto, outro nome (a Meta segura o antigo por 30 dias) e o
+que falta preencher (`TemplateBuilder::recreation`).
+
+**Imagem no topo** (26/12/2026): o modelo com imagem se cria no Gerenciador do WhatsApp (o editor do app não a monta) e serve
+nos três envios, sempre com a imagem aprovada. O servidor a lê do endereço que a Meta devolve com o modelo, só nos servidores
+dela, sobe uma vez para o número e manda o ID, que vale 30 dias (`TemplateImage`, renovado aos 25). O endereço da Meta vence e
+não vai na mensagem nem na tela: a prévia passa por `superadmin.whatsapp.templates.image`. Sem a imagem, nada sai, e a campanha
+para com o motivo. Vídeo e documento no topo não servem.
+
 ## Freios
 
 - Só pela Cloud API: com o QR Code em uso, nada sai.

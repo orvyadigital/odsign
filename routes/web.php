@@ -442,6 +442,7 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
             Route::post('/whatsapp/numeros/{id}/registrar', [Superadmin\WhatsAppController::class, 'register'])->middleware('throttle:5,1')->name('whatsapp.numbers.register');
             Route::post('/whatsapp/modelos', [Superadmin\WhatsAppController::class, 'storeTemplate'])->middleware('throttle:30,1')->name('whatsapp.templates.store');
             Route::post('/whatsapp/modelos/recomendados', [Superadmin\WhatsAppController::class, 'recommended'])->middleware('throttle:5,1')->name('whatsapp.templates.recommended');
+            Route::get('/whatsapp/modelos/{whatsappTemplate}/imagem', [Superadmin\WhatsAppController::class, 'templateImage'])->middleware('throttle:60,1')->name('whatsapp.templates.image');
             Route::put('/whatsapp/modelos/{whatsappTemplate}', [Superadmin\WhatsAppController::class, 'updateTemplate'])->middleware('throttle:30,1')->name('whatsapp.templates.update');
             Route::delete('/whatsapp/modelos/{whatsappTemplate}', [Superadmin\WhatsAppController::class, 'destroyTemplate'])->name('whatsapp.templates.destroy');
             Route::post('/whatsapp/acoes/associar', [Superadmin\WhatsAppController::class, 'autoLink'])->middleware('throttle:10,1')->name('whatsapp.actions.autolink');

@@ -66,6 +66,8 @@ switch ($argv[1] ?? '') {
             $template = WhatsappTemplate::create(['name' => 'novidades_de_janeiro_para_quem_ja_usa', 'language' => 'pt_BR', 'category' => 'MARKETING', 'status' => 'APPROVED', 'variables' => ['body.1' => 'nome'], 'components' => [
                 ['type' => 'BODY', 'text' => 'Olá, {{1}}! Agora dá para assinar pelo WhatsApp sem abrir nenhum link.'], ['type' => 'FOOTER', 'text' => 'Para não receber mais: Meu perfil, no ODSign.'],
                 ['type' => 'BUTTONS', 'buttons' => [['type' => 'URL', 'text' => 'Conhecer', 'url' => 'https://example.com/novidades']]]]]);
+            WhatsappTemplate::create(['name' => 'limite_de_envelopes_do_mes_quase_no_fim', 'language' => 'pt_BR', 'category' => 'MARKETING', 'status' => 'DELETED', 'components' => [
+                ['type' => 'BODY', 'text' => 'Oi, {{1}}! Sua conta já usou {{2}} envelopes do mês.'], ['type' => 'BUTTONS', 'buttons' => [['type' => 'URL', 'text' => 'Ver planos', 'url' => 'https://app.odsign.com.br/w/{{1}}']]]]]);
             $campaign = ['whatsapp_template_id' => $template->id, 'audience' => ['segment' => 'all'], 'started_at' => now()];
             $sent = WhatsappCampaign::create($campaign + ['name' => 'Novidades de janeiro para quem já usa o ODSign há mais de um ano', 'kind' => 'campaign', 'status' => 'sent', 'finished_at' => now()]);
             $sent->sends()->create(['user_id' => $maria->id, 'status' => 'sent', 'whatsapp_message_id' => DB::table('whatsapp_messages')->insertGetId($row + ['to' => '5511987654321', 'action' => 'marketing', 'status' => 'read'])]);

@@ -7,11 +7,11 @@ import UiModal from '@/Components/ui/UiModal.vue';
 import UiSelect from '@/Components/ui/UiSelect.vue';
 import { http } from '@/lib/http';
 import WaPreview from './WaPreview.vue';
-import type { WaMarketingTemplate } from './types';
+import { marketingOptions, type WaMarketingTemplate } from './types';
 
 /** Envio único: um modelo de Marketing, na hora, para uma pessoa que aceitou receber. */
 type Person = Suggestion & { id: number };
-const props = defineProps<{ templates: WaMarketingTemplate[] }>();
+const props = defineProps<{ templates: WaMarketingTemplate[]; templateId?: number | null }>();
 const open = defineModel<boolean>('open', { default: false });
 
 const form = useForm({ user_id: null as number | null, template_id: null as number | null });
@@ -24,7 +24,7 @@ watch(open, (v) => {
     if (!v) return;
     form.reset();
     form.clearErrors();
-    form.template_id = usable.value.length === 1 ? usable.value[0].id : null;
+    form.template_id = props.templateId ?? (usable.value.length === 1 ? usable.value[0].id : null);
     name.value = '';
     picked.value = null;
 });
@@ -49,7 +49,7 @@ const submit = () => form.post(route('superadmin.whatsapp.marketing.single'), { 
     <UiModal v-model:open="open" title="Envio único">
         <form id="wa-single-form" class="space-y-6" @submit.prevent="submit">
             <UiAutocomplete v-model="name" label="Pessoa" required :fetcher="search" :error="form.errors.user_id" :help="picked ? (picked.email ?? undefined) : 'Nome, e-mail ou celular. Só aparece quem aceitou receber.'" @select="pick" />
-            <UiSelect v-model="form.template_id" label="Modelo" required placeholder="Escolha o modelo" :options="usable.map((t) => ({ value: t.id, label: t.name }))" :error="form.errors.template_id" />
+            <UiSelect v-model="form.template_id" label="Modelo" required placeholder="Escolha o modelo" :options="marketingOptions(templates)" :error="form.errors.template_id" />
             <WaPreview v-if="template" :preview="template.preview" />
         </form>
         <template #footer>

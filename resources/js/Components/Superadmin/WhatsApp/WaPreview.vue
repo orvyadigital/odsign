@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref, watch } from 'vue';
 import { CheckCheck, Copy, ExternalLink } from '@/icons';
 import { waFormat as format, type WaPreviewData } from './types';
 
@@ -6,7 +7,14 @@ import { waFormat as format, type WaPreviewData } from './types';
  * Prévia da mensagem como aparece no WhatsApp (balão, rodapé e botões), com a formatação do WhatsApp
  * (*negrito*, _itálico_, ~riscado~). Só papéis do tema: fundo surface-container-high, balão surface, botões e ✓✓ em accent-600.
  */
-withDefaults(defineProps<{ preview: WaPreviewData; auth?: boolean; sender?: string | null; compact?: boolean }>(), { auth: false, sender: null, compact: false });
+const props = withDefaults(defineProps<{ preview: WaPreviewData; auth?: boolean; sender?: string | null; compact?: boolean }>(), { auth: false, sender: null, compact: false });
+
+// A imagem vem da Meta e pode faltar: a prévia diz, sem o ícone de imagem quebrada.
+const broken = ref(false);
+watch(
+    () => props.preview.image,
+    () => (broken.value = false),
+);
 </script>
 
 <template>
@@ -14,6 +22,10 @@ withDefaults(defineProps<{ preview: WaPreviewData; auth?: boolean; sender?: stri
         <p v-if="sender" class="mb-3 text-center text-xs text-on-surface-variant">{{ sender }}</p>
         <div class="max-w-[340px]">
             <div class="rounded-md rounded-tl-none bg-surface px-3 pt-2 pb-1.5 shadow-sm">
+                <template v-if="preview.image">
+                    <p v-if="broken" class="mb-2 rounded-sm bg-surface-container-high px-3 py-6 text-center text-xs text-on-surface-variant">A imagem do modelo não abriu agora.</p>
+                    <img v-else :src="preview.image" alt="Imagem do modelo" class="mb-2 max-h-80 min-h-24 w-full rounded-sm bg-surface-container-high object-contain" @error="broken = true" />
+                </template>
                 <p v-if="preview.header" class="mb-1 text-sm font-semibold break-words">{{ preview.header }}</p>
                 <p v-if="preview.body" class="text-sm leading-5 break-words text-on-surface" v-html="format(preview.body)" />
                 <p v-else class="text-sm text-on-surface-variant italic">Escreva o texto da mensagem…</p>

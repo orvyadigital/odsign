@@ -20,7 +20,7 @@ import WaMarketingTab from '@/Components/Superadmin/WhatsApp/WaMarketing.vue';
 import WaOverview from '@/Components/Superadmin/WhatsApp/WaOverview.vue';
 import WaTemplateDrawer from '@/Components/Superadmin/WhatsApp/WaTemplateDrawer.vue';
 import WaTemplates from '@/Components/Superadmin/WhatsApp/WaTemplates.vue';
-import type { WaAction, WaCategory, WaConnection, WaKpis, WaMarketing, WaMethod, WaQrConnection, WaSessionText, WaTemplate, WaVariable } from '@/Components/Superadmin/WhatsApp/types';
+import type { WaAction, WaCategory, WaConnection, WaKpis, WaMarketing, WaMarketingTemplate, WaMethod, WaQrConnection, WaSessionText, WaTemplate, WaVariable } from '@/Components/Superadmin/WhatsApp/types';
 import { relativeTime } from '@/lib/format';
 import type { Paginated } from '@/types';
 
@@ -94,6 +94,11 @@ function openTemplate(m: 'create' | 'edit' | 'duplicate', t: WaTemplate | null =
     source.value = t;
     drawer.value = true;
 }
+/** Modelo de marketing que saiu da Meta: o editor abre com o texto dele e outro nome. */
+function recreate(t: WaMarketingTemplate) {
+    const from = props.templates.find((x) => x.id === t.id);
+    if (from) openTemplate('create', { ...from, form: t.recreate }, 'MARKETING');
+}
 const missingRecommended = computed(() => props.recommended.filter((r) => !r.exists).length);
 // Criar os recomendados manda os textos para a análise da Meta (sem volta): confirma no ConfirmDialog, com a lista no slot.
 const { request: confirmRequest, ask } = useConfirm();
@@ -166,7 +171,7 @@ const actionOpen = computed({ get: () => !!configuring.value, set: (v) => !v && 
             @recommended="confirmRecommended"
         />
         <WaActions v-else-if="tab === 'actions'" :actions="actions" :templates="templates" :method="method" :session-text="sessionText" @configure="(a) => (configuring = a)" />
-        <WaMarketingTab v-else-if="tab === 'marketing'" :marketing="marketing" @template="openTemplate('create', null, 'MARKETING')" />
+        <WaMarketingTab v-else-if="tab === 'marketing'" :marketing="marketing" @template="openTemplate('create', null, 'MARKETING')" @recreate="recreate" />
         <ChannelFailures v-else-if="tab === 'falhas'" :rows="failures" :filters="failureFilters" route-name="superadmin.whatsapp.index" provider="Meta" />
         <WaConnectionTab v-else :connection="connection" :qr="qr" :method="method" />
 

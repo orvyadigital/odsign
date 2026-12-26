@@ -18,7 +18,8 @@ class SendMarketingMessage implements ShouldQueue
 
     public int $tries = 1;
 
-    public int $timeout = 60;
+    /** Cabe a primeira mensagem de um modelo com imagem, que a lê e sobe antes. */
+    public int $timeout = 180;
 
     public function __construct(public int $sendId)
     {

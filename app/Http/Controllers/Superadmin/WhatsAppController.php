@@ -17,6 +17,7 @@ use App\Services\WhatsApp\MetaClient;
 use App\Services\WhatsApp\MetaLogin;
 use App\Services\WhatsApp\PlainTexts;
 use App\Services\WhatsApp\TemplateBuilder;
+use App\Services\WhatsApp\TemplateImage;
 use App\Services\WhatsApp\TemplateSchema;
 use App\Services\WhatsApp\WhatsAppActions;
 use App\Services\WhatsApp\WhatsAppService;
@@ -480,6 +481,18 @@ class WhatsAppController extends Controller
         }
 
         return back()->with('success', $msg);
+    }
+
+    /** A imagem do cabeçalho de um modelo, para a prévia: passa por aqui porque o endereço da Meta vence. */
+    public function templateImage(WhatsappTemplate $whatsappTemplate, TemplateImage $images)
+    {
+        try {
+            $image = $images->read($whatsappTemplate);
+        } catch (RuntimeException) {
+            abort(404, 'A imagem do modelo não está disponível agora.');
+        }
+
+        return response($image['bytes'], 200, ['Content-Type' => $image['mime'], 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, max-age=604800']);
     }
 
     /** Envia a mensagem da ação com dados de exemplo para um celular (não conta em cota nenhuma). */

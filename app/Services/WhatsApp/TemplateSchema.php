@@ -35,6 +35,9 @@ final class TemplateSchema
                 // O PDF de cada envio, preenchido pelo app (assinatura pelo WhatsApp): não se associa a uma variável.
                 $params[] = ['key' => 'header.document', 'component' => 'header', 'name' => 'document', 'label' => 'Cabeçalho (documento PDF)', 'kind' => 'document'];
             }
+            if ($type === 'HEADER' && strtoupper((string) ($c['format'] ?? 'TEXT')) === 'IMAGE') {
+                $params[] = ['key' => 'header.image', 'component' => 'header', 'name' => 'image', 'label' => 'Cabeçalho (imagem)', 'kind' => 'image']; // a do modelo (TemplateImage)
+            }
             if ($type === 'HEADER' && strtoupper((string) ($c['format'] ?? 'TEXT')) === 'TEXT') {
                 foreach (self::placeholders($c['text'] ?? '') as $p) {
                     $params[] = ['key' => "header.{$p}", 'component' => 'header', 'name' => $p, 'label' => 'Cabeçalho {{'.$p.'}}'];
@@ -179,10 +182,10 @@ final class TemplateSchema
         return $body !== null && $body === ($t->component('BODY')['text'] ?? null) ? $built['variables'] : [];
     }
 
-    /** Parâmetro que o app preenche sozinho (o PDF do cabeçalho e os botões de resposta), sem associação a uma variável. */
+    /** Parâmetro que o app preenche sozinho (o PDF ou a imagem do cabeçalho e os botões de resposta), sem associação a uma variável. */
     public static function filledByApp(array $p): bool
     {
-        return in_array($p['kind'] ?? null, ['document', 'quick_reply'], true);
+        return in_array($p['kind'] ?? null, ['document', 'image', 'quick_reply'], true);
     }
 
     /**
@@ -190,7 +193,7 @@ final class TemplateSchema
      *
      * @param  list<string>  $variables
      * @param  array<string, string>  $mapping
-     * @param  array<string, mixed>  $def  definição da ação (WhatsAppActions::ACTIONS): document e replies
+     * @param  array<string, mixed>  $def  definição da ação (WhatsAppActions::ACTIONS): document e replies; no marketing, image
      * @return list<string>
      */
     public static function issues(WhatsappTemplate $t, string $category, array $variables, array $mapping, array $def = []): array
@@ -205,8 +208,12 @@ final class TemplateSchema
             if ($format !== 'DOCUMENT') {
                 $issues[] = 'O modelo precisa ter o documento (PDF) no cabeçalho.';
             }
+        } elseif ($format === 'IMAGE' && ! empty($def['image'])) {
+            if (! TemplateImage::url($t)) {
+                $issues[] = 'A Meta não devolveu a imagem do modelo. Toque em Sincronizar.';
+            }
         } elseif (! in_array($format, ['', 'TEXT'], true)) {
-            $issues[] = 'O cabeçalho do modelo precisa ser de texto.';
+            $issues[] = empty($def['image']) ? 'O cabeçalho do modelo precisa ser de texto.' : 'O cabeçalho do modelo precisa ser de texto ou de imagem.';
         }
         $params = self::parameters($t);
         $quick = array_values(array_filter($params, fn ($p) => ($p['kind'] ?? null) === 'quick_reply'));
@@ -277,8 +284,8 @@ final class TemplateSchema
      *
      * @param  array<string, string>  $mapping
      * @param  array<string, string|null>  $values  valores das variáveis da ação
-     * @param  array{document?: array{id: string, filename: string}, replies?: list<string>}  $extras  o PDF do cabeçalho
-     *                                                                                                 (ID da mídia) e o payload de cada botão de resposta
+     * @param  array{document?: array{id: string, filename: string}, image?: string, replies?: list<string>}  $extras  o PDF ou a imagem do
+     *                                                                                                                 cabeçalho (ID da mídia) e o payload de cada botão de resposta
      * @return list<array<string, mixed>>
      */
     public static function components(WhatsappTemplate $t, array $mapping, array $values, array $extras = []): array
@@ -291,6 +298,13 @@ final class TemplateSchema
                 $doc = $extras['document'] ?? null;
                 if ($doc) {
                     $groups['header'][] = ['type' => 'document', 'document' => ['id' => $doc['id'], 'filename' => mb_substr($doc['filename'], 0, 240)]];
+                }
+
+                continue;
+            }
+            if (($p['kind'] ?? null) === 'image') {
+                if (! empty($extras['image'])) {
+                    $groups['header'][] = ['type' => 'image', 'image' => ['id' => $extras['image']]];
                 }
 
                 continue;
@@ -351,6 +365,7 @@ final class TemplateSchema
 
         return [
             'header' => $header && strtoupper((string) ($header['format'] ?? 'TEXT')) === 'TEXT' ? $fill($header['text'] ?? '', 'header') : null,
+            'image' => TemplateImage::url($t) ? route('superadmin.whatsapp.templates.image', ['whatsappTemplate' => $t, 'v' => TemplateImage::version($t)]) : null,
             'body' => $fill($t->component('BODY')['text'] ?? '', 'body'),
             'footer' => $t->component('FOOTER')['text'] ?? null,
             'buttons' => $buttons,

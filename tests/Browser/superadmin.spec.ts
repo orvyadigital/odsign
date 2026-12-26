@@ -122,8 +122,8 @@ const mainWidth = (page: Page, text: string): Promise<number> =>
         const box = cell.getBoundingClientRect();
         return Math.round(box.right - parseFloat(paddingRight) - (inner ? inner.getBoundingClientRect().left : box.left + parseFloat(paddingLeft)));
     });
-/** Quanto a tabela passa do cartão dela. */
-const tableOverflow = (page: Page): Promise<number> => page.locator('.ods-table-scroll').evaluate((e) => e.scrollWidth - e.clientWidth);
+/** Quanto a tabela passa do cartão dela (com mais de uma na página, a que mais passa). */
+const tableOverflow = (page: Page): Promise<number> => page.locator('.ods-table-scroll').evaluateAll((all) => Math.max(...all.map((e) => e.scrollWidth - e.clientWidth)));
 
 test('O nome da pessoa, da conta e do destinatário cabe nas listas em qualquer largura', async ({ visit }) => {
     const page = await enter(visit);
@@ -133,6 +133,7 @@ test('O nome da pessoa, da conta e do destinatário cabe nas listas em qualquer 
         ['/superadmin/sms?tab=messages', 'fora do ar', [390, 1024, 1280], 160],
         ['/superadmin/whatsapp?tab=falhas', 'Convite', [390, 1024, 1280], 160],
         ['/superadmin/whatsapp?tab=marketing', 'Novidades de janeiro', [390, 1024, 1280], 160],
+        ['/superadmin/whatsapp?tab=marketing', 'limite_de_envelopes', [390, 1024, 1280], 160],
     ];
     for (const [url, text, widths, least] of lists) {
         for (const width of widths) {
