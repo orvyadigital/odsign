@@ -19,6 +19,7 @@ use App\Http\Middleware\RecordAccess;
 use App\Http\Middleware\RetiredFirebaseSession;
 use App\Http\Middleware\ScanUploads;
 use App\Http\Middleware\SetTenant;
+use App\Http\Middleware\SiteApiKey;
 use App\Http\Middleware\SuperadminViteDevServer;
 use App\Http\Middleware\ThrottleEachRoute;
 use App\Http\Middleware\ValidText;
@@ -56,6 +57,7 @@ use Illuminate\Foundation\Http\Middleware\PreventRequestsDuringMaintenance;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
 use Symfony\Component\HttpFoundation\Response;
@@ -134,6 +136,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: AuthenticateToken::class);
         // A versão mínima dos apps (Fase 4) vem antes do token: a versão antiga sempre recebe a mensagem para atualizar.
         $middleware->prependToPriorityList(before: AuthenticateToken::class, prepend: EnsureAppVersion::class);
+        // A chave do site vem antes dos limites: eles contam pelo X-Visitor-Ip, que só vale vindo do site.
+        $middleware->prependToPriorityList(before: ThrottleRequests::class, prepend: SiteApiKey::class);
         // Antes do Authenticate: a sessão reaberta pelo cookie antigo do Firebase já chega a ele com a pessoa.
         $middleware->prependToPriorityList(before: AuthenticatesRequests::class, prepend: RetiredFirebaseSession::class);
         $middleware->redirectGuestsTo(fn () => route('login'));

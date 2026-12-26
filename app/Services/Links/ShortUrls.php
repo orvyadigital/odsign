@@ -533,8 +533,9 @@ class ShortUrls
     /**
      * Confere de novo os destinos (links:check, de hora em hora): os que nasceram sem resposta do Google e os conferidos há mais de
      * RECHECK_DAYS dias, os mais atrasados antes, e o próprio domínio curto. O grátis do site é conferido todo dia nos primeiros RECHECK_DAYS: quem
-     * o criou é anônimo, e uma página de golpe costuma levar uns dias para entrar na lista do Google. O perigoso é bloqueado, com o aviso aos
-     * administradores da conta e à equipe. Sem resposta várias vezes seguidas, para e continua na próxima hora.
+     * o criou é anônimo, e uma página de golpe costuma levar uns dias para entrar na lista do Google. O que a equipe
+     * desbloqueou segue os RECHECK_DAYS, como diz o unblock. O perigoso é bloqueado, com o aviso aos administradores da conta e à equipe. Sem
+     * resposta várias vezes seguidas, para e continua na próxima hora.
      *
      * @return array{checked: int, blocked: int}
      */
@@ -549,7 +550,8 @@ class ShortUrls
         }
         $links = ShortUrl::withoutGlobalScopes()->with('account')->whereNull('blocked_at')
             ->where(fn (Builder $q) => $q->whereNull('checked_at')->orWhere('checked_at', '<', now()->subDays(self::RECHECK_DAYS))
-                ->orWhere(fn (Builder $free) => $free->whereNull('account_id')->where('created_at', '>', now()->subDays(self::RECHECK_DAYS))->where('checked_at', '<', now()->subDay())))
+                // Só a equipe muda um link grátis (bloquear e desbloquear), e a conferência não mexe no updated_at.
+                ->orWhere(fn (Builder $free) => $free->whereNull('account_id')->whereColumn('updated_at', 'created_at')->where('created_at', '>', now()->subDays(self::RECHECK_DAYS))->where('checked_at', '<', now()->subDay())))
             ->orderByRaw('case when checked_at is null then 0 else 1 end')->orderBy('checked_at')->orderByDesc('id')->limit(self::CHECKS_AN_HOUR)->get();
         $silent = 0;
         foreach ($links as $link) {

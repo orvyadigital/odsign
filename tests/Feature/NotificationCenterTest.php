@@ -871,7 +871,7 @@ class NotificationCenterTest extends TestCase
         $oldest = User::factory()->create(['account_id' => $account]);
         User::factory()->create(['account_id' => $account]);
         $stranger = User::factory()->create();
-        $bell = fn () => UserNotification::where('type', 'envelope.viewed')->pluck('user_id')->map(fn ($id) => (int) $id)->all();
+        $bell = fn () => UserNotification::where('type', 'envelope.viewed')->orderBy('id')->pluck('user_id')->map(fn ($id) => (int) $id)->all();
         foreach ([['status' => 'blocked'], ['account_id' => $stranger->account_id]] as $i => $change) {
             $sender = User::factory()->role('sender')->create(['account_id' => $account]);
             $env = $this->sendEnvelope($sender, [$this->signer('Ana', "ana{$i}@externo.test")]);

@@ -154,14 +154,15 @@ class PlatformAlerts
 
     /**
      * Links curtos (o texto de cada um fica no NotificationCatalog): `blocked`, o Google apontou o destino de um link, que foi bloqueado;
-     * `domain`, apontou o próprio domínio curto; `free`, os links grátis do site chegaram ao teto do dia. Um aviso por problema e $period.
+     * `domain`, apontou o próprio domínio curto; `free`, os links grátis do site chegaram ao teto do dia. Um aviso por problema e $period,
+     * menos no `blocked`: o link liberado que volta a ser bloqueado avisa de novo (o grátis não tem conta, e só a equipe fica sabendo).
      *
      * @param  array<string, mixed>  $data
      */
     public function shortLinks(string $problem, string $period, array $data = [], ?int $accountId = null): void
     {
         NotificationCenter::safely(fn () => $this->center->send($this->team(), 'platform.short_links', ['problem' => $problem] + $data,
-            $accountId ? 'account' : 'short_links', $accountId ?? $problem, "short-links-{$problem}:{$period}", once: true));
+            $accountId ? 'account' : 'short_links', $accountId ?? $problem, "short-links-{$problem}:{$period}", once: $problem !== 'blocked'));
     }
 
     /** Chave em settings: desde que dia o Asaas não confirma alguma conta em atraso (aaaa-mm-dd). */

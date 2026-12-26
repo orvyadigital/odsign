@@ -241,6 +241,17 @@ class FreeSiteLinksTest extends TestCase
         $this->free('198.51.100.4')->assertCreated();
     }
 
+    /** O X-Visitor-Ip só vale vindo do site: sem a chave, ninguém gasta os pedidos de outra rede. */
+    public function test_requests_without_the_key_do_not_spend_the_limit_of_a_visitor(): void
+    {
+        foreach (range(1, 12) as $i) {
+            $this->postJson('/api/public/site/links', ['url' => 'https://www.exemplo.com.br/'], ['X-Visitor-Ip' => self::HOME])->assertStatus(401);
+            $this->postJson('/api/public/site/contact', [], ['X-Site-Key' => 'outra', 'X-Visitor-Ip' => self::HOME])->assertStatus(401);
+        }
+        $this->free()->assertCreated();
+        $this->postJson('/api/public/site/contact', [], ['X-Site-Key' => self::KEY, 'X-Visitor-Ip' => self::HOME])->assertStatus(422);
+    }
+
     /** Quem troca de rede e de navegador a cada pedido para no teto de todos, e a equipe fica sabendo uma vez. */
     public function test_a_ceiling_for_everybody_in_a_day(): void
     {
@@ -304,6 +315,32 @@ class FreeSiteLinksTest extends TestCase
         $alert = collect($feed->json('data') ?? $feed->json('items'))->firstWhere('type', 'platform.short_links');
         $this->assertSame("O link ods.li/{$code}, criado no site, foi bloqueado", $alert['title']);
         $this->assertStringContainsString('Confira os outros links criados no site', $alert['body']);
+    }
+
+    /** Quem desbloqueia já olhou o destino: ele só é conferido de novo dali a 7 dias, e o novo bloqueio avisa a equipe outra vez. */
+    public function test_a_free_link_the_team_unblocked_stays_open_for_a_week_and_warns_again(): void
+    {
+        $sa = User::factory()->superadmin()->create();
+        $code = basename($this->free(url: 'https://engano.com.br/')->json('link'));
+        $link = ShortUrl::where('code', $code)->sole();
+        $alerts = fn () => UserNotification::where('user_id', $sa->id)->where('type', 'platform.short_links');
+        $this->dangerous = ['engano.com.br'];
+        $this->travel(25)->hours();
+        $this->artisan('links:check')->assertSuccessful();
+        $this->visit($code)->assertStatus(410);
+        $this->assertSame(1, $alerts()->count());
+        $alerts()->update(['read_at' => now()]);
+
+        $this->actingAs($sa)->post(route('superadmin.short-links.block', $link), ['blocked' => false])->assertSessionHas('success');
+        foreach ([25, 24] as $hours) {
+            $this->travel($hours)->hours();
+            $this->artisan('links:check')->assertSuccessful();
+            $this->visit($code)->assertRedirect('https://engano.com.br/');
+        }
+        $this->travel(6)->days();
+        $this->artisan('links:check')->assertSuccessful();
+        $this->visit($code)->assertStatus(410);
+        $this->assertSame(2, $alerts()->count(), 'o segundo bloqueio também avisa');
     }
 
     // ---------------------------------------------------------------- o que fica guardado

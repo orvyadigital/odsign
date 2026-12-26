@@ -132,7 +132,7 @@ O domínio é um só: um link de golpe de um cliente, ou de quem passou pelo sit
   Precisa de uma chave da Web Risk API, num projeto do Google Cloud com o faturamento ligado; até 100 mil consultas por mês não têm custo. A da
   produção só serve para essa API e só a partir do servidor: se o endereço de saída dele mudar, troque-o em Google Cloud › APIs e serviços ›
   Credenciais; sem isso, o Google recusa a consulta e os links grátis do site param.
-- `links:check`, de hora em hora, confere de novo cada link a cada 7 dias (o grátis do site, todo dia na primeira semana), até 100 por vez, e o
+- `links:check`, de hora em hora, confere de novo cada link a cada 7 dias (o grátis do site, todo dia na primeira semana, menos o que a equipe desbloqueou), até 100 por vez, e o
   próprio `ods.li`. O perigoso é bloqueado, com aviso aos administradores da conta (`account.link_blocked`) e à equipe (`platform.short_links`).
 - **Equipe:** Superadmin › Contas e usuários › **Links curtos**, com a pesquisa por link, destino ou conta, o filtro **Grátis no site** e Bloquear ou
   Desbloquear, que ficam em Atividades; o bloqueio avisa os administradores da conta (26/12/2026). A pesquisa por um código já excluído diz de que conta ele era.

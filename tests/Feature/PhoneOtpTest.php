@@ -216,6 +216,7 @@ class PhoneOtpTest extends TestCase
 
     public function test_a_number_waits_sixty_seconds_between_codes_and_says_so_to_who_is_signed_in(): void
     {
+        $this->freezeSecond(); // com o relógio andando, a virada do segundo muda os 40 s para 39
         $user = User::factory()->create(['phone' => null, 'phone_verified_at' => null]);
         $this->actingAs($user)->post(route('phone.send'), ['phone' => self::PHONE, 'channel' => 'sms'])->assertSessionHasNoErrors();
         $this->travel(20)->seconds();
