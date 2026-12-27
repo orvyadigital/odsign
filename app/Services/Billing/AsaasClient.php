@@ -107,6 +107,16 @@ class AsaasClient
         return $this->call('post', '/customers', $data);
     }
 
+    /**
+     * Clientes com a nossa referência (o id da conta), sem os removidos: acha o que foi criado e ficou sem resposta.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function customersByReference(string $reference): Collection
+    {
+        return self::found($this->call('get', '/customers', ['externalReference' => $reference]), $reference);
+    }
+
     /** PUT /customers/{id} ("Atualizar cliente existente"): só os campos enviados mudam. */
     public function updateCustomer(string $id, array $data): array
     {
@@ -150,10 +160,22 @@ class AsaasClient
     /** @return Collection<int, array<string, mixed>> */
     protected function byReference(string $uri, string $customer, string $reference): Collection
     {
-        $rows = $this->call('get', $uri, ['customer' => $customer, 'externalReference' => $reference])['data'] ?? [];
+        return self::found($this->call('get', $uri, ['customer' => $customer, 'externalReference' => $reference]), $reference)
+            ->filter(fn (array $r) => ($r['customer'] ?? $customer) === $customer)->values();
+    }
+
+    /**
+     * Os registros de uma consulta que têm mesmo a referência e não foram removidos.
+     *
+     * @param  array<string, mixed>  $json
+     * @return Collection<int, array<string, mixed>>
+     */
+    protected static function found(array $json, string $reference): Collection
+    {
+        $rows = $json['data'] ?? [];
 
         return collect(is_array($rows) ? $rows : [])->filter(fn ($r) => is_array($r) && is_string($r['id'] ?? null) && $r['id'] !== '' && ($r['deleted'] ?? false) !== true
-            && ($r['externalReference'] ?? null) === $reference && ($r['customer'] ?? $customer) === $customer)->values();
+            && ($r['externalReference'] ?? null) === $reference)->values();
     }
 
     /** QR Code Pix da cobrança: encodedImage (PNG base64), payload (copia e cola) e expirationDate. */

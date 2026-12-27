@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\DeliverWebhook;
 use App\Models\Account;
 use App\Models\ActivityLog;
 use App\Models\Envelope;
@@ -13,9 +14,11 @@ use App\Models\Webhook;
 use App\Models\WebhookDelivery;
 use App\Services\Billing\UsagePlan;
 use App\Services\FeatureManager;
+use App\Services\OAuth\OAuthConnections;
 use App\Services\WebhookDispatcher;
 use App\Support\OutboundUrl;
 use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\Concerns\UsesOAuth;
 use Tests\TestCase;
@@ -144,6 +147,48 @@ class OAuthEventsTest extends TestCase
         $this->assertSame(3, WebhookDelivery::where('event', 'account.plan_changed')->count());
         $user->account->update(['status' => 'suspended']);
         $this->assertSame('suspended', WebhookDelivery::where('event', 'account.plan_changed')->latest('id')->first()->payload['account']['status']);
+    }
+
+    public function test_the_app_only_hears_about_what_its_scopes_and_its_administrator_can_read(): void
+    {
+        $user = $this->admin();
+        $account = $this->connect($user, ['scope' => 'account:read'])['connection']['id'];
+        $envelopes = $this->connect($user, ['scope' => 'envelopes:read'])['connection']['id'];
+        $envelope = (new Envelope)->forceFill(['id' => 91, 'account_id' => $user->account_id, 'subject' => 'Contrato', 'status' => 'sent']);
+        $heard = fn (string $event) => WebhookDelivery::where('event', $event)->pluck('oauth_connection_id')->all();
+
+        app(WebhookDispatcher::class)->envelope($envelope, 'envelope.sent');
+        $user->account->update(['custom_limits' => ['max_envelopes_month' => 10]]);
+        $this->assertSame([[$envelopes], [$account]], [$heard('envelope.sent'), $heard('account.plan_changed')]);
+
+        // O evento que já estava na fila também não sai depois que quem autorizou deixa de ser administrador.
+        $waiting = WebhookDelivery::create(['oauth_connection_id' => $envelopes, 'event' => 'envelope.voided', 'payload' => ['event' => 'envelope.voided']]);
+        $user->update(['role' => 'sender']);
+        (new DeliverWebhook($waiting->id))->handle();
+        $this->assertSame([0, null], [$waiting->fresh()->attempts, $waiting->fresh()->delivered_at]);
+        app(WebhookDispatcher::class)->envelope($envelope, 'envelope.completed');
+        $this->assertSame([], $heard('envelope.completed'));
+
+        // A desconexão ainda é avisada, para o aplicativo apagar as credenciais.
+        app(OAuthConnections::class)->revoke(OauthConnection::withoutGlobalScopes()->findOrFail($envelopes), 'user');
+        $this->assertNotNull(WebhookDelivery::where('event', 'connection.revoked')->sole()->delivered_at);
+    }
+
+    public function test_an_event_that_cannot_be_recorded_never_undoes_what_is_around_it(): void
+    {
+        $user = $this->admin();
+        $this->connect($user);
+        $business = Plan::factory()->create(['name' => 'Corporate']);
+        // Erro do próprio banco: no PostgreSQL, sem uma transação só da entrega, ele recusa tudo o que vem depois.
+        WebhookDelivery::creating(fn () => DB::statement('insert into tabela_que_nao_existe values (1)'));
+
+        DB::transaction(function () use ($user, $business) {
+            $user->account->update(['plan_id' => $business->id]);
+            $user->account->update(['name' => 'Depois do evento']);
+        });
+
+        $this->assertSame([$business->id, 'Depois do evento'], [$user->account->fresh()->plan_id, $user->account->fresh()->name]);
+        $this->assertSame(0, WebhookDelivery::count());
     }
 
     public function test_connected_apps_are_managed_only_by_admins_of_the_same_account(): void

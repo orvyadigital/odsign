@@ -77,9 +77,21 @@ class BillingService
         if ($account->asaas_customer_id) {
             return $account->asaas_customer_id;
         }
-        $customer = $this->asaas->createCustomer(self::customerData($account) + ['externalReference' => (string) $account->id]);
-        $id = $this->remoteId($customer);
+        $data = self::customerData($account);
+        // A criação anterior pode ter chegado ao Asaas sem a resposta voltar. A referência é só um número, e a conta do Asaas pode
+        // ter clientes de outro sistema: só vale o que é da mesma pessoa (o documento ou, sem ele, o e-mail).
+        $same = function (array $c) use ($data): bool {
+            $theirs = is_string($c['cpfCnpj'] ?? null) ? TaxId::normalize($c['cpfCnpj']) : '';
+
+            return $theirs !== '' && isset($data['cpfCnpj']) ? $theirs === $data['cpfCnpj']
+                : isset($data['email']) && is_string($c['email'] ?? null) && mb_strtolower($c['email']) === mb_strtolower($data['email']);
+        };
+        $found = $this->asaas->customersByReference((string) $account->id)->first($same);
+        $id = $this->remoteId($found ?? $this->asaas->createCustomer($data + ['externalReference' => (string) $account->id]));
         $account->update(['asaas_customer_id' => $id]);
+        if ($found) {
+            $this->syncCustomer($account); // o que mudou na conta desde então
+        }
 
         return $id;
     }

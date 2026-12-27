@@ -135,6 +135,7 @@ class FreePlanPeriodTest extends TestCase
         config(['services.asaas.key' => '$aact_TESTE', 'services.asaas.environment' => 'sandbox', 'services.asaas.webhook_token' => 'tok-123']);
         Http::preventStrayRequests();
         Http::fake([
+            '*/customers?*' => Http::response(['data' => []]),
             '*/customers' => Http::response(['id' => 'cus_1']),
             '*/subscriptions/sub_1/payments' => Http::response(['data' => [[
                 'id' => 'pay_1', 'status' => 'PENDING', 'value' => 29.9, 'dueDate' => '2026-12-20', 'subscription' => 'sub_1', 'customer' => 'cus_1', 'billingType' => 'PIX',

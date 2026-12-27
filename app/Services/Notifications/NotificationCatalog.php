@@ -354,7 +354,9 @@ class NotificationCatalog
             ],
             'account.webhook_failed' => [
                 'title' => 'Um evento não chegou a '.($v['host'] ?? 'um webhook'),
-                'body' => 'O '.($v['event'] ?? 'evento').' não foi recebido em 6 horas de tentativas. '.self::sentence((string) ($v['error'] ?? 'Sem resposta do servidor')).' Os próximos eventos continuam saindo.',
+                'body' => empty($v['blocked'])
+                    ? 'O '.($v['event'] ?? 'evento').' não foi recebido em 6 horas de tentativas. '.self::sentence((string) ($v['error'] ?? 'Sem resposta do servidor')).' Os próximos eventos continuam saindo.'
+                    : 'O '.($v['event'] ?? 'evento').' não foi enviado. '.self::sentence((string) ($v['error'] ?? 'O endereço não é aceito')).' Os próximos também não saem até o endereço do webhook ser corrigido.',
                 'url' => self::path('settings.api', ['tab' => 'webhooks']),
             ],
             'account.link_blocked' => [

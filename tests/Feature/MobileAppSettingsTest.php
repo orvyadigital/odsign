@@ -160,6 +160,27 @@ class MobileAppSettingsTest extends TestCase
         $this->assertSame($before, Envelope::count());
     }
 
+    public function test_using_a_template_never_leaves_the_contact_of_someone_else(): void
+    {
+        $user = User::factory()->create();
+        $token = $this->device($user);
+        $service = app(EnvelopeService::class);
+        Tenant::set($user->account_id);
+        $joao = Contact::create(['account_id' => $user->account_id, 'user_id' => $user->id, 'name' => 'João Lima', 'email' => 'joao@teste.test', 'tax_id' => '52998224725']);
+        $tpl = $service->createDraft($user, template: true);
+        $tpl->update(['template_name' => 'Locação', 'subject' => 'Locação']);
+        $service->addDocument($tpl, $this->fixturePdf());
+        $service->syncRecipients($tpl, [['type' => 'signer', 'role_name' => 'Locatário', 'name' => 'João Lima', 'email' => 'joao@teste.test', 'contact_id' => $joao->id, 'auth_method' => 'link']], false);
+        $contactOf = function (string $name, string $email) use ($token, $tpl) {
+            $id = $this->as($token)->postJson("/api/app/templates/{$tpl->id}/use", ['recipients' => [['name' => $name, 'email' => $email]]])->assertCreated()->json('data.id');
+
+            return Envelope::findOrFail($id)->recipients()->sole()->contact_id;
+        };
+        $this->assertNull($contactOf('Maria Souza', 'maria@teste.test'), 'o CPF do João não é cobrado da Maria');
+        $this->assertSame($joao->id, $contactOf('João Lima', 'joao@teste.test'));
+        $this->assertSame($joao->id, $tpl->recipients()->sole()->contact_id, 'o modelo não muda');
+    }
+
     public function test_folders_templates_contacts_and_reports(): void
     {
         $user = User::factory()->create();

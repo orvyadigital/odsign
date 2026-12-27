@@ -116,6 +116,21 @@ class AtendeAccountActionsTest extends TestCase
         $this->assertNull($bia->fresh());
     }
 
+    public function test_a_blocked_administrator_manages_nothing_by_the_chat(): void
+    {
+        $other = User::factory()->create(['account_id' => $this->admin->account_id, 'name' => 'Bia Alves']);
+        $this->ask($this->admin, 'odsign_atualizar_dados_da_conta', ['nome' => 'Padaria Sol']);
+        $this->message++;
+        $this->admin->update(['status' => 'blocked']);
+        // Também a prévia de antes do bloqueio.
+        foreach (['odsign_confirmar', 'odsign_usuarios', 'odsign_gerenciar_usuario', 'odsign_webhooks', 'odsign_alterar_plano', 'odsign_cobrancas', 'odsign_enviar_link_de_senha', 'odsign_buscar_envelopes'] as $tool) {
+            $this->refuses($this->admin->fresh(), $tool, ['acao' => 'bloquear', 'usuario_id' => (string) $other->id], 'está bloqueado por um administrador');
+        }
+        $this->assertNotSame('Padaria Sol', $this->admin->account->fresh()->name);
+        $summary = $this->does($this->admin->fresh(), 'odsign_resumo_da_conta');
+        $this->assertSame(['bloqueado', ['Bia Alves']], [$summary['usuario']['situacao'], $summary['conta']['administradores']]);
+    }
+
     public function test_company_data_changes_after_the_preview_and_keeps_the_settings(): void
     {
         $this->admin->account->update(['settings' => ['reminders' => ['delay' => 7]]]);

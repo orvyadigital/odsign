@@ -123,11 +123,21 @@ class OAuthProvisioning
         }
     }
 
-    /** Conexão ativa já provisionada para esta conta do aplicativo. */
+    /**
+     * Conexão ativa já provisionada para esta conta do aplicativo. Se quem autorizou deixou de ser administrador, a API recusa
+     * todo token dela: a conexão é desfeita, como na renovação (OAuthServer), e o pedido segue como novo, com o motivo do 409.
+     */
     private function existing(OauthClient $client, string $externalId): ?OauthConnection
     {
-        return OauthConnection::withoutGlobalScopes()->with(['client', 'user.account'])
+        $connection = OauthConnection::withoutGlobalScopes()->with(['client', 'user.account'])
             ->where('oauth_client_id', $client->id)->where('external_id', $externalId)->whereNull('revoked_at')->first();
+        if ($connection && ! $connection->authorizedBy($connection->user)) {
+            $this->connections->revoke($connection, 'user');
+
+            return null;
+        }
+
+        return $connection;
     }
 
     /**

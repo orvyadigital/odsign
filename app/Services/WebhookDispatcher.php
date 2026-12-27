@@ -11,13 +11,15 @@ use App\Models\Webhook;
 use App\Models\WebhookDelivery;
 use App\Services\Billing\AccountUsage;
 use App\Support\Tenant;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
  * Eventos para fora: os webhooks da conta (Configurações › API, aba Webhooks, só com a funcionalidade `webhooks`) e os
  * eventos do aplicativo, entregues a cada aplicativo conectado à conta que tem URL de eventos (docs/integracoes/oauth.md),
- * em qualquer plano: fazem parte da conexão. Os dois saem pelo DeliverWebhook, com as mesmas tentativas e o mesmo
- * bloqueio de rede privada; o do aplicativo leva também `connection` e é assinado com o segredo dos eventos dele.
+ * em qualquer plano: fazem parte da conexão, e só os que ele pode ler na API (OauthConnection::receives). Os dois saem pelo
+ * DeliverWebhook, com as mesmas tentativas e o mesmo bloqueio de rede privada; o do aplicativo leva também `connection` e é
+ * assinado com o segredo dos eventos dele.
  */
 class WebhookDispatcher
 {
@@ -75,8 +77,7 @@ class WebhookDispatcher
                 ->each(function (Webhook $w) use ($e, $event, $payload) {
                     // Um webhook com problema não impede os outros da conta.
                     try {
-                        $delivery = $w->deliveries()->create(['event' => $event, 'payload' => $payload]);
-                        DeliverWebhook::dispatch($delivery->id);
+                        $this->enqueue(fn () => $w->deliveries()->create(['event' => $event, 'payload' => $payload]));
                     } catch (\Throwable $ex) {
                         Log::warning('Entrega de webhook não enfileirada.', ['webhook' => $w->id, 'envelope' => $e->id, 'event' => $event, 'error' => $ex::class]);
                     }
@@ -114,12 +115,14 @@ class WebhookDispatcher
         }
     }
 
-    /** Uma entrega para cada aplicativo conectado à conta, ativo e com URL de eventos. */
+    /** Uma entrega para cada aplicativo conectado à conta, ativo, com URL de eventos e que pode receber este evento. */
     protected function toApps(int $accountId, string $event, array $payload): void
     {
         OauthConnection::withoutGlobalScopes()->where('account_id', $accountId)->whereNull('revoked_at')
             ->whereHas('client', fn ($q) => $q->where('active', true)->whereNotNull('events_url'))
+            ->with('user')
             ->get()
+            ->filter(fn (OauthConnection $c) => $c->receives($event))
             ->each(function (OauthConnection $c) use ($event, $payload) {
                 try {
                     $this->deliver($c, $payload);
@@ -131,11 +134,23 @@ class WebhookDispatcher
 
     protected function deliver(OauthConnection $c, array $payload): void
     {
-        $delivery = WebhookDelivery::create([
+        $this->enqueue(fn () => WebhookDelivery::create([
             'oauth_connection_id' => $c->id,
             'event' => $payload['event'],
             'payload' => $payload + ['connection' => ['id' => $c->id, 'account_id' => $c->account_id]],
-        ]);
-        DeliverWebhook::dispatch($delivery->id);
+        ]));
+    }
+
+    /**
+     * Grava a entrega e a põe na fila (que também é uma tabela), cada passo numa transação própria: o evento nasce no meio de
+     * um pagamento ou de um envio, e a falha engolida aqui não pode desfazer o que está em volta (no PostgreSQL, sem ela, tudo
+     * o que vem depois é recusado).
+     *
+     * @param  \Closure(): WebhookDelivery  $create
+     */
+    protected function enqueue(\Closure $create): void
+    {
+        $delivery = DB::transaction($create);
+        DB::transaction(fn () => DeliverWebhook::dispatch($delivery->id));
     }
 }

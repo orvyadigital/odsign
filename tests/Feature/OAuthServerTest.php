@@ -537,6 +537,23 @@ class OAuthServerTest extends TestCase
         $this->assertFalse(User::where('email', 'errado@cliente.test')->exists());
     }
 
+    /** Quem autorizou deixou de ser administrador: a provisão repetida diz o motivo, no lugar de tokens que a API recusa. */
+    public function test_provisioning_again_never_gives_tokens_the_api_refuses(): void
+    {
+        Setting::put('signup.plan_id', (string) Plan::factory()->create(['name' => 'Starter', 'price' => 0])->id);
+        $this->client->forceFill(['can_provision' => true])->save();
+        $provision = fn () => $this->withBasicAuth($this->client->client_id, $this->clientSecret)
+            ->post('/oauth/provision', ['email' => 'ana@cliente.test', 'name' => 'Ana Lima', 'external_id' => 'escritorio-1']);
+        $provision()->assertOk()->assertJsonPath('provisioned', 'created');
+        $again = $provision()->assertOk()->assertJsonPath('provisioned', 'existing')->json('access_token');
+        $this->getJson('/api/v1/account', $this->bearer($again))->assertOk();
+
+        User::where('email', 'ana@cliente.test')->sole()->update(['role' => 'sender']);
+        $provision()->assertStatus(409)->assertJsonPath('reason', 'role');
+        $this->assertSame('user', OauthConnection::withoutGlobalScopes()->sole()->revoke_reason);
+        $this->getJson('/api/v1/account', $this->bearer($again))->assertUnauthorized();
+    }
+
     public function test_metadata_and_the_client_command(): void
     {
         $meta = $this->getJson('/.well-known/oauth-authorization-server')->assertOk()->json();

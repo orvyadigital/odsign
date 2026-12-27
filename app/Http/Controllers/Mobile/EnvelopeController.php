@@ -136,7 +136,7 @@ class EnvelopeController extends Controller
             foreach ($request->file('files') as $file) {
                 $this->service->addDocument($e, $file);
             }
-            $this->service->syncRecipients($e, collect($data['recipients'])->map(function ($r, $i) {
+            $this->service->syncRecipients($e, collect($data['recipients'])->values()->map(function ($r, $i) {
                 $type = $r['type'] ?? 'signer';
 
                 return [

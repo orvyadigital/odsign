@@ -64,6 +64,8 @@ fotos e códigos, que ela troca ou vê no app. O estorno do arrependimento e a e
   mais que o segundo fator. Quem usa as duas etapas abre o chat logado no app. O Superadmin vê o chat no app, mas as
   ferramentas nunca agem como ele, nem pelo login: para usar o atendimento, ele confirma o código de um usuário comum. Com um login
   comum no app, é nele que as ferramentas agem, e o código de outra conta é recusado. O "acessar como" não tem o chat.
+- **Usuário bloqueado** (27/12/2026): quem um administrador bloqueou não usa nenhuma ferramenta, nem com o login ou o código de antes, nem
+  confirma uma prévia pendente; só o `odsign_resumo_da_conta` responde, com quem são os administradores.
 - **Prévia e confirmação**: o que mexe em dinheiro, avisa alguém ou não tem volta devolve só a prévia, e `odsign_confirmar`
   executa exatamente os dados que a pessoa viu, em até 30 minutos, na mesma conversa. A confirmação só vale com uma mensagem nova
   da pessoa (`X-Libredesk-Message-UUID`): o assistente não consegue confirmar sozinho, mesmo que alguém peça para ele não perguntar.

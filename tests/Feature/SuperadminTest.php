@@ -136,6 +136,7 @@ class SuperadminTest extends TestCase
     public function test_asaas_client_calls_sandbox_api(): void
     {
         Http::fake([
+            'api-sandbox.asaas.com/v3/customers?*' => Http::response(['data' => []]),
             'api-sandbox.asaas.com/v3/customers' => Http::response(['id' => 'cus_1'], 200),
             'api-sandbox.asaas.com/v3/subscriptions' => Http::response(['id' => 'sub_1'], 200),
         ]);
@@ -145,7 +146,7 @@ class SuperadminTest extends TestCase
         $sub = (new BillingService)->subscribe($acc, $plan, ['billing_type' => 'PIX', 'next_due_date' => now()->addDay()->toDateString()]);
         $this->assertSame('sub_1', $sub->asaas_subscription_id);
         $this->assertSame('cus_1', $acc->fresh()->asaas_customer_id);
-        Http::assertSent(fn ($r) => $r->hasHeader('access_token', 'k') && str_contains($r->url(), '/customers') && $r['cpfCnpj'] === '12345678909');
+        Http::assertSent(fn ($r) => $r->hasHeader('access_token', 'k') && $r->method() === 'POST' && str_ends_with($r->url(), '/customers') && $r['cpfCnpj'] === '12345678909');
     }
 
     public function test_system_page_and_predefined_actions(): void

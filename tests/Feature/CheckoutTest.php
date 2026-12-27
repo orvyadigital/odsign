@@ -50,6 +50,7 @@ class CheckoutTest extends TestCase
         config(['services.asaas.key' => '$aact_TESTE']);
         Http::preventStrayRequests();
         Http::fake($extra + [
+            '*/customers?*' => Http::response(['data' => []]),
             '*/customers' => Http::response(['id' => 'cus_1']),
             '*/subscriptions/sub_1/payments' => Http::response(['data' => [[
                 'id' => 'pay_1', 'status' => $status, 'value' => 299, 'dueDate' => Dates::today(), 'invoiceUrl' => 'https://www.asaas.com/i/pay_1',
@@ -128,7 +129,7 @@ class CheckoutTest extends TestCase
 
         // Mesmo plano e forma de novo: reaproveita a cobrança (não cria outra assinatura).
         $this->actingAs($admin)->postJson(route('settings.plan.checkout'), ['plan_id' => $this->firmaAnual->id, 'method' => 'pix'])->assertJsonPath('order.id', $order['id']);
-        Http::assertSentCount(4); // cliente, assinatura, cobranças e QR Code (cacheado na 2ª vez): nada mais
+        Http::assertSentCount(5); // consulta do cliente, cliente, assinatura, cobranças e QR Code (cacheado na 2ª vez): nada mais
         // Voltar à página retoma o pedido.
         $this->actingAs($admin)->get(route('settings.plan.payment'))->assertInertia(fn (Assert $p) => $p->component('Settings/Checkout')->where('order.id', $order['id'])->where('order.state', 'awaiting'));
 
@@ -251,6 +252,9 @@ class CheckoutTest extends TestCase
         $found = false;
         Http::fake(function (HttpRequest $r) use (&$found) {
             $url = $r->url();
+            if (str_contains($url, '/customers?')) {
+                return Http::response(['data' => []]);
+            }
             if (str_ends_with($url, '/customers')) {
                 return Http::response(['id' => 'cus_1']);
             }
@@ -430,6 +434,9 @@ class CheckoutTest extends TestCase
         Http::preventStrayRequests();
         $mode = 'unauthorized';
         Http::fake(function (HttpRequest $r) use (&$mode) {
+            if (str_contains($r->url(), '/customers?')) {
+                return Http::response(['data' => []]);
+            }
             if (str_ends_with($r->url(), '/customers')) {
                 return Http::response(['id' => 'cus_1']);
             }

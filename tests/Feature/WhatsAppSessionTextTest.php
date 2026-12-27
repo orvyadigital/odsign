@@ -15,10 +15,13 @@ use App\Services\WhatsApp\PlainTexts;
 use App\Services\WhatsApp\TemplateBuilder;
 use App\Services\WhatsApp\TemplateSchema;
 use App\Services\WhatsApp\WhatsAppActions;
+use App\Services\WhatsApp\WhatsAppMarketing;
 use App\Services\WhatsApp\WhatsAppService;
+use App\Services\WhatsApp\WhatsAppSigning;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
+use RuntimeException;
 use Tests\TestCase;
 
 /**
@@ -112,6 +115,23 @@ class WhatsAppSessionTextTest extends TestCase
         $this->put(route('superadmin.whatsapp.session-text'), ['enabled' => false])->assertSessionHasNoErrors();
         $this->assertSame(0, WhatsappWindow::count());
         $this->assertFalse($windows->enabled());
+    }
+
+    public function test_messages_arriving_together_never_lose_the_answer_of_who_signs(): void
+    {
+        $windows = app(ConversationWindows::class);
+        $windows->enable(true);
+        $windows->touch(self::PHONE, now()->subHour());
+        $windows->touch(self::PHONE, now()->subHours(3));
+        $this->assertTrue(WhatsappWindow::sole()->last_at->isSameSecond(now()->subHour()), 'a hora só avança');
+        $windows->touch(self::PHONE);
+        $this->assertTrue(WhatsappWindow::sole()->last_at->isSameSecond(now()));
+
+        // A conversa aberta e as novidades falham: a resposta da assinatura é tratada do mesmo jeito.
+        $this->mock(ConversationWindows::class)->shouldReceive('touch')->once()->andThrow(new RuntimeException('banco'));
+        $this->mock(WhatsAppMarketing::class)->shouldReceive('incoming')->once()->andThrow(new RuntimeException('banco'));
+        $this->mock(WhatsAppSigning::class)->shouldReceive('incoming')->once();
+        $this->incoming();
     }
 
     public function test_open_conversation_gets_the_edited_plain_text_and_the_template_is_the_fallback(): void

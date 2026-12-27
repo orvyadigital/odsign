@@ -62,6 +62,19 @@ class OauthConnection extends Model
             && (int) $user->account_id === (int) $this->account_id && $user->role === 'admin';
     }
 
+    /**
+     * O evento pode ir a este aplicativo: só o que a API também entregaria a ele, com a autorização de quem segue
+     * administrador e o escopo do assunto. O aviso da desconexão sai sempre.
+     */
+    public function receives(string $event): bool
+    {
+        if ($event === 'connection.revoked') {
+            return true;
+        }
+
+        return $this->authorizedBy($this->user) && in_array($event === 'account.plan_changed' ? 'account:read' : 'envelopes:read', $this->scopes ?? [], true);
+    }
+
     public function activityLabel(): string
     {
         return (string) ($this->client?->name ?? 'Aplicativo');

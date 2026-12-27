@@ -151,7 +151,7 @@ class EnvelopeApiController extends Controller
             // Sem subject, o addDocument dá ao envelope o nome do primeiro documento, sem a extensão.
             $e->update(['subject' => $data['subject'] ?? null, 'message' => $data['message'] ?? null]);
             $docs = collect($request->file('files'))->map(fn ($f) => $this->service->addDocument($e, $f))->values();
-            $this->service->syncRecipients($e, collect($data['recipients'])->map(fn ($r, $i) => ['type' => $r['type'] ?? 'signer', 'name' => $r['name'], 'email' => $r['email'] ?? null, 'routing_order' => $r['routing_order'] ?? $i + 1, 'phone' => $r['phone'] ?? null, 'whatsapp_auth' => (bool) ($r['whatsapp_auth'] ?? false), 'sms_auth' => (bool) ($r['sms_auth'] ?? false)]
+            $this->service->syncRecipients($e, collect($data['recipients'])->values()->map(fn ($r, $i) => ['type' => $r['type'] ?? 'signer', 'name' => $r['name'], 'email' => $r['email'] ?? null, 'routing_order' => $r['routing_order'] ?? $i + 1, 'phone' => $r['phone'] ?? null, 'whatsapp_auth' => (bool) ($r['whatsapp_auth'] ?? false), 'sms_auth' => (bool) ($r['sms_auth'] ?? false)]
                 + (isset($r['channel']) ? ['channel' => $r['channel']] : []) + (isset($r['auth_methods']) ? ['auth_methods' => $r['auth_methods']] : (isset($r['auth_method']) ? ['auth_method' => $r['auth_method']] : [])) + (isset($r['require_tax_id']) ? ['require_tax_id' => $r['require_tax_id']] : [])
                 // Papel na assinatura, rubrica e documentos pedidos (documentos só com a funcionalidade do plano).
                 + (isset($r['sign_as']) ? ['sign_as' => $r['sign_as'], 'sign_as_label' => $r['sign_as_label'] ?? null] : []) + (isset($r['initials']) ? ['initials' => $r['initials']] : [])

@@ -115,6 +115,7 @@ class AsaasIntegrationTest extends TestCase
     {
         $this->asaasOn();
         Http::fake([
+            '*/customers?*' => Http::response(['data' => []]),
             '*/customers' => Http::response(['id' => 'cus_1'], 200),
             '*/subscriptions' => Http::response(['id' => 'sub_1'], 200),
             '*/payments' => Http::response(['id' => 'pay_1', 'invoiceUrl' => 'https://asaas.test/i/pay_1'], 200),
@@ -131,7 +132,7 @@ class AsaasIntegrationTest extends TestCase
         $p = Payment::where('account_id', $acc->id)->sole();
         $this->assertSame(['pay_1', 'https://asaas.test/i/pay_1', '25.50'], [$p->asaas_payment_id, $p->invoice_url, $p->value]);
         Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/payments') && $r['value'] == 25.5 && $r['dueDate'] === $due && $r['externalReference'] === 'pay:'.$p->id);
-        Http::assertSentCount(3); // cliente criado uma vez só
+        Http::assertSentCount(4); // cliente consultado e criado uma vez só
     }
 
     public function test_asaas_refusal_leaves_nothing_half_done(): void

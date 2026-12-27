@@ -193,6 +193,9 @@ class FakeAsaas
 
             return Http::response($this->customers[$id] = ['id' => $id] + $data);
         }
+        if ($method === 'GET' && $path === '/customers') {
+            return Http::response(['data' => array_values(array_filter($this->customers, fn ($c) => ($c['externalReference'] ?? null) === ($query['externalReference'] ?? null)))]);
+        }
         if ($method === 'PUT' && preg_match('#^/customers/(\w+)$#', $path, $m)) {
             return Http::response($this->customers[$m[1]] = $data + ($this->customers[$m[1]] ?? []) + ['id' => $m[1]]);
         }

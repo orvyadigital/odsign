@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Mobile;
 use App\Http\Middleware\SendOnce;
 use App\Models\Envelope;
 use App\Models\Recipient;
+use App\Services\ContactBook;
 use App\Support\NameSearch;
 use App\Support\Phone;
 use App\Support\Presenter;
@@ -137,7 +138,13 @@ class TemplateController extends EnvelopeController
                     'email' => filled($r['email'] ?? null) ? mb_strtolower(trim($r['email'])) : null,
                     'phone' => Phone::normalize($r['phone'] ?? null),
                     'channel' => $r['channel'] ?? 'email',
-                ])->save();
+                ]);
+                // O contato que veio do modelo é de quem ocupava o papel: o CPF dele não pode ser cobrado de outra pessoa.
+                $contact = $recipient->contact;
+                if (! $contact || ! app(ContactBook::class)->samePerson($contact, $recipient->name, $recipient->email, $recipient->phone)) {
+                    $recipient->contact_id = null;
+                }
+                $recipient->save();
             }
             $this->service->send($envelope->fresh());
         } catch (\Throwable $e) {

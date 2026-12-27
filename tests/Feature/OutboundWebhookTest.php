@@ -15,6 +15,7 @@ use App\Services\Docs\OpenApiSpec;
 use App\Services\FeatureManager;
 use App\Services\Notifications\NotificationCatalog;
 use App\Services\WebhookDispatcher;
+use App\Support\CappedStream;
 use App\Support\OutboundUrl;
 use App\Support\Queues;
 use App\Support\Tenant;
@@ -215,6 +216,25 @@ class OutboundWebhookTest extends TestCase
         $this->assertLessThanOrEqual(DeliverWebhook::RESPONSE_BYTES, strlen($big->response));
         $this->assertGreaterThan(DeliverWebhook::RESPONSE_BYTES - 4, strlen($big->response));
         $this->assertTrue(mb_check_encoding($big->response, 'UTF-8'), 'corte sem partir caractere');
+    }
+
+    public function test_only_the_start_of_the_response_is_received_and_the_rest_is_dropped(): void
+    {
+        $sink = null;
+        Http::fake(function (ClientRequest $r, array $options) use (&$sink) {
+            $sink = $options['sink'] ?? null;
+
+            return Http::response('ok');
+        });
+        (new DeliverWebhook($this->delivery($this->webhook(User::factory()->create()))->id))->handle();
+        $this->assertIsResource($sink, 'a resposta vai para um destino limitado');
+
+        $stream = CappedStream::open(2000);
+        foreach (range(1, 50) as $i) {
+            $this->assertSame(100_000, fwrite($stream, str_repeat('a', 100_000)), 'quem escreve não percebe o corte');
+        }
+        rewind($stream);
+        $this->assertSame(2000, strlen((string) stream_get_contents($stream)));
     }
 
     public function test_unexpected_client_error_gives_a_generic_message_and_retries(): void
@@ -542,7 +562,8 @@ class OutboundWebhookTest extends TestCase
     public function test_internal_address_is_blocked_at_delivery_time_without_retries(): void
     {
         // URL antiga (gravada antes da validação) ou DNS trocado depois do cadastro.
-        $w = $this->webhook(User::factory()->create(), ['url' => 'https://interno.cliente.test/hook']);
+        $admin = User::factory()->create();
+        $w = $this->webhook($admin, ['url' => 'https://interno.cliente.test/hook']);
         $d = $this->delivery($w);
 
         $job = (new DeliverWebhook($d->id))->withFakeQueueInteractions();
@@ -551,6 +572,8 @@ class OutboundWebhookTest extends TestCase
         Http::assertNothingSent();
         $job->assertNotReleased();
         $this->assertSame('A URL aponta para um endereço interno ou reservado.', $d->fresh()->error);
+        $notice = NotificationCatalog::present(UserNotification::where('user_id', $admin->id)->sole());
+        $this->assertSame(['Um evento não chegou a interno.cliente.test', 'O envelope.completed não foi enviado. A URL aponta para um endereço interno ou reservado. Os próximos também não saem até o endereço do webhook ser corrigido.'], [$notice['title'], $notice['body']]);
     }
 
     public function test_deleted_or_disabled_webhook_is_not_delivered(): void

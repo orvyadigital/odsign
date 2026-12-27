@@ -1111,13 +1111,18 @@ class WhatsAppService
     {
         $this->statuses(is_array($value['statuses'] ?? null) ? $value['statuses'] : []);
         if (is_array($value['messages'] ?? null) && $value['messages']) {
-            $this->windows($value['messages']);
-            app(WhatsAppMarketing::class)->incoming($value['messages']);
-            try {
-                app(WhatsAppSigning::class)->incoming($value);
-            } catch (\Throwable $e) {
-                // O webhook responde 200 de qualquer jeito: a Meta não reenvia, e a pessoa recebe a resposta de erro ao tocar de novo.
-                Log::warning('Falha ao tratar resposta da assinatura pelo WhatsApp', ['error' => $e->getMessage()]);
+            // Cada parte sozinha: o webhook responde 200 de qualquer jeito e a Meta não reenvia, então a falha de uma não pode
+            // levar o toque em Assinar nem o Não quero receber.
+            foreach ([
+                'conversa aberta' => fn () => $this->windows($value['messages']),
+                'novidades' => fn () => app(WhatsAppMarketing::class)->incoming($value['messages']),
+                'assinatura' => fn () => app(WhatsAppSigning::class)->incoming($value),
+            ] as $part => $handle) {
+                try {
+                    $handle();
+                } catch (\Throwable $e) {
+                    Log::warning('Falha ao tratar mensagem recebida no WhatsApp', ['part' => $part, 'error' => $e->getMessage()]);
+                }
             }
         }
     }

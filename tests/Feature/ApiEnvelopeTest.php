@@ -74,6 +74,23 @@ class ApiEnvelopeTest extends TestCase
     }
 
     /** Do pedido ao documento assinado: o nome de cada parte sai na linha dela. */
+    /** @return array<string, array{0: list<int|string>}> as chaves que o pedido traz em recipients[...] */
+    public static function recipientKeys(): array
+    {
+        return ['índices com buraco' => [[0, 70]], 'chaves de texto' => [['cliente', 'fiador']]];
+    }
+
+    /** @param  list<int|string>  $keys */
+    #[DataProvider('recipientKeys')]
+    public function test_the_order_follows_the_list_whatever_its_keys(array $keys): void
+    {
+        $person = fn (string $name) => ['name' => $name, 'email' => strtolower($name).'@teste.test', 'auth_method' => 'link'];
+        $res = $this->api(User::factory()->create())->post('/api/v1/envelopes', $this->payload([
+            'signing_order' => '1', 'recipients' => array_combine($keys, [$person('Ana'), $person('Bruno')]),
+        ]))->assertCreated();
+        $this->assertSame(['Ana' => 1, 'Bruno' => 2], collect($res->json('data.recipients'))->pluck('routing_order', 'name')->sort()->all());
+    }
+
     public function test_each_party_signs_on_its_own_line_of_the_final_document(): void
     {
         $this->requireGhostscript();

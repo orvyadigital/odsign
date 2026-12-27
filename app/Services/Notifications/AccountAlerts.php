@@ -72,13 +72,14 @@ class AccountAlerts
         };
     }
 
-    /** Um evento não chegou ao webhook da conta, depois de todas as tentativas (DeliverWebhook): um aviso por webhook e dia. */
-    public function webhookFailed(Webhook $webhook, WebhookDelivery $delivery): void
+    /** Um evento não chegou ao webhook da conta, depois de todas as tentativas ou com o endereço bloqueado (DeliverWebhook): um aviso por webhook e dia. */
+    public function webhookFailed(Webhook $webhook, WebhookDelivery $delivery, bool $blocked = false): void
     {
-        NotificationCenter::safely(function () use ($webhook, $delivery) {
+        NotificationCenter::safely(function () use ($webhook, $delivery, $blocked) {
             if ($account = Account::find($webhook->account_id)) {
                 $this->center->send($this->admins($account), 'account.webhook_failed', [
                     'host' => (string) parse_url($webhook->url, PHP_URL_HOST), 'event' => $delivery->event, 'error' => $delivery->error,
+                    ...($blocked ? ['blocked' => true] : []),
                 ], 'webhook', $webhook->id, "webhook:{$webhook->id}:".Dates::today(), once: true);
             }
         });

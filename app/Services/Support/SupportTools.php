@@ -238,6 +238,10 @@ class SupportTools
             throw new SupportToolDenied('Identifique a pessoa antes.');
         }
         $user->loadMissing('account.plan');
+        // Quem um administrador bloqueou não age pelo chat, nem com o login ou o código de antes; só vê por que não entra.
+        if ($user->status !== 'active' && $name !== 'odsign_resumo_da_conta') {
+            throw new SupportToolDenied('O acesso desta pessoa está bloqueado por um administrador da conta, e só ele o libera, em Configurações, na lista de usuários. Consulte odsign_resumo_da_conta para dizer quem são os administradores.');
+        }
         if (in_array($name, self::ENVELOPE_TOOLS, true)) {
             if (! SupportAtende::envelopesAllowed()) {
                 throw new SupportToolDenied('A consulta de envelopes pelo chat ainda não está disponível. Oriente a pessoa a ver o envelope no app ('.route('envelopes.index').') ou passe para a equipe.');
@@ -362,7 +366,7 @@ class SupportTools
                 'pode_desfazer_cancelamento' => $user->isAdmin() && $cancellation->resumable($account) !== null,
                 'pedido_aguardando_pagamento' => $pending ? ['plano' => $pending->plan?->name, 'valor' => PlanCatalog::money($pending->effectiveValue())] : null,
                 'uso_do_mes' => collect($usage->usage($account) + $links)->mapWithKeys(fn (array $u, string $key) => [$labels[$key] ?? $key => $u['limit'] === null ? "{$u['used']} (ilimitado)" : "{$u['used']} de {$u['limit']}"])->all(),
-                'administradores' => $user->isAdmin() ? null : User::where('account_id', $account->id)->where('role', 'admin')->where('status', 'active')->pluck('name')->all(),
+                'administradores' => $user->isAdmin() && $user->status === 'active' ? null : User::where('account_id', $account->id)->where('role', 'admin')->where('status', 'active')->pluck('name')->all(),
             ],
             'canais_de_envio' => [
                 'email' => 'disponível',

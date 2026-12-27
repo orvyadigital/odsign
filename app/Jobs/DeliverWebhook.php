@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\WebhookDelivery;
 use App\Services\Notifications\AccountAlerts;
+use App\Support\CappedStream;
 use App\Support\OutboundUrl;
 use App\Support\Queues;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -26,8 +27,8 @@ use Illuminate\Support\Facades\Log;
  * o mesmo endereço esperam uma pausa, que cresce enquanto ele não volta, e as das outras contas passam.
  *
  * Evento do aplicativo (entrega com oauth_connection_id): vai à URL de eventos do aplicativo conectado, assinado com o
- * segredo dos eventos dele, com o momento do envio em X-Timestamp. Aplicativo desativado ou conexão desfeita não
- * recebem mais nada, menos o próprio connection.revoked.
+ * segredo dos eventos dele, com o momento do envio em X-Timestamp. Aplicativo desativado, conexão desfeita, escopo não
+ * autorizado ou autorização de quem deixou de ser administrador: nada mais sai, menos o próprio connection.revoked.
  */
 class DeliverWebhook implements ShouldQueue
 {
@@ -51,7 +52,7 @@ class DeliverWebhook implements ShouldQueue
      */
     public int $timeout = 75;
 
-    /** Bytes da resposta guardados na entrega (o resto não é lido). */
+    /** Bytes da resposta guardados na entrega (o resto é descartado ao chegar, sem ir para o disco: CappedStream). */
     public const RESPONSE_BYTES = 2000;
 
     /**
@@ -68,7 +69,7 @@ class DeliverWebhook implements ShouldQueue
 
     public function handle(): void
     {
-        $delivery = WebhookDelivery::with(['webhook', 'connection.client'])->find($this->deliveryId);
+        $delivery = WebhookDelivery::with(['webhook', 'connection.client', 'connection.user'])->find($this->deliveryId);
         $target = $delivery && ! $delivery->delivered_at ? self::target($delivery) : null;
         // Reentrega da fila depois do sucesso, webhook excluído ou desligado após o evento: nada a enviar.
         if (! $target) {
@@ -90,6 +91,7 @@ class DeliverWebhook implements ShouldQueue
         } catch (\InvalidArgumentException $e) {
             // Endereço interno/reservado (ex.: DNS trocado depois do cadastro): bloqueado, sem novas tentativas.
             $delivery->update(['status_code' => null, 'response' => null, 'error' => $e->getMessage()]);
+            self::giveUp($delivery, blocked: true);
 
             return;
         } catch (\RuntimeException $e) {
@@ -104,7 +106,7 @@ class DeliverWebhook implements ShouldQueue
         try {
             $res = Http::timeout($timeout)
                 ->withoutRedirecting()
-                ->withOptions(OutboundUrl::pinOptions($url, $ips))
+                ->withOptions(OutboundUrl::pinOptions($url, $ips) + ['sink' => CappedStream::open(self::RESPONSE_BYTES)])
                 ->withHeaders(['X-Signature' => $signature, 'X-Event' => $delivery->event, 'X-Delivery' => (string) $delivery->id] + $headers)
                 ->withBody($body, 'application/json')
                 ->post($url);
@@ -147,7 +149,7 @@ class DeliverWebhook implements ShouldQueue
             $connection = $delivery->connection;
             $client = $connection?->client;
             if (! $client || ! $client->active || ! $client->events_url || ! $client->events_secret
-                || ($connection->revoked_at && $delivery->event !== 'connection.revoked')) {
+                || ($connection->revoked_at && $delivery->event !== 'connection.revoked') || ! $connection->receives($delivery->event)) {
                 return null;
             }
 
@@ -163,7 +165,7 @@ class DeliverWebhook implements ShouldQueue
     }
 
     /**
-     * Início da resposta (até RESPONSE_BYTES), sem carregar o corpo inteiro na memória e sempre em UTF-8 válido:
+     * Início da resposta (até RESPONSE_BYTES), sempre em UTF-8 válido:
      * resposta em Latin-1 ou binária não pode impedir a gravação (MySQL recusa UTF-8 inválido) nem gerar reentrega.
      */
     protected static function excerpt(Response $res): string
@@ -249,11 +251,14 @@ class DeliverWebhook implements ShouldQueue
         }
     }
 
-    /** Acabaram as tentativas: a falha fica em Últimas entregas, e os administradores da conta são avisados no sino. */
-    protected static function giveUp(WebhookDelivery $delivery): void
+    /**
+     * Acabaram as tentativas, ou o endereço é bloqueado e nem houve pedido ($blocked): a falha fica em Últimas entregas, e os
+     * administradores da conta são avisados no sino.
+     */
+    protected static function giveUp(WebhookDelivery $delivery, bool $blocked = false): void
     {
         if ($delivery->event !== 'test.ping' && $webhook = $delivery->webhook) {
-            app(AccountAlerts::class)->webhookFailed($webhook, $delivery);
+            app(AccountAlerts::class)->webhookFailed($webhook, $delivery, $blocked);
         }
     }
 

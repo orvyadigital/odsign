@@ -90,6 +90,7 @@ class PlanDiscountTrialTest extends TestCase
         config(['services.asaas.key' => '$aact_TESTE']);
         Http::preventStrayRequests();
         Http::fake([
+            '*/customers?*' => Http::response(['data' => []]),
             '*/customers' => Http::response(['id' => 'cus_1']),
             '*/subscriptions/sub_1/payments' => Http::response(['data' => [[
                 'id' => 'pay_1', 'status' => 'PENDING', 'value' => 239.2, 'dueDate' => Dates::today(), 'invoiceUrl' => 'https://www.asaas.com/i/pay_1',
@@ -226,6 +227,7 @@ class PlanDiscountTrialTest extends TestCase
         config(['services.asaas.key' => '$aact_TESTE']);
         Http::preventStrayRequests();
         Http::fake([
+            '*/customers?*' => Http::response(['data' => []]),
             '*/customers' => Http::response(['id' => 'cus_1']),
             '*/subscriptions/sub_1/payments' => Http::response(['data' => [[
                 'id' => 'pay_1', 'status' => 'PENDING', 'value' => 26.91, 'dueDate' => Dates::today(), 'subscription' => 'sub_1', 'customer' => 'cus_1', 'billingType' => 'PIX',

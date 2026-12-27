@@ -642,7 +642,7 @@ class SmsService
             $message->refresh();
         }
         // A consulta diz quando o SMS saiu, e não quando chegou: a hora da entrega fica para o webhook.
-        $this->applyProviderStatus($message, $provider, (string) ($found['status'] ?? ''), sentAt: empty($found['sent_at']) ? null : SmsMaisClient::time($found['sent_at']));
+        $this->applyProviderStatus($message, $provider, (string) ($found['status'] ?? ''), sentAt: SmsMaisClient::time($found['sent_at'] ?? null));
         if ($doubt && ! $inQueue) {
             app(QueuedNotices::class)->left($message, confirmed: true);
         }
@@ -739,7 +739,7 @@ class SmsService
             $m = $r['reference'] ? SmsMessage::findByExternalId($r['reference']) : null;
             // Sem o celular, o envelope ou a pessoa já foi excluído (PersonalTraces): a resposta não volta para o histórico.
             if ($m && $m->provider === 'smsmais' && $m->to !== '') {
-                $m->update(['reply' => Str::limit($r['text'], 1000), 'replied_at' => SmsMaisClient::time($r['at'])]);
+                $m->update(['reply' => Str::limit($r['text'], 1000), 'replied_at' => SmsMaisClient::time($r['at']) ?? now()]);
                 $n++;
             }
         }
@@ -806,7 +806,7 @@ class SmsService
         foreach (SmsMaisClient::events($payload) as $event) {
             $message = SmsMessage::findByExternalId($event['reference']);
             if ($message && $message->provider === 'smsmais') {
-                $this->applyProviderStatus($message, 'smsmais', $event['status'], SmsMaisClient::time($event['at']), sentAt: $event['sent_at'] ? SmsMaisClient::time($event['sent_at']) : null);
+                $this->applyProviderStatus($message, 'smsmais', $event['status'], SmsMaisClient::time($event['at']), sentAt: SmsMaisClient::time($event['sent_at']));
             }
         }
     }

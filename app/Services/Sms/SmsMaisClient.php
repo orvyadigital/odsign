@@ -337,13 +337,13 @@ class SmsMaisClient implements SmsProvider
         return $events;
     }
 
-    /** Data da SMS Mais (America/Sao_Paulo, "Y-m-d H:i:s") em UTC; inválida ou vazia: agora. */
-    public static function time(?string $value): Carbon
+    /** Data da SMS Mais (America/Sao_Paulo, "Y-m-d H:i:s") em UTC; inválida ou vazia: null, e quem chama decide. */
+    public static function time(?string $value): ?Carbon
     {
         try {
-            return $value ? Carbon::parse($value, 'America/Sao_Paulo')->utc() : now();
+            return $value ? Carbon::parse($value, 'America/Sao_Paulo')->utc() : null;
         } catch (\Throwable) {
-            return now();
+            return null;
         }
     }
 }

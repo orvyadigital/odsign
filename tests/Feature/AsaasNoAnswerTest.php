@@ -116,6 +116,23 @@ class AsaasNoAnswerTest extends TestCase
         $this->assertSame(0, Subscription::count());
     }
 
+    public function test_a_customer_created_without_an_answer_is_found_and_never_repeated(): void
+    {
+        $admin = $this->customer();
+        // De outro sistema na mesma conta do Asaas, com o mesmo número de referência.
+        $this->asaas->customers['cus_outro'] = ['id' => 'cus_outro', 'name' => 'Outra empresa', 'cpfCnpj' => '11222333000181', 'email' => 'outra@empresa.test', 'externalReference' => (string) $admin->account_id];
+        $this->asaas->fail['POST /customers'] = [FakeAsaas::LOST];
+        $this->order($admin, 'Team')->assertStatus(422);
+        $this->assertNull($admin->account->fresh()->asaas_customer_id);
+
+        $this->order($admin, 'Team')->assertOk();
+        $this->assertSame(1, $this->asaas->count('POST /customers'));
+        $mine = $admin->account->fresh()->asaas_customer_id;
+        $this->assertNotNull($mine);
+        $this->assertNotSame('cus_outro', $mine);
+        $this->assertCount(2, $this->asaas->customers);
+    }
+
     public function test_the_order_made_by_the_support_chat_waits_for_the_answer_too(): void
     {
         $admin = $this->customer();

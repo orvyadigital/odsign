@@ -352,6 +352,9 @@ class SmsProvidersTest extends TestCase
         $this->assertSame(['19:58:08', null, null], $times($m), 'entregue, sem a hora: a consulta só diz a da saída');
         $this->assertSame([null, null, '19:58:20'], $times($lost), 'a falha fica com a hora em que se soube dela');
 
+        $this->postJson(route('webhooks.smsmais', self::HOOK), [['externalid' => $m->externalId(), 'delivery' => 'Delivered', 'data' => '2026-12-25 16:58:08']])->assertNoContent();
+        $this->postJson(route('webhooks.smsmais', self::HOOK), [['externalid' => $m->externalId(), 'delivery' => 'Delivered', 'data' => '2026-12-25 16:58:08', 'data_entrega' => 'sem hora']])->assertNoContent();
+        $this->assertSame(['19:58:08', null, null], $times($m), 'webhook sem a hora da entrega, ou com uma que não se lê: em branco');
         $this->postJson(route('webhooks.smsmais', self::HOOK), [['externalid' => $m->externalId(), 'delivery' => 'Delivered', 'data' => '2026-12-25 16:58:08', 'data_entrega' => '2026-12-25 16:59:01']])->assertNoContent();
         $this->assertSame(['19:58:08', '19:59:01', null], $times($m), 'o webhook completa a hora da entrega');
     }

@@ -206,7 +206,8 @@ num contêiner da mesma VPS. Envia as **mesmas ações** como mensagens comuns; 
   brasileiro sem o 9, que casa o `wa_id` da Meta com o número com o 9 do app), nunca em claro, e o conteúdo segue
   descartado sem leitura. 23 h de validade (1 h de margem); mensagem reentregue com mais de 23 h não reabre; o
   `model:prune` de hora em hora apaga o que passou de 24 h. Desligada, nada é guardado, e desligar apaga tudo. No modo
-  QR Code, nada é registrado.
+  QR Code, nada é registrado. Dois avisos do mesmo número ao mesmo tempo não dão erro, e a falha aqui ou nas novidades nunca
+  leva junto a resposta de quem assina, porque a Meta não reenvia (27/12/2026).
 - **Pendente:** a Política de privacidade ainda não cita o registro do número (em hash) e da hora da última mensagem
   recebida, por 24 h; foi ligado antes da revisão (`docs/pendencias.md`).
 

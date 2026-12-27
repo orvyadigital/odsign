@@ -70,7 +70,7 @@ A SMS Mais é o provedor dos avisos (convite, lembrete, concluído, cobranças) 
 | Envio em dobro | o mesmo `ext_id` não duplica a mensagem |
 | Tamanho | até 160 caracteres (sem o SMS longo contratado); acima disso `chars_exceeded` (falha com a explicação) |
 | Saldo | `GET /saldo` (R$, preço do SMS, SMS equivalentes); saldo insuficiente recusa o lote com HTTP 402 sem inserir nada |
-| Situação | webhook de entrega (lista de `{externalid, delivery, data_entrega}`) e consulta `GET /status?ext_id=` (404 = não recebeu) |
+| Situação | webhook de entrega (lista de `{externalid, delivery, data_entrega}`) e consulta `GET /status?ext_id=` (404 = não recebeu). Sem `data_entrega`, a hora da entrega fica em branco, nunca a de quando o aviso chegou (27/12/2026) |
 | Respostas (MO) | `GET /buscar_respostas` (lidas de hora em hora) |
 
 Liga/desliga em **Superadmin › SMS › Visão geral › Provedor de envio** (`settings`: `sms.providers.order`, `sms.providers.disabled`).

@@ -49,11 +49,9 @@ class ConversationWindows
             return;
         }
         $key = $this->key($from);
-        $current = WhatsappWindow::find($key);
-        if (! $current) {
-            WhatsappWindow::create(['key' => $key, 'last_at' => $at]);
-        } elseif ($current->last_at->lt($at)) {
-            $current->update(['last_at' => $at]);
+        // Dois avisos do mesmo número ao mesmo tempo: o segundo encontra a linha do primeiro, sem erro, e a hora só avança.
+        if (! WhatsappWindow::query()->insertOrIgnore(['key' => $key, 'last_at' => $at])) {
+            WhatsappWindow::where('key', $key)->where('last_at', '<', $at)->update(['last_at' => $at]);
         }
     }
 

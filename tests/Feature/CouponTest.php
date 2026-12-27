@@ -92,6 +92,9 @@ class CouponTest extends TestCase
             }
             $path = (string) parse_url($r->url(), PHP_URL_PATH);
             $method = $r->method();
+            if ($method === 'GET' && str_ends_with($path, '/customers')) {
+                return Http::response(['data' => []]);
+            }
             if ($method === 'POST' && str_ends_with($path, '/customers')) {
                 return Http::response(['id' => 'cus_'.(++$this->asaas['customers'])]);
             }
@@ -385,7 +388,7 @@ class CouponTest extends TestCase
         $this->checkout($admin, $this->firmaAnual, 'BEMVINDO10', 'boleto')->assertStatus(422)->assertJsonPath('errors.coupon.0', 'Este cupom não está disponível.');
         $this->assertSame('pending', $open->fresh()->status);
         $this->assertSame(1, Subscription::count());
-        Http::assertSentCount(4); // cliente, assinatura, cobranças e QR Code do primeiro pedido: nada mais
+        Http::assertSentCount(5); // consulta do cliente, cliente, assinatura, cobranças e QR Code do primeiro pedido: nada mais
 
         // Cartão recusado com cupom: nada fica, nenhum uso conta e o pedido anterior é o que foi substituído (como sem cupom).
         $coupon->update(['active' => true]);

@@ -112,7 +112,9 @@ quem se cadastra direto no ODSign continua só no ODSign; o ODSign nunca cria co
   - `linked`: o e-mail já era de uma conta que ninguém usou — um único usuário, administrador, e nenhum envelope.
     Vincula sem consentimento, porque não há envelope de terceiro para o aplicativo alcançar.
   - `existing`: a mesma chamada de novo (a fila do aplicativo tentou outra vez). A conexão é achada pelo `external_id`,
-    único por aplicativo, e sai um par de tokens novo — nunca uma segunda conta.
+    único por aplicativo, e sai um par de tokens novo — nunca uma segunda conta. Se quem autorizou deixou de ser
+    administrador, a API recusaria os tokens: a conexão é desfeita e a chamada segue como nova, em geral com o 409 e o
+    motivo (27/12/2026).
 - **Resposta 409 `account_exists`:** o e-mail já é de uma conta em uso, ou de alguém que não pode autorizar. Nada é
   criado nem vinculado, e o `reason` diz ao aplicativo o que mostrar: `consent` (conta em uso: a pessoa conecta pelo
   consentimento, com um clique), `role`, `suspensa`, `bloqueado`, `celular` ou `conta` — os mesmos motivos do
@@ -131,6 +133,9 @@ eventos e um segredo próprios (`oauth_clients.events_url` e `events_secret`, ci
 
 - **Quem recebe:** cada conexão ativa da conta do envelope, de aplicativo ativo com URL de eventos, **em qualquer
   plano** (D3). Os webhooks da conta continuam exigindo a funcionalidade `webhooks`.
+- **Só o que a API daria** (27/12/2026, `OauthConnection::receives`): os eventos de envelope e de destinatário exigem o escopo
+  `envelopes:read`, e o `account.plan_changed`, o `account:read`; e quem autorizou precisa seguir administrador da conta, conferido
+  ao criar e ao entregar. O `connection.revoked` sai sempre.
 - **Disparo:** `WebhookDispatcher::envelope` (os mesmos pontos de sempre), `accountChanged` (`account.plan_changed`,
   pelo `updated` do `Account` quando mudam `plan_id`, `status` ou `custom_limits`, e por `UsagePlan::overage`, ao ligar ou
   desligar o excedente) e `connectionRevoked`.
