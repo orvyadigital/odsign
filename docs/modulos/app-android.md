@@ -220,7 +220,7 @@ assinatura de apps da Play e o da chave de upload, e o Google Cloud tem um clien
   - `situacao`: só mostra as faixas.
 - **Script do envio:** `android/scripts/play.php` (Google Play Developer API, só PHP com curl). As notas da versão vêm do primeiro bloco de "Notas da versão" de `android/metadata/pt-BR/textos.md`.
 - **Sem chave de conta de serviço guardada:** o envio usa a federação de identidade do Google Cloud, no projeto `odsign-76992`.
-  - O pool `github` tem o provedor OIDC `github`, que só aceita o repositório `viniciusluconi/odsign`.
+  - O pool `github` tem o provedor OIDC `github`, que só aceita o repositório `viniciusluconi/odsign`. **Pendente (27/12/2026):** o repositório passou a ser `orvyadigital/odsign`; até o provedor e o papel da conta de serviço mudarem no Google Cloud e os secrets serem gravados no repositório novo, o envio por ele não funciona.
   - A conta de serviço é a `github-play@odsign-76992.iam.gserviceaccount.com`, sem chave e com o papel Workload Identity User só para esse repositório.
   - Ela foi convidada no Play Console só para o ODSign, com "Enviar para produção" e "Liberar apps para as faixas de teste".
   - As APIs `androidpublisher`, `iamcredentials` e `sts` estão ligadas.
