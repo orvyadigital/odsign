@@ -15,7 +15,8 @@
 set -uo pipefail
 ROOT="${ODSIGN_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 cd "$ROOT" || exit 1
-MEM_MB=${MONTAGEM_MEM_MB:-3072}; CPUS=${MONTAGEM_CPUS:-2}; FOLGA_MB=${MONTAGEM_FOLGA_MB:-2500}
+if [[ ${1:-} == --imagem ]]; then MEM_MB=3072; else MEM_MB=2048; fi
+MEM_MB=${MONTAGEM_MEM_MB:-$MEM_MB}; CPUS=${MONTAGEM_CPUS:-2}; FOLGA_MB=${MONTAGEM_FOLGA_MB:-2500}
 MINIMO_MB=${MONTAGEM_MINIMO_MB:-1200}; DISCO_GB=${MONTAGEM_DISCO_GB:-15}
 OUT=${ODSIGN_MONTAGEM:-/var/lib/odsign/montagem}
 NODE='node:22-bookworm-slim'
