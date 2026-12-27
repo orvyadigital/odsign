@@ -41,6 +41,7 @@ e as fotos de quem assinou ficam enquanto o envelope existir.
 | Links curtos: o registro que conta no limite e vai para a fatura (`short_url_records`) | enquanto a conta existir; sem o destino nem quem criou | a exclusão da conta |
 | Links curtos grátis do site: quantos cada rede e cada navegador já criou (`free_link_uses`, 26/12/2026) | 30 dias a rede e 1 ano o navegador; só o HMAC, sem o link | `model:prune` |
 | Links curtos grátis do site: o destino e o código (`short_urls` sem conta) | sem prazo, para o link não parar de abrir; sem nada de quem criou | — |
+| Quem aceitou as novidades pelo WhatsApp depois de assinar, sem cadastro (`whatsapp_subscribers`, 26/12/2026) | até a pessoa sair e mais 1 ano, sem receber nada, como prova do aceite | `model:prune`; antes, por **Excluir dados** na aba Marketing |
 | Notificações do sino | 90 dias | `notifications:prune` |
 | Códigos de verificação | 30 dias | `model:prune` |
 | Registros de acesso do Marco Civil | 200 dias | rotação do log (`docs/instalacao.md`) |

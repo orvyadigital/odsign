@@ -13,6 +13,7 @@ use App\Services\Auth\LoginHandoffs;
 use App\Services\Marketing\SiteMetrics;
 use App\Services\SignupService;
 use App\Services\Verification\EmailCodes;
+use App\Services\WhatsApp\WhatsAppMarketing;
 use App\Support\Dates;
 use App\Support\SignupOrigin;
 use Illuminate\Http\RedirectResponse;
@@ -105,6 +106,9 @@ class SignupController extends Controller
             // Plano do cadastro (o Starter): com os dias grátis dele.
             'plan' => ($signupPlan = $this->signups->plan()) ? $signupPlan->only(['name', 'max_users', 'max_envelopes_month']) + ['trial_days' => $signupPlan->hasTrial() ? (int) $signupPlan->trial_days : 0, 'free_days' => $signupPlan->freeLimited() ? $signupPlan->freeDays() : 0] : null,
             'chosenPlan' => $chosen?->chargeable() ? ['name' => $chosen->name, 'cycle' => $chosen->cycle, 'price' => $chosen->effectivePrice(), 'usage' => $chosen->usage_based] : null,
+            // Novidades pelo WhatsApp: a caixa, desmarcada, só com os convites ligados.
+            'asksNews' => app(WhatsAppMarketing::class)->inviting(),
+            'news' => (bool) $signup?->whatsapp_marketing,
             'termsUrl' => $this->signups->termsUrl(),
             'privacyUrl' => $this->signups->privacyUrl(),
         ]);
@@ -167,6 +171,7 @@ class SignupController extends Controller
             'last_name' => ['required', 'string', 'max:80'],
             'company' => ['nullable', 'string', 'max:150'],
             'password' => $viaGoogle ? ['nullable'] : ['required', Password::defaults()],
+            'news' => ['nullable', 'boolean'],
         ], [], ['first_name' => 'nome', 'last_name' => 'sobrenome', 'company' => 'empresa', 'password' => 'senha']);
         if (! $this->signups->available()) {
             return back()->with('error', 'O cadastro está indisponível no momento. Tente mais tarde.');
@@ -175,6 +180,7 @@ class SignupController extends Controller
             'first_name' => trim($data['first_name']),
             'last_name' => trim($data['last_name']),
             'company' => isset($data['company']) ? trim($data['company']) : null,
+            'whatsapp_marketing' => (bool) ($data['news'] ?? false),
             // Entra pelo Google: a senha fica aleatória (dá para criar uma em Esqueci minha senha). Ela só é gravada com a
             // conta (SignupService::complete): um cadastro que não terminou nunca fica com uma senha que ninguém conhece.
             'password' => $viaGoogle ? Str::random(40) : $data['password'],
@@ -218,6 +224,10 @@ class SignupController extends Controller
         if ($google) {
             // Este Google já ligado a outro usuário (índice único): a conta fica sem o vínculo, sem erro.
             app(GoogleLogin::class)->link($user, $google);
+        }
+        $marketing = app(WhatsAppMarketing::class);
+        if ($signup->whatsapp_marketing && $marketing->enabled()) {
+            $marketing->choose($user, true, 'signup'); // começa a receber quando confirmar o celular
         }
         $request->session()->forget([self::SESSION, GoogleController::SIGNUP]);
         $welcome = 'Conta criada. Boas-vindas ao '.config('app.name').'!';

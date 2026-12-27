@@ -2,6 +2,7 @@
 
 namespace App\Services\WhatsApp;
 
+use App\Jobs\ConfirmNewsOptOut;
 use App\Jobs\SendMarketingMessage;
 use App\Models\ActivityLog;
 use App\Models\Envelope;
@@ -10,7 +11,9 @@ use App\Models\User;
 use App\Models\WhatsappCampaign;
 use App\Models\WhatsappCampaignSend;
 use App\Models\WhatsappMessage;
+use App\Models\WhatsappSubscriber;
 use App\Models\WhatsappTemplate;
+use App\Services\PhoneVerification;
 use App\Support\Dates;
 use App\Support\Phone;
 use Illuminate\Database\Eloquent\Builder;
@@ -22,9 +25,10 @@ use RuntimeException;
  * Marketing pelo WhatsApp da plataforma (Superadmin › WhatsApp › Marketing, 26/12/2026): campanhas, automações e envios
  * únicos, com os modelos da categoria Marketing aprovados pela Meta.
  *
- * O público é só quem tem cadastro no ODSign, confirmou o celular e aceitou receber (Meu perfil ou a confirmação do celular).
- * Signatários, contatos e celulares digitados pelos clientes nunca entram: os dados são dos clientes, para o envelope, e a
- * Meta exige o aceite de cada pessoa. O número é o mesmo dos convites e dos códigos: denúncia de marketing derruba os dois.
+ * O público é só quem aceitou receber, com o celular confirmado: quem tem cadastro (Início, cadastro, confirmação do celular ou
+ * Meu perfil) e quem assinou e, na tela depois de assinar, deu e confirmou o próprio número (SignerNews). Os celulares que os
+ * clientes digitam nunca entram: os dados são deles, para o envelope, e a Meta exige o aceite de cada pessoa. Toda mensagem leva
+ * o botão Não quero receber, que tira a pessoa da lista na hora. O número é o mesmo dos convites e dos códigos: denúncia de marketing derruba os dois.
  *
  * Nasce desligado. Sai só pela Cloud API, das 8h às 20h, com teto por dia e intervalo por pessoa, e para sozinho quando a
  * Meta acusa problema de qualidade.
@@ -41,6 +45,7 @@ class WhatsAppMarketing
         'new' => 'Cadastro nos últimos 30 dias',
         'never_sent' => 'Nunca enviaram um documento',
         'inactive' => 'Já enviaram, mas não nos últimos 30 dias',
+        'signers' => 'Assinaram um documento e não têm cadastro',
     ];
 
     /** O que põe a pessoa numa automação, contado em dias. */
@@ -50,7 +55,17 @@ class WhatsAppMarketing
         'inactive' => 'Depois do último envio, sem enviar de novo',
     ];
 
-    public const SOURCES = ['profile' => 'Meu perfil', 'phone' => 'Confirmação do celular', 'whatsapp' => 'WhatsApp'];
+    /** Onde a pessoa escolheu: a origem do aceite ou, para quem saiu, da saída. */
+    public const SOURCES = [
+        'home' => 'Início', 'signup' => 'Cadastro', 'phone' => 'Confirmação do celular', 'profile' => 'Meu perfil', 'signing' => 'Depois de assinar',
+        'whatsapp' => 'WhatsApp', 'button' => 'Botão da mensagem', 'team' => 'Equipe',
+    ];
+
+    /** O que o botão Não quero receber devolve ao webhook. */
+    public const OPT_OUT_PAYLOAD = 'novidades:sair';
+
+    /** Ação, no histórico, da resposta a quem saiu pelo botão. */
+    public const OPT_OUT_ACTION = 'marketing_off';
 
     /** Mensagens por minuto: a Meta avalia a qualidade aos poucos, e dá tempo de parar. */
     public const BATCH = 20;
@@ -77,6 +92,12 @@ class WhatsAppMarketing
     public function enabled(): bool
     {
         return (bool) Setting::get('whatsapp.marketing.enabled', false);
+    }
+
+    /** Os convites na tela (Início, cadastro e depois de assinar): interruptor próprio, que nasce desligado. */
+    public function inviting(): bool
+    {
+        return $this->enabled() && (bool) Setting::get('whatsapp.marketing.invites', false);
     }
 
     public function dailyLimit(): int
@@ -117,7 +138,7 @@ class WhatsAppMarketing
             $t->status === 'DELETED' => ['O modelo não existe mais na Meta. Crie de novo para usar.'],
             $t->category !== 'MARKETING' => ['Use um modelo da categoria Marketing.'],
             ! $t->isApproved() => ['O modelo não está aprovado pela Meta ('.mb_strtolower(WhatsappTemplate::STATUS_LABELS[$t->status] ?? $t->status).').'],
-            default => TemplateSchema::issues($t, 'MARKETING', self::VARIABLES, TemplateSchema::autoMapping($t, self::VARIABLES), ['image' => true]),
+            default => TemplateSchema::issues($t, 'MARKETING', self::VARIABLES, TemplateSchema::autoMapping($t, self::VARIABLES), ['image' => true, 'opt_out' => true]),
         };
     }
 
@@ -138,6 +159,46 @@ class WhatsAppMarketing
             ? ['whatsapp_marketing_at' => now(), 'whatsapp_marketing_source' => $source, 'whatsapp_marketing_off_at' => null]
             : ['whatsapp_marketing_at' => null, 'whatsapp_marketing_source' => $source, 'whatsapp_marketing_off_at' => now()])->save();
         ActivityLog::record('whatsapp_marketing_changed', $u, ['accepts' => $accepts, 'source' => $source], $u->activityLabel().($accepts ? ' (aceitou)' : ' (saiu)'));
+        if (! $accepts && $u->phone && $u->phone_verified_at) {
+            // O mesmo celular pode ter aceitado depois de assinar: quem sai, sai dos dois.
+            WhatsappSubscriber::where('phone', $u->phone)->whereNotNull('accepted_at')->get()->each(fn (WhatsappSubscriber $s) => $this->unsubscribe($s, $source));
+        }
+    }
+
+    /** O convite do Início: uma vez, para quem ainda não escolheu e tem, ou consegue confirmar, o celular. */
+    public function invites(User $u): bool
+    {
+        return $this->inviting() && $u->status === 'active' && ! self::accepts($u) && ! $u->whatsapp_marketing_off_at && ! $u->whatsapp_marketing_dismissed_at
+            && ($u->phone_verified_at || app(PhoneVerification::class)->available());
+    }
+
+    /** Aceite de quem assinou, com o celular que a própria pessoa confirmou. */
+    public function subscribe(string $phone, string $name, string $source): WhatsappSubscriber
+    {
+        return WhatsappSubscriber::updateOrCreate(['phone' => Phone::stored($phone)], ['name' => $name, 'source' => $source, 'accepted_at' => now(), 'off_at' => null]);
+    }
+
+    public function unsubscribe(WhatsappSubscriber $s, string $source): void
+    {
+        $s->update(['accepted_at' => null, 'off_at' => now(), 'source' => $source]);
+    }
+
+    /**
+     * Webhook messages: o clique no Não quero receber de uma mensagem de marketing nossa. Do resto, nada é lido.
+     *
+     * @param  array<int, mixed>  $messages
+     */
+    public function incoming(array $messages): void
+    {
+        foreach ($messages as $m) {
+            if (! is_array($m) || ($m['type'] ?? null) !== 'button' || ($m['button']['payload'] ?? null) !== self::OPT_OUT_PAYLOAD || ! is_string($m['context']['id'] ?? null)) {
+                continue;
+            }
+            $message = WhatsappMessage::where('wamid', $m['context']['id'])->where('action', self::ACTION)->first();
+            if ($message && $message->to !== '' && $this->optOut($message->to, 'button')) {
+                ConfirmNewsOptOut::dispatch($message->to);
+            }
+        }
     }
 
     /**
@@ -154,20 +215,33 @@ class WhatsAppMarketing
             }
             match ($p['value'] ?? null) {
                 'stop' => $this->optOut($p['wa_id']),
-                'resume' => $this->byPhone($p['wa_id'])->whereNull('whatsapp_marketing_at')->where('whatsapp_marketing_source', 'whatsapp')->get()
-                    ->each(fn (User $u) => $this->choose($u, true, 'whatsapp')),
+                'resume' => $this->back($p['wa_id']),
                 default => null,
             };
         }
     }
 
-    public function optOut(string $phone): void
+    /** @return bool alguém estava na lista e saiu */
+    public function optOut(string $phone, string $source = 'whatsapp'): bool
     {
-        $this->byPhone($phone)->whereNotNull('whatsapp_marketing_at')->get()->each(fn (User $u) => $this->choose($u, false, 'whatsapp'));
+        $phones = $this->phones($phone);
+        $users = User::whereIn('phone', $phones)->whereNotNull('whatsapp_marketing_at')->get();
+        $subscribers = WhatsappSubscriber::whereIn('phone', $phones)->whereNotNull('accepted_at')->get();
+        $users->each(fn (User $u) => $this->choose($u, false, $source));
+        $subscribers->each(fn (WhatsappSubscriber $s) => $this->unsubscribe($s, $source));
+
+        return $users->isNotEmpty() || $subscribers->isNotEmpty();
     }
 
-    /** O wa_id do Brasil pode vir sem o nono dígito. @return Builder<User> */
-    protected function byPhone(string $waId): Builder
+    protected function back(string $phone): void
+    {
+        $phones = $this->phones($phone);
+        User::whereIn('phone', $phones)->whereNull('whatsapp_marketing_at')->where('whatsapp_marketing_source', 'whatsapp')->get()->each(fn (User $u) => $this->choose($u, true, 'whatsapp'));
+        WhatsappSubscriber::whereIn('phone', $phones)->whereNull('accepted_at')->where('source', 'whatsapp')->update(['accepted_at' => now(), 'off_at' => null]);
+    }
+
+    /** O wa_id do Brasil pode vir sem o nono dígito. @return list<string> */
+    protected function phones(string $waId): array
     {
         $digits = (string) preg_replace('/\D+/', '', $waId);
         $phones = [$digits];
@@ -175,12 +249,12 @@ class WhatsAppMarketing
             $phones[] = "55{$m[1]}9{$m[2]}";
         }
 
-        return User::query()->whereIn('phone', $phones);
+        return $phones;
     }
 
     // ---------------------------------------------------------------- público
 
-    /** Quem pode receber: cadastro ativo, celular confirmado e aceite. @return Builder<User> */
+    /** Quem tem cadastro e pode receber: cadastro ativo, celular confirmado e aceite. @return Builder<User> */
     public function reachable(): Builder
     {
         return User::query()->where('status', 'active')->whereNotNull('phone')->whereNotNull('phone_verified_at')->whereNotNull('whatsapp_marketing_at')
@@ -198,6 +272,7 @@ class WhatsAppMarketing
             'new' => $q->where('users.created_at', '>=', now()->subDays(30)),
             'never_sent' => $q->whereNotIn('users.id', $this->senders()),
             'inactive' => $q->whereIn('users.id', $this->senders())->whereNotIn('users.id', $this->senders()->where('sent_at', '>=', now()->subDays(30))),
+            'signers' => $q->whereRaw('1 = 0'),
             default => null,
         };
         if ($plan = $audience['plan_id'] ?? null) {
@@ -210,10 +285,42 @@ class WhatsAppMarketing
         return $q;
     }
 
+    /**
+     * Quem assinou e aceitou, sem cadastro. Plano, administrador e o que a pessoa enviou só existem em quem tem cadastro, e o
+     * celular que já recebe pelo cadastro não entra de novo.
+     *
+     * @param  array{segment?: string, plan_id?: int|null, admins?: bool}  $audience
+     * @return Builder<WhatsappSubscriber>
+     */
+    public function subscribers(array $audience = []): Builder
+    {
+        $q = WhatsappSubscriber::query()->whereNotNull('accepted_at')->whereNotIn('phone', $this->reachable()->select('phone'));
+
+        return in_array($audience['segment'] ?? 'all', ['all', 'signers'], true) && empty($audience['plan_id']) && empty($audience['admins']) ? $q : $q->whereRaw('1 = 0');
+    }
+
+    /** Todos os que aceitaram e podem receber, os mais novos primeiro (Superadmin). @return Builder<WhatsappSubscriber> */
+    public function accepted(): Builder
+    {
+        $users = $this->reachable()->toBase()->selectRaw("'user' as kind, users.id as id, users.name as name, users.phone as phone, users.whatsapp_marketing_source as source, users.whatsapp_marketing_at as accepted_at");
+        $signers = $this->subscribers()->toBase()->selectRaw("'signer' as kind, id, name, phone, source, accepted_at");
+
+        return WhatsappSubscriber::query()->fromSub($users->unionAll($signers), 'whatsapp_subscribers')->orderByDesc('accepted_at')->orderBy('kind')->orderByDesc('id');
+    }
+
     /** Quantas mensagens a campanha manda: o mesmo celular em dois cadastros recebe uma. */
     public function count(array $audience): int
     {
-        return $this->audience($audience)->distinct()->count('phone');
+        return $this->audience($audience)->distinct()->count('phone') + $this->subscribers($audience)->count();
+    }
+
+    /** Dos que assinaram, só o aceite conta como acontecimento. @return Builder<WhatsappSubscriber> */
+    protected function dueSubscribers(WhatsappCampaign $c): Builder
+    {
+        $until = now()->subDays($c->delay_days);
+        $q = $this->subscribers($c->audience ?? []);
+
+        return $c->trigger === 'welcome' ? $q->whereBetween('accepted_at', [($c->started_at ?? now())->copy()->subDays($c->delay_days), $until]) : $q->whereRaw('1 = 0');
     }
 
     /** @return Builder<Envelope> quem já enviou documento */
@@ -277,21 +384,27 @@ class WhatsAppMarketing
     }
 
     /** Envio único, na hora, a uma pessoa que aceitou: sem o horário nem o intervalo das campanhas, porque alguém decidiu mandar. */
-    public function single(User $u, WhatsappTemplate $t, ?User $by): WhatsappCampaign
+    public function single(User|WhatsappSubscriber $to, WhatsappTemplate $t, ?User $by): WhatsappCampaign
     {
         $this->assertCanSend($t);
-        if (! $this->reachable()->whereKey($u->id)->exists()) {
+        if (! $this->receives($to)) {
             throw new RuntimeException('Esta pessoa não aceitou receber novidades pelo WhatsApp, ou saiu da lista.');
         }
-        $campaign = DB::transaction(function () use ($u, $t, $by) {
+        $campaign = DB::transaction(function () use ($to, $t, $by) {
             $c = WhatsappCampaign::create(['name' => 'Envio único · '.$t->name, 'kind' => 'single', 'status' => 'sending', 'whatsapp_template_id' => $t->id, 'started_at' => now(), 'created_by' => $by?->id]);
-            $c->sends()->create(['user_id' => $u->id, 'status' => 'queued']);
+            $c->sends()->create([$to instanceof User ? 'user_id' : 'whatsapp_subscriber_id' => $to->id, 'status' => 'queued']);
 
             return $c;
         });
         SendMarketingMessage::dispatch($campaign->sends()->sole()->id);
 
         return $campaign;
+    }
+
+    /** A pessoa ainda está na lista? */
+    protected function receives(User|WhatsappSubscriber $to): bool
+    {
+        return $to instanceof User ? $this->reachable()->whereKey($to->id)->exists() : WhatsappSubscriber::whereKey($to->id)->whereNotNull('accepted_at')->exists();
     }
 
     protected function assertCanSend(?WhatsappTemplate $t): void
@@ -311,12 +424,12 @@ class WhatsAppMarketing
         }
         foreach (WhatsappCampaign::with('template')->where('kind', 'campaign')->where('status', 'scheduled')->where('scheduled_at', '<=', now())->get() as $c) {
             if ($this->ready($c)) {
-                $this->enroll($c, $this->audience($c->audience ?? []), ['status' => 'sending', 'started_at' => now()]);
+                $this->enroll($c, $this->audience($c->audience ?? []), $this->subscribers($c->audience ?? []), ['status' => 'sending', 'started_at' => now()]);
             }
         }
         foreach (WhatsappCampaign::with('template')->where('kind', 'automation')->where('status', 'active')->get() as $c) {
             if ($this->ready($c)) {
-                $this->enroll($c, $this->due($c));
+                $this->enroll($c, $this->due($c), $this->dueSubscribers($c));
             }
         }
 
@@ -340,18 +453,21 @@ class WhatsAppMarketing
 
     /**
      * @param  Builder<User>  $people
+     * @param  Builder<WhatsappSubscriber>  $signers
      * @param  array<string, mixed>  $change  o que muda na campanha ao entrar o público
      */
-    protected function enroll(WhatsappCampaign $c, Builder $people, array $change = []): void
+    protected function enroll(WhatsappCampaign $c, Builder $people, Builder $signers, array $change = []): void
     {
-        DB::transaction(function () use ($c, $people, $change) {
+        DB::transaction(function () use ($c, $people, $signers, $change) {
             // Cancelada ou pausada enquanto o público era montado: não volta a andar.
             if (WhatsappCampaign::whereKey($c->id)->lockForUpdate()->value('status') !== $c->status) {
                 return;
             }
-            $people->orderBy('users.id')->get(['users.id', 'users.phone'])->unique('phone')->chunk(500)->each(fn ($chunk) => WhatsappCampaignSend::insertOrIgnore(
-                $chunk->map(fn (User $u) => ['whatsapp_campaign_id' => $c->id, 'user_id' => $u->id, 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()])->values()->all()
+            $add = fn (string $column, iterable $ids) => collect($ids)->chunk(500)->each(fn ($chunk) => WhatsappCampaignSend::insertOrIgnore(
+                $chunk->map(fn ($id) => ['whatsapp_campaign_id' => $c->id, $column => $id, 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()])->values()->all()
             ));
+            $add('user_id', $people->orderBy('users.id')->get(['users.id', 'users.phone'])->unique('phone')->pluck('id'));
+            $add('whatsapp_subscriber_id', $signers->orderBy('id')->pluck('id'));
             if ($change) {
                 $c->update($change);
             }
@@ -387,7 +503,7 @@ class WhatsAppMarketing
     public function deliver(WhatsappCampaignSend $send): void
     {
         $c = $send->campaign;
-        $u = $send->user;
+        $u = $send->person();
         $single = $c?->kind === 'single';
         if ($send->status !== 'queued' || $send->whatsapp_message_id || ! $c || ! $u) {
             return;
@@ -418,10 +534,10 @@ class WhatsAppMarketing
             return;
         }
         $mapping = TemplateSchema::autoMapping($c->template, self::VARIABLES);
-        $values = ['nome' => str($u->name)->before(' ')->toString(), 'empresa' => $u->account?->name];
+        $values = ['nome' => str($u->name)->before(' ')->toString(), 'empresa' => $u instanceof User ? $u->account?->name : null];
         $message = $this->whatsapp->createMarketing($c->template, $u);
         $send->update(['whatsapp_message_id' => $message->id, 'attempts' => $send->attempts + 1]);
-        $error = $this->whatsapp->deliver($message, TemplateSchema::components($c->template, $mapping, $values, ['image' => $image]));
+        $error = $this->whatsapp->deliver($message, TemplateSchema::components($c->template, $mapping, $values, ['image' => $image, 'replies' => [TemplateBuilder::optOutIndex($c->template) => self::OPT_OUT_PAYLOAD]]));
         if ($error?->transient() && $send->attempts < self::MAX_ATTEMPTS) {
             // Limite da Meta ou rede: nada saiu, e a pessoa volta para a espera.
             $send->update(['status' => 'pending', 'whatsapp_message_id' => null]);
@@ -444,13 +560,16 @@ class WhatsAppMarketing
         }
     }
 
-    protected function skips(WhatsappCampaignSend $send, WhatsappCampaign $c, User $u): ?string
+    protected function skips(WhatsappCampaignSend $send, WhatsappCampaign $c, User|WhatsappSubscriber $u): ?string
     {
-        if (! $this->reachable()->whereKey($u->id)->exists()) {
+        if (! $this->receives($u)) {
             return 'Saiu da lista antes do envio.';
         }
+        if ($u instanceof WhatsappSubscriber && in_array('empresa', TemplateSchema::autoMapping($c->template, self::VARIABLES), true)) {
+            return 'O modelo fala da empresa, e quem só assinou não tem conta.';
+        }
         // Quem voltou a usar o ODSign enquanto esperava não recebe o "sentimos sua falta".
-        if (in_array($c->trigger, ['first_send', 'inactive'], true) && $this->senders()->where('sender_id', $u->id)->where('sent_at', '>=', $send->created_at)->exists()) {
+        if ($u instanceof User && in_array($c->trigger, ['first_send', 'inactive'], true) && $this->senders()->where('sender_id', $u->id)->where('sent_at', '>=', $send->created_at)->exists()) {
             return 'Enviou um documento antes da mensagem.';
         }
         $recent = $c->kind !== 'single' && $this->minDays() > 0 && WhatsappMessage::where('action', self::ACTION)->where('to', Phone::stored((string) $u->phone))

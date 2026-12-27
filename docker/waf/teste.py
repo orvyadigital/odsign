@@ -222,7 +222,9 @@ def pedidos():
         yield 'mensagem do SMS (Superadmin)', rotulo(t), js('PUT', '/superadmin/sms/acoes/invite', {'text': t + ' {link} {nome}', 'enabled': True})
         yield 'observação do parceiro (Superadmin)', rotulo(t), js('POST', '/superadmin/planos/parceiros', {'name': 'Parceiro', 'notes': t})
     for n in NOMES:
-        yield 'nome no cadastro', n, js('POST', '/cadastro/dados', {'name': n, 'company': n, 'document': '11.222.333/0001-81', 'password': 'senha123', 'terms': True})
+        yield 'nome no cadastro', n, js('POST', '/cadastro/dados', {'name': n, 'company': n, 'document': '11.222.333/0001-81', 'password': 'senha123', 'terms': True, 'news': True})
+        yield 'novidades do WhatsApp, depois de assinar', n, js('POST', f'{a}/novidades/codigo', {'name': n, 'phone': '(11) 98765-4321'})
+        yield 'novidades do WhatsApp, o código', n, js('POST', f'{a}/novidades', {'name': n, 'code': '123456'})
         yield 'nome no cadastro pelo app', n, js('POST', '/api/app/signup/details', {'name': n, 'company': n, 'password': 'senha123'}, **app)
         yield 'contato', n, js('POST', '/contatos', {'name': n, 'email': 'ana@exemplo.com.br', 'phone': '+55 11 98765-4321', 'company': n, 'tax_id': '529.982.247-25'})
         yield 'empresa', n, js('PUT', '/configuracoes/conta', {'name': n, 'document': '11.222.333/0001-81', 'email': 'ana@exemplo.com.br'})

@@ -23,12 +23,12 @@ import { formatDateTime, relativeTime } from '@/lib/format';
 import WaCampaignDrawer from './WaCampaignDrawer.vue';
 import WaPreview from './WaPreview.vue';
 import WaSingleSend from './WaSingleSend.vue';
-import type { WaCampaign, WaMarketing, WaMarketingTemplate } from './types';
+import type { WaCampaign, WaMarketing, WaMarketingPerson, WaMarketingTemplate } from './types';
 
 /**
  * Aba Marketing (26/12/2026): campanhas (um público, uma vez), automações (cada pessoa, tantos dias depois de um acontecimento)
- * e envio único, com os modelos da categoria Marketing. Só para quem tem cadastro, confirmou o celular e aceitou receber:
- * signatários e contatos dos clientes não entram. Nasce desligado, com teto por dia e intervalo por pessoa.
+ * e envio único, com os modelos da categoria Marketing. Só para quem aceitou receber e confirmou o celular, com cadastro ou depois
+ * de assinar: os números que os clientes digitam não entram. Nasce desligado, com teto por dia e intervalo por pessoa.
  */
 const props = defineProps<{ marketing: WaMarketing }>();
 const emit = defineEmits<{ template: []; recreate: [t: WaMarketingTemplate] }>();
@@ -37,7 +37,7 @@ const m = computed(() => props.marketing);
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString('pt-BR')} ${n === 1 ? one : many}`;
 const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : '0%');
 
-const settings = useForm({ enabled: props.marketing.enabled, daily_limit: props.marketing.daily_limit as number | string, min_days: props.marketing.min_days as number | string });
+const settings = useForm({ enabled: props.marketing.enabled, invites: props.marketing.invites, daily_limit: props.marketing.daily_limit as number | string, min_days: props.marketing.min_days as number | string });
 const saveSettings = () => settings.put(route('superadmin.whatsapp.marketing.settings'), { preserveScroll: true });
 
 const view = ref('all');
@@ -70,12 +70,14 @@ function sendOne(t: number | null = null) {
 
 const viewing = ref<WaMarketingTemplate | null>(null);
 const viewOpen = computed({ get: () => !!viewing.value, set: (v) => !v && (viewing.value = null) });
+/** O que ainda existe na Meta, sem o botão de saída, ganha uma versão; o que saiu dela se cria de novo. */
+const recreateLabel = (t: WaMarketingTemplate) => (t.status === 'DELETED' ? 'Criar de novo' : 'Criar nova versão');
 const templateMenu = (t: WaMarketingTemplate) => [
     { label: 'Ver modelo', action: () => (viewing.value = t) },
     { label: 'Nova campanha', hidden: !!t.issue, action: () => build('campaign', null, false, t.id) },
     { label: 'Nova automação', hidden: !!t.issue, action: () => build('automation', null, false, t.id) },
     { label: 'Envio único', hidden: !!t.issue, disabled: !m.value.enabled, action: () => sendOne(t.id) },
-    { label: 'Criar de novo', hidden: !t.recreate, action: () => emit('recreate', t) },
+    { label: recreateLabel(t), hidden: !t.recreate, action: () => emit('recreate', t) },
 ];
 const TEMPLATE_TONE: Record<string, 'success' | 'info' | 'danger' | 'warning'> = { APPROVED: 'success', PENDING: 'info', IN_APPEAL: 'info', REJECTED: 'danger', DISABLED: 'danger', PAUSED: 'warning' };
 
@@ -101,6 +103,28 @@ function remove(c: WaCampaign) {
         run: (done) => router.delete(route('superadmin.whatsapp.marketing.destroy', c.id), { preserveScroll: true, onFinish: done }),
     });
 }
+function drop(p: WaMarketingPerson) {
+    ask({
+        title: `Tirar ${p.name} da lista?`,
+        body: 'Deixa de receber novidades agora. Só a própria pessoa pode voltar, aceitando de novo.',
+        confirm: 'Tirar da lista',
+        danger: true,
+        run: (done) => router.post(route('superadmin.whatsapp.marketing.drop', [p.kind, p.id]), {}, { preserveScroll: true, onFinish: done }),
+    });
+}
+function forget(p: WaMarketingPerson) {
+    ask({
+        title: `Excluir os dados de ${p.name}?`,
+        body: 'O nome, o celular e o aceite saem da lista e do histórico de mensagens, sem volta.',
+        confirm: 'Excluir',
+        danger: true,
+        run: (done) => router.delete(route('superadmin.whatsapp.marketing.forget', p.id), { preserveScroll: true, onFinish: done }),
+    });
+}
+const personMenu = (p: WaMarketingPerson) => [
+    { label: 'Tirar da lista', action: () => drop(p) },
+    { label: 'Excluir dados', danger: true, hidden: p.kind === 'user', action: () => forget(p) },
+];
 const running = (c: WaCampaign) => ['scheduled', 'sending', 'active'].includes(c.status);
 const menu = (c: WaCampaign) => {
     const k = c.kind === 'automation' ? 'automation' : 'campaign';
@@ -130,8 +154,17 @@ function results(c: WaCampaign) {
         r.skipped ? `${r.skipped} de fora` : null,
     ].filter(Boolean).join(' · ');
 }
+const acceptedDetail = computed(() => {
+    const k = m.value.kpis;
+    return [
+        `${k.accepted - k.signers} de ${plural(k.people, 'cadastro com celular confirmado', 'cadastros com celular confirmado')}`,
+        k.signers ? plural(k.signers, 'que só assinou', 'que só assinaram') : null,
+        k.waiting ? `${k.waiting} sem confirmar o celular` : null,
+    ].filter(Boolean).join(' · ');
+});
 const canBuild = computed(() => m.value.templates.some((t) => !t.issue));
-const page = (n: number) => router.get(route('superadmin.whatsapp.index'), { tab: 'marketing', campanhas: n }, { preserveScroll: true, preserveState: true });
+const page = (n: number, list: 'campanhas' | 'pessoas' = 'campanhas') =>
+    router.get(route('superadmin.whatsapp.index'), { tab: 'marketing', campanhas: m.value.campaigns.meta.current_page, pessoas: m.value.people.meta.current_page, [list]: n }, { preserveScroll: true, preserveState: true });
 </script>
 
 <template>
@@ -142,10 +175,10 @@ const page = (n: number) => router.get(route('superadmin.whatsapp.index'), { tab
         <UiAlert v-else-if="m.obstacle" tone="warning" title="Nada sai agora">{{ m.obstacle }}</UiAlert>
 
         <StatGrid>
-            <StatCard label="Aceitaram receber" :value="m.kpis.accepted" :detail="`de ${plural(m.kpis.people, 'pessoa com celular confirmado', 'pessoas com celular confirmado')}`" />
+            <StatCard label="Aceitaram receber" :value="m.kpis.accepted" :detail="acceptedDetail" />
             <StatCard label="Enviadas em 30 dias" :value="m.kpis.sent" :detail="`${m.sent_today} hoje, de ${m.daily_limit} por dia`" />
             <StatCard label="Lidas" :value="pct(m.kpis.read, m.kpis.sent)" :detail="`${pct(m.kpis.delivered, m.kpis.sent)} entregues`" />
-            <StatCard label="Saíram em 30 dias" :value="m.kpis.left" detail="pelo perfil ou pelo WhatsApp" />
+            <StatCard label="Saíram em 30 dias" :value="m.kpis.left" detail="pela mensagem, pelo perfil ou pela equipe" />
         </StatGrid>
 
         <div>
@@ -157,7 +190,7 @@ const page = (n: number) => router.get(route('superadmin.whatsapp.index'), { tab
                     <UiButton variant="primary" :disabled="!canBuild" @click="build('campaign')"><Plus :size="18" />Nova campanha</UiButton>
                 </div>
             </UiFilterBar>
-            <UiDataTable :meta="m.campaigns.meta.last_page > 1 ? m.campaigns.meta : null" @page="page">
+            <UiDataTable :meta="m.campaigns.meta.last_page > 1 ? m.campaigns.meta : null" @page="(n) => page(n)">
                 <table v-if="rows.length" class="ods-table">
                     <thead><tr><th>Nome</th><th>Situação</th><th class="hidden lg:table-cell">Resultado</th><th class="hidden xl:table-cell">Modelo</th><th class="w-12"><span class="sr-only">Ações</span></th></tr></thead>
                     <tbody>
@@ -190,6 +223,27 @@ const page = (n: number) => router.get(route('superadmin.whatsapp.index'), { tab
             </UiDataTable>
         </div>
 
+        <section aria-labelledby="wa-marketing-people">
+            <h2 id="wa-marketing-people" class="mb-3 text-base font-medium">Quem aceitou</h2>
+            <UiDataTable :meta="m.people.meta.last_page > 1 ? m.people.meta : null" @page="(n) => page(n, 'pessoas')">
+                <table v-if="m.people.data.length" class="ods-table">
+                    <thead><tr><th>Pessoa</th><th class="hidden md:table-cell">Onde aceitou</th><th class="hidden lg:table-cell">Quando</th><th class="w-12"><span class="sr-only">Ações</span></th></tr></thead>
+                    <tbody>
+                        <tr v-for="p in m.people.data" :key="`${p.kind}-${p.id}`">
+                            <td class="w-full max-w-0">
+                                <span class="block truncate font-medium">{{ p.name }}</span>
+                                <span class="block truncate text-xs text-on-surface-variant">{{ p.phone }} · {{ p.kind === 'user' ? 'com cadastro' : 'só assinou' }}</span>
+                            </td>
+                            <td class="hidden whitespace-nowrap text-on-surface-variant md:table-cell">{{ p.source ?? '—' }}</td>
+                            <td class="hidden whitespace-nowrap text-on-surface-variant lg:table-cell">{{ p.at ? formatDateTime(p.at) : '—' }}</td>
+                            <td><UiRowMenu :items="personMenu(p)" :label="`Ações para ${p.name}`" /></td>
+                        </tr>
+                    </tbody>
+                </table>
+                <UiEmptyState v-else title="Ninguém aceitou ainda" description="Quem aceita entra aqui sozinho: em Meu perfil, na confirmação do celular ou nos convites na tela, quando ligados." />
+            </UiDataTable>
+        </section>
+
         <section v-if="m.templates.length" aria-labelledby="wa-marketing-templates">
             <h2 id="wa-marketing-templates" class="mb-3 text-base font-medium">Modelos de Marketing</h2>
             <UiDataTable>
@@ -210,7 +264,7 @@ const page = (n: number) => router.get(route('superadmin.whatsapp.index'), { tab
                             <td><UiBadge :tone="TEMPLATE_TONE[t.status] ?? 'neutral'" class="whitespace-nowrap">{{ t.status_label }}</UiBadge></td>
                             <td class="hidden text-right whitespace-nowrap lg:table-cell">
                                 <UiButton v-if="!t.issue" size="sm" @click="build('campaign', null, false, t.id)">Nova campanha</UiButton>
-                                <UiButton v-else-if="t.recreate" size="sm" @click="emit('recreate', t)">Criar de novo</UiButton>
+                                <UiButton v-else-if="t.recreate" size="sm" @click="emit('recreate', t)">{{ recreateLabel(t) }}</UiButton>
                             </td>
                             <td><UiRowMenu :items="templateMenu(t)" :label="`Ações para ${t.name}`" /></td>
                         </tr>
@@ -222,7 +276,8 @@ const page = (n: number) => router.get(route('superadmin.whatsapp.index'), { tab
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <UiCard title="Ajustes" class="h-full">
                 <form id="wa-marketing-settings" class="space-y-6" @submit.prevent="saveSettings">
-                    <UiSwitch v-model="settings.enabled" label="Marketing pelo WhatsApp" description="Mostra a opção de receber novidades em Meu perfil e na confirmação do celular, e libera os envios." />
+                    <UiSwitch v-model="settings.enabled" label="Marketing pelo WhatsApp" description="Libera os envios e a opção de receber novidades em Meu perfil e na confirmação do celular." />
+                    <UiSwitch v-model="settings.invites" :disabled="!settings.enabled" label="Convites na tela" description="Pergunta no Início, no cadastro e depois de assinar se a pessoa quer receber. Nenhuma mensagem é enviada para isso." />
                     <div class="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
                         <UiInput v-model="settings.daily_limit" type="number" min="1" max="10000" label="Mensagens por dia" :error="settings.errors.daily_limit" help="O limite do número na Meta é dividido com os convites." />
                         <UiInput v-model="settings.min_days" type="number" min="1" max="90" label="Dias entre mensagens" :error="settings.errors.min_days" help="Para a mesma pessoa." />
@@ -232,9 +287,9 @@ const page = (n: number) => router.get(route('superadmin.whatsapp.index'), { tab
             </UiCard>
             <UiCard title="Quem recebe" class="h-full">
                 <ul class="list-disc space-y-2 pl-5 text-sm text-on-surface-variant">
-                    <li>Só quem tem cadastro, confirmou o celular e aceitou receber em Meu perfil ou na confirmação do celular.</li>
-                    <li>Signatários e contatos dos clientes ficam de fora: os números são dos clientes, para os documentos deles.</li>
-                    <li>Quem para as mensagens no próprio WhatsApp ou em Meu perfil sai da lista na hora.</li>
+                    <li>Só quem aceitou e confirmou o celular: em Meu perfil, na confirmação do celular ou nos convites na tela, quando ligados.</li>
+                    <li>Os números que os clientes digitam para os envelopes e os contatos não entram: quem assina dá o próprio número.</li>
+                    <li>Toda mensagem leva o botão Não quero receber, que tira a pessoa da lista na hora.</li>
                     <li>Se a Meta acusar problema de qualidade, o envio para sozinho, para proteger os convites e os códigos.</li>
                 </ul>
             </UiCard>

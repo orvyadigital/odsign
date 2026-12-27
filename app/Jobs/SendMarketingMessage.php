@@ -28,7 +28,7 @@ class SendMarketingMessage implements ShouldQueue
 
     public function handle(WhatsAppMarketing $marketing): void
     {
-        if ($send = WhatsappCampaignSend::with(['campaign.template', 'user.account'])->find($this->sendId)) {
+        if ($send = WhatsappCampaignSend::with(['campaign.template', 'user.account', 'subscriber'])->find($this->sendId)) {
             $marketing->deliver($send);
         }
     }

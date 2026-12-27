@@ -134,6 +134,7 @@ test('O nome da pessoa, da conta e do destinatário cabe nas listas em qualquer 
         ['/superadmin/whatsapp?tab=falhas', 'Convite', [390, 1024, 1280], 160],
         ['/superadmin/whatsapp?tab=marketing', 'Novidades de janeiro', [390, 1024, 1280], 160],
         ['/superadmin/whatsapp?tab=marketing', 'limite_de_envelopes', [390, 1024, 1280], 160],
+        ['/superadmin/whatsapp?tab=marketing', 'Maximiliano Albuquerque', [390, 1024, 1280], 160],
     ];
     for (const [url, text, widths, least] of lists) {
         for (const width of widths) {

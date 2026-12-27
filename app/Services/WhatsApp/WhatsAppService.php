@@ -13,6 +13,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Models\WhatsappAction;
 use App\Models\WhatsappMessage;
+use App\Models\WhatsappSubscriber;
 use App\Models\WhatsappTemplate;
 use App\Services\Notifications\PlatformAlerts;
 use App\Services\Notifications\QueuedNotices;
@@ -658,9 +659,9 @@ class WhatsAppService
     }
 
     /** Registro da mensagem de marketing (WhatsAppMarketing), sem ação configurada e fora da cota da conta. */
-    public function createMarketing(WhatsappTemplate $template, User $user): WhatsappMessage
+    public function createMarketing(WhatsappTemplate $template, User|WhatsappSubscriber $to): WhatsappMessage
     {
-        return WhatsappMessage::create($this->base(WhatsAppMarketing::ACTION, (string) $user->phone, ['user_id' => $user->id, 'account_id' => $user->account_id])
+        return WhatsappMessage::create($this->base(WhatsAppMarketing::ACTION, (string) $to->phone, $to instanceof User ? ['user_id' => $to->id, 'account_id' => $to->account_id] : [])
             + ['template_name' => $template->name, 'language' => $template->language, 'status' => 'queued', 'counts_quota' => false]);
     }
 
@@ -741,6 +742,11 @@ class WhatsAppService
     {
         // Documento no cabeçalho: a Meta pede um PDF de exemplo na aprovação (Resumable Upload API).
         $example = TemplateBuilder::isDocument($data) ? $this->client()->uploadExample(ExamplePdf::make(), 'application/pdf', 'exemplo.pdf') : null;
+        if ($data['category'] === 'MARKETING' && ! empty($data['image_from'])) {
+            // A imagem do modelo anterior, que a Meta analisa de novo com o texto.
+            $image = app(TemplateImage::class)->read(WhatsappTemplate::findOrFail($data['image_from']));
+            $example = $this->client()->uploadExample($image['bytes'], $image['mime'], 'imagem.'.($image['mime'] === 'image/png' ? 'png' : 'jpg'));
+        }
         $built = TemplateBuilder::build($data, $example);
 
         return $this->createTemplate($built['payload'], $by, $built['variables']);
@@ -1106,6 +1112,7 @@ class WhatsAppService
         $this->statuses(is_array($value['statuses'] ?? null) ? $value['statuses'] : []);
         if (is_array($value['messages'] ?? null) && $value['messages']) {
             $this->windows($value['messages']);
+            app(WhatsAppMarketing::class)->incoming($value['messages']);
             try {
                 app(WhatsAppSigning::class)->incoming($value);
             } catch (\Throwable $e) {

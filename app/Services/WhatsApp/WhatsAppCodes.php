@@ -24,7 +24,7 @@ use RuntimeException;
 class WhatsAppCodes extends VerificationCodes
 {
     /** Finalidade do código => ação do WhatsApp que envia o modelo. */
-    public const PURPOSES = ['phone' => 'phone_verification', 'password' => 'password_reset', 'signing' => 'signing_code', 'two_factor' => 'two_factor_code', 'login' => 'login_code'];
+    public const PURPOSES = ['phone' => 'phone_verification', 'password' => 'password_reset', 'signing' => 'signing_code', 'two_factor' => 'two_factor_code', 'login' => 'login_code', 'news' => 'phone_verification'];
 
     public function __construct(protected WhatsAppService $whatsapp) {}
 

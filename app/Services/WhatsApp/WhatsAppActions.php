@@ -200,7 +200,11 @@ final class WhatsAppActions
     /** Nome da ação, inclusive das retiradas (histórico antigo). */
     public static function label(string $action): string
     {
-        return self::ACTIONS[$action]['label'] ?? self::SESSION[$action] ?? self::RETIRED[$action] ?? ($action === WhatsAppMarketing::ACTION ? 'Marketing' : $action);
+        return self::ACTIONS[$action]['label'] ?? self::SESSION[$action] ?? self::RETIRED[$action] ?? match ($action) {
+            WhatsAppMarketing::ACTION => 'Marketing',
+            WhatsAppMarketing::OPT_OUT_ACTION => 'Saída das novidades',
+            default => $action,
+        };
     }
 
     /** Link pessoal de assinatura nos modelos criados pelo app: o token entra no lugar de {{1}}. */

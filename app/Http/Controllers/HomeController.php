@@ -15,6 +15,7 @@ use App\Services\Billing\UsageScreens;
 use App\Services\Help\HelpCenter;
 use App\Services\Notifications\QueuedNotices;
 use App\Services\PhoneVerification;
+use App\Services\WhatsApp\WhatsAppMarketing;
 use App\Support\AccountProfile;
 use App\Support\Dates;
 use App\Support\Presenter;
@@ -72,6 +73,8 @@ class HomeController extends Controller
             ->latest('updated_at')->orderByDesc('id')->limit(self::ROWS)->get();
         $rows = fn ($list) => $list->map(fn (Envelope $e) => $this->row($e, $u) + ['undelivered' => $undelivered['who'][$e->id] ?? null])->values();
 
+        $phoneInvite = $this->phoneInvite($request, $u);
+
         return Inertia::render('Home', [
             'tasks' => $rows($tasks),
             'attention' => $rows($attention),
@@ -88,7 +91,9 @@ class HomeController extends Controller
             ],
             'templates' => $this->templates($u),
             'onboarding' => $this->onboarding($u),
-            'phoneInvite' => $this->phoneInvite($request, $u),
+            'phoneInvite' => $phoneInvite,
+            // Um convite por vez: o do celular vem antes, e a confirmação dele já oferece as novidades.
+            'newsInvite' => ! $phoneInvite && ! $request->session()->has('impersonator_id') && app(WhatsAppMarketing::class)->invites($u),
             'plan' => $this->plan($u),
             'usage' => $this->usage($u),
             'articles' => $this->articles(),
@@ -314,5 +319,24 @@ class HomeController extends Controller
         $request->user()->forceFill(['phone_invite_dismissed_at' => now()])->save();
 
         return redirect()->route('home');
+    }
+
+    /** Convite das novidades pelo WhatsApp: Aceitar vale na hora (sem o celular confirmado, segue para confirmá-lo); Agora não o tira do Início. */
+    public function news(Request $request, WhatsAppMarketing $marketing)
+    {
+        abort_if($request->session()->has('impersonator_id'), 403, 'A escolha é da própria pessoa: não pode ser alterada no "acessar como".');
+        $accepts = (bool) $request->validate(['accept' => ['required', 'boolean']])['accept'];
+        $user = $request->user();
+        if (! $accepts) {
+            $user->forceFill(['whatsapp_marketing_dismissed_at' => now()])->save();
+
+            return back();
+        }
+        abort_unless($marketing->inviting(), 422, 'As novidades pelo WhatsApp não estão disponíveis agora.');
+        $marketing->choose($user, true, 'home');
+
+        return $user->phone_verified_at
+            ? back()->with('success', 'Pronto! Você vai receber as novidades pelo WhatsApp.')
+            : redirect()->route('phone.show')->with('success', 'Falta só confirmar o celular para começar a receber.');
     }
 }

@@ -90,6 +90,9 @@ Route::prefix('assinar/{token}')->middleware('throttle:signing')->name('signing.
     Route::post('/recomecar', [SigningController::class, 'restart'])->name('restart');
     Route::get('/baixar/{kind}', [SigningController::class, 'download'])->name('download');
     Route::get('/documento-assinado', [SigningController::class, 'finalDocument'])->name('final');
+    // Novidades do ODSign pelo WhatsApp, na tela depois de assinar.
+    Route::post('/novidades/codigo', [SigningController::class, 'newsSend'])->middleware('throttle:10,1')->name('news.send');
+    Route::post('/novidades', [SigningController::class, 'newsConfirm'])->middleware('throttle:10,1')->name('news.confirm');
 });
 // Link curto do link pessoal no APP_URL (botões dos modelos de WhatsApp aprovados, SMS e QR): leva à mesma tela de
 // assinatura. Tokens de 11 caracteres (os antigos, de 40, valem até expirar).
@@ -143,6 +146,7 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
     Route::get('/', HomeController::class)->name('home');
     Route::post('/inicio/primeiros-passos/dispensar', [HomeController::class, 'dismissOnboarding'])->name('home.onboarding.dismiss');
     Route::post('/inicio/celular/dispensar', [HomeController::class, 'dismissPhone'])->name('home.phone.dismiss');
+    Route::post('/inicio/novidades', [HomeController::class, 'news'])->name('home.news');
     Route::post('/inicio/sobre', [HomeController::class, 'about'])->name('home.about');
     Route::post('/voltar-superadmin', [ImpersonationController::class, 'stop'])->name('impersonate.stop');
     Route::get('/avatar/{user}', [AvatarController::class, 'show'])->name('avatar.show');
@@ -454,6 +458,8 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
             Route::get('/whatsapp/marketing/publico', [Superadmin\WhatsAppMarketingController::class, 'audience'])->middleware('throttle:60,1')->name('whatsapp.marketing.audience');
             Route::get('/whatsapp/marketing/pessoas', [Superadmin\WhatsAppMarketingController::class, 'people'])->middleware('throttle:60,1')->name('whatsapp.marketing.people');
             Route::post('/whatsapp/marketing/enviar', [Superadmin\WhatsAppMarketingController::class, 'single'])->middleware('throttle:10,1')->name('whatsapp.marketing.single');
+            Route::post('/whatsapp/marketing/pessoas/{kind}/{id}/tirar', [Superadmin\WhatsAppMarketingController::class, 'drop'])->where(['kind' => 'user|signer', 'id' => '[0-9]{1,18}'])->name('whatsapp.marketing.drop');
+            Route::delete('/whatsapp/marketing/pessoas/signer/{id}', [Superadmin\WhatsAppMarketingController::class, 'forget'])->where('id', '[0-9]{1,18}')->name('whatsapp.marketing.forget');
             Route::post('/whatsapp/marketing/campanhas', [Superadmin\WhatsAppMarketingController::class, 'store'])->middleware('throttle:20,1')->name('whatsapp.marketing.store');
             Route::put('/whatsapp/marketing/campanhas/{whatsappCampaign}', [Superadmin\WhatsAppMarketingController::class, 'update'])->name('whatsapp.marketing.update');
             Route::post('/whatsapp/marketing/campanhas/{whatsappCampaign}/{move}', [Superadmin\WhatsAppMarketingController::class, 'move'])->whereIn('move', ['pausar', 'retomar', 'cancelar'])->name('whatsapp.marketing.move');

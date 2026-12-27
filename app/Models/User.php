@@ -51,6 +51,7 @@ class User extends Authenticatable
             // Aceite das novidades pelo WhatsApp, e quando saiu (App\Services\WhatsApp\WhatsAppMarketing).
             'whatsapp_marketing_at' => 'datetime',
             'whatsapp_marketing_off_at' => 'datetime',
+            'whatsapp_marketing_dismissed_at' => 'datetime', // Agora não no convite do Início
             'notification_preferences' => 'array',
             'send_choice' => 'array',
             'onboarding_dismissed_at' => 'datetime',

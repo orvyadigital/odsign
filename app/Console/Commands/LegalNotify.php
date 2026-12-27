@@ -24,13 +24,13 @@ class LegalNotify extends Command
 
     protected $description = 'Avisa os administradores da versão nova da Política de privacidade e do Acordo de tratamento de dados';
 
-    /** Texto da versão atual (LegalInfo::VERSION). */
-    public const SUMMARY = 'Os Termos de uso e a Política de privacidade agora explicam os links curtos (ods.li).';
+    /** Texto da versão atual (LegalInfo::VERSION). O da 2.18.7 não foi enviado, por decisão do dono (docs/legal/textos-2.18.7.md). */
+    public const SUMMARY = 'A Política de privacidade agora explica as novidades do ODSign pelo WhatsApp, só para quem aceitar receber.';
 
     public const LINES = [
-        'Publicamos a versão 2.18.6 dos Termos de uso e da Política de privacidade do ODSign, em vigor desde 26/12/2026. O Acordo de tratamento de dados não mudou.',
-        'Nos Termos de uso (odsign.com.br/termos-de-uso), entram as regras dos links curtos (ods.li): o que é proibido, quando um link é bloqueado e como eles são cobrados no Pague pelo uso. O seu plano e os seus envelopes não mudam.',
-        'Na Política, contamos o que fica guardado de um link curto. Para barrar golpes, o domínio e o caminho do destino são conferidos no Google Web Risk, que não recebe nenhum dado de quem criou nem de quem abre o link.',
+        'Publicamos a versão 2.18.7 da Política de privacidade do ODSign, em vigor desde 26/12/2026. Os Termos de uso e o Acordo de tratamento de dados não mudaram.',
+        'O ODSign pode enviar novidades e ofertas pelo WhatsApp só a quem aceitar. Ninguém entra na lista sozinho: a opção vem desmarcada, e toda mensagem tem o botão Não quero receber.',
+        'O nome, o celular e o e-mail que você informa nos envelopes e nos contatos nunca são usados para isso.',
         'Se tiver dúvidas, fale conosco pelo canal de privacidade indicado na Política.',
     ];
 

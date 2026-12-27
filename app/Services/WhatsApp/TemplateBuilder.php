@@ -16,7 +16,9 @@ use Illuminate\Validation\Rule;
  * - Utilidade com documento (assinatura pelo WhatsApp, 11/12/2026): o PDF no cabeçalho (o exemplo da aprovação sobe pela
  *   Resumable Upload API e entra como header_handle) e botões de resposta rápida (até 3), sem botão de link: misturar os
  *   dois faz o modelo não abrir no WhatsApp Desktop.
- * - Marketing (26/12/2026): como a Utilidade, só com o nome e a empresa, e o botão com um endereço fixo.
+ * - Marketing (26/12/2026): como a Utilidade, só com o nome e a empresa, o botão com um endereço fixo e, sempre, o Não quero
+ *   receber. Com os dois tipos de botão, a mensagem só abre no celular: a saída num toque vale mais que o WhatsApp Desktop.
+ *   A imagem é a de um modelo anterior (image_from).
  * - Autenticação: texto padrão da Meta ("{{1}} é seu código de verificação."), aviso de segurança opcional,
  *   validade do código no rodapé e botão "Copiar código" (o único que funciona sem app Android).
  */
@@ -26,8 +28,11 @@ final class TemplateBuilder
 
     public const CATEGORIES = ['UTILITY', 'MARKETING', 'AUTHENTICATION'];
 
-    /** A saída em toda mensagem de marketing, o mesmo texto do editor: o app não lê o que a pessoa responde. */
-    public const MARKETING_FOOTER = 'Para não receber mais: Meu perfil, no ODSign.';
+    /** Por que a pessoa recebe, em toda mensagem de marketing: o mesmo texto do editor. */
+    public const MARKETING_FOOTER = 'Você aceitou receber novidades do ODSign.';
+
+    /** O botão que tira a pessoa da lista, em toda mensagem de marketing (WhatsAppMarketing::incoming). */
+    public const OPT_OUT_BUTTON = 'Não quero receber';
 
     /** A palavra que fez a Meta recusar um modelo de Utilidade em 11/12/2026 (INCORRECT_CATEGORY); o editor mostra o mesmo texto. */
     public const CODE_WORD = 'A Meta lê "código" como código de acesso, da categoria Autenticação, e pode recusar ou reclassificar o modelo. Use outra palavra, como "identificação".';
@@ -44,6 +49,7 @@ final class TemplateBuilder
             'footer' => ['nullable', 'string', 'max:60'],
             'button_text' => ['nullable', 'string', 'max:25'],
             'button_url' => ['nullable', 'string', 'max:2000', 'url:https'],
+            'image_from' => ['nullable', 'integer', Rule::exists('whatsapp_templates', 'id')->where('category', 'MARKETING')],
             'header_type' => ['nullable', Rule::in(['text', 'document'])],
             'quick_replies' => ['nullable', 'array', 'max:3'],
             'quick_replies.*' => ['string', 'max:25'],
@@ -119,6 +125,9 @@ final class TemplateBuilder
         if (self::quickReplies($data) && trim((string) ($data['button_text'] ?? '')) !== '') {
             $errors['button_text'] = 'Use botões de resposta ou o botão de link, não os dois: misturados, o modelo não abre no WhatsApp Desktop.';
         }
+        if ($marketing && ! empty($data['image_from']) && trim((string) ($data['header'] ?? '')) !== '') {
+            $errors['header'] = 'Com a imagem no topo, o cabeçalho não tem texto.';
+        }
         if (self::isDocument($data) && trim((string) ($data['header'] ?? '')) !== '') {
             $errors['header'] = 'Com o documento no cabeçalho, o cabeçalho não tem texto.';
         }
@@ -138,9 +147,9 @@ final class TemplateBuilder
      * @param  array<string, mixed>  $data  validado por rules()
      * @return array{payload: array<string, mixed>, variables: array<string, string>}
      */
-    public static function build(array $data, ?string $documentExample = null): array
+    public static function build(array $data, ?string $example = null): array
     {
-        $components = self::components($data, $documentExample);
+        $components = self::components($data, $example);
 
         return [
             'payload' => ['name' => $data['name'], 'language' => $data['language'], 'category' => $data['category']]
@@ -165,7 +174,7 @@ final class TemplateBuilder
      * @param  array<string, mixed>  $data
      * @return array{components: list<array<string, mixed>>, variables: array<string, string>}
      */
-    public static function components(array $data, ?string $documentExample = null): array
+    public static function components(array $data, ?string $example = null): array
     {
         if (($data['category'] ?? '') === 'AUTHENTICATION') {
             return ['variables' => ['body.1' => 'codigo', 'button.0' => 'codigo'], 'components' => [
@@ -179,7 +188,9 @@ final class TemplateBuilder
         $variables = [];
         if (self::isDocument($data)) {
             // O PDF de cada envio entra no envio (TemplateSchema::components); aqui, só o exemplo da aprovação.
-            $components[] = ['type' => 'HEADER', 'format' => 'DOCUMENT'] + ($documentExample ? ['example' => ['header_handle' => [$documentExample]]] : []);
+            $components[] = ['type' => 'HEADER', 'format' => 'DOCUMENT'] + ($example ? ['example' => ['header_handle' => [$example]]] : []);
+        } elseif (($data['category'] ?? '') === 'MARKETING' && ! empty($data['image_from'])) {
+            $components[] = ['type' => 'HEADER', 'format' => 'IMAGE'] + ($example ? ['example' => ['header_handle' => [$example]]] : []);
         } elseif ($header = trim((string) ($data['header'] ?? ''))) {
             [$text, $vars] = self::positional($header);
             $c = ['type' => 'HEADER', 'format' => 'TEXT', 'text' => $text];
@@ -203,12 +214,14 @@ final class TemplateBuilder
         if ($footer = trim((string) ($data['footer'] ?? ''))) {
             $components[] = ['type' => 'FOOTER', 'text' => $footer];
         }
-        if ($replies = self::quickReplies($data)) {
+        if (($data['category'] ?? '') === 'MARKETING') {
+            $button = trim((string) ($data['button_text'] ?? ''));
+            $components[] = ['type' => 'BUTTONS', 'buttons' => [
+                ...($button ? [['type' => 'URL', 'text' => $button, 'url' => trim((string) ($data['button_url'] ?? ''))]] : []),
+                ['type' => 'QUICK_REPLY', 'text' => self::OPT_OUT_BUTTON],
+            ]];
+        } elseif ($replies = self::quickReplies($data)) {
             $components[] = ['type' => 'BUTTONS', 'buttons' => array_map(fn ($text) => ['type' => 'QUICK_REPLY', 'text' => $text], $replies)];
-        } elseif (($data['category'] ?? '') === 'MARKETING') {
-            if ($button = trim((string) ($data['button_text'] ?? ''))) {
-                $components[] = ['type' => 'BUTTONS', 'buttons' => [['type' => 'URL', 'text' => $button, 'url' => trim((string) ($data['button_url'] ?? ''))]]];
-            }
         } elseif ($button = trim((string) ($data['button_text'] ?? ''))) {
             // Variável só no fim da URL; o exemplo é o sufixo (como nos exemplos da Meta).
             $components[] = ['type' => 'BUTTONS', 'buttons' => [['type' => 'URL', 'text' => $button, 'url' => WhatsAppActions::linkBase().'{{1}}', 'example' => [self::example('link')]]]];
@@ -222,6 +235,24 @@ final class TemplateBuilder
     public static function isDocument(array $data): bool
     {
         return ($data['header_type'] ?? 'text') === 'document';
+    }
+
+    /** @param  array<string, mixed>  $button */
+    public static function isOptOut(array $button): bool
+    {
+        return strtoupper((string) ($button['type'] ?? '')) === 'QUICK_REPLY' && trim((string) ($button['text'] ?? '')) === self::OPT_OUT_BUTTON;
+    }
+
+    /** Posição do Não quero receber entre os botões do modelo; null quando ele não tem. */
+    public static function optOutIndex(WhatsappTemplate $t): ?int
+    {
+        foreach (array_values($t->component('BUTTONS')['buttons'] ?? []) as $i => $b) {
+            if (is_array($b) && self::isOptOut($b)) {
+                return $i;
+            }
+        }
+
+        return null;
     }
 
     /** @return list<string> textos dos botões de resposta rápida, sem os vazios */
@@ -253,9 +284,9 @@ final class TemplateBuilder
     }
 
     /**
-     * Formulário para criar de novo um modelo de marketing que saiu da Meta: o texto guardado, o primeiro botão de link e outro
-     * nome (a Meta segura o antigo por 30 dias). O que o editor não monta fica de fora: imagem, outros botões e o endereço que
-     * mudava por pessoa. As informações que o marketing não tem ficam à vista no texto, para reescrever.
+     * Formulário para criar de novo um modelo de marketing que saiu da Meta ou que não tem o Não quero receber: o texto e a imagem
+     * guardados, o primeiro botão de link e outro nome (a Meta segura o antigo por 30 dias). O que o editor não monta fica de
+     * fora: outros botões e o endereço que mudava por pessoa. As informações que o marketing não tem ficam à vista no texto, para reescrever.
      *
      * @return array<string, mixed>
      */
@@ -271,6 +302,7 @@ final class TemplateBuilder
             'name' => "{$n[0]}_v{$n[1]}", 'language' => $t->language, 'category' => 'MARKETING', 'header' => '', 'body' => $body,
             'footer' => (string) ($t->component('FOOTER')['text'] ?? '') ?: self::MARKETING_FOOTER,
             'button_text' => (string) ($button['text'] ?? ''), 'button_url' => str_contains($url, '{{') ? '' : $url,
+            'image_from' => TemplateImage::url($t) ? $t->id : null,
             'security_recommendation' => true, 'code_expiration_minutes' => WhatsAppCodes::TTL_MINUTES,
         ];
     }
@@ -310,6 +342,10 @@ final class TemplateBuilder
             return null;
         }
         $buttons = $t->component('BUTTONS')['buttons'] ?? [];
+        if ($marketing) {
+            // O Não quero receber entra sozinho em todo modelo de Marketing (components).
+            $buttons = array_values(array_filter($buttons, fn ($b) => ! self::isOptOut($b)));
+        }
         $url = (string) ($buttons[0]['url'] ?? '');
         if (count($buttons) > 1 || ($buttons && (strtoupper((string) ($buttons[0]['type'] ?? '')) !== 'URL' || ($marketing ? str_contains($url, '{{') : WhatsAppActions::buttonVariable($url) !== 'link')))) {
             return null;

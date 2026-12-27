@@ -13,6 +13,7 @@ use App\Services\PhoneVerification;
 use App\Services\SignupService;
 use App\Services\SystemInfo;
 use App\Services\Verification\VerificationCodes;
+use App\Services\WhatsApp\WhatsAppMarketing;
 use App\Support\Branding;
 use App\Support\Hosting;
 use App\Support\Phone;
@@ -118,6 +119,7 @@ class SettingsController extends Controller
             'resendIn' => 42,
             'ttl' => VerificationCodes::TTL_MINUTES,
             'plan' => $plan ? $plan->only(['name', 'max_users', 'max_envelopes_month']) + ['free_days' => $plan->freeLimited() ? $plan->freeDays() : 0] : null,
+            'asksNews' => app(WhatsAppMarketing::class)->inviting(),
             'termsUrl' => $signup->termsUrl(),
             'privacyUrl' => $signup->privacyUrl(),
             'preview' => true,

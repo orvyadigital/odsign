@@ -110,6 +110,8 @@ switch ($argv[1] ?? '') {
             WhatsappAction::create(['action' => $action, 'whatsapp_template_id' => $template->id, 'active' => true, 'mapping' => TemplateSchema::autoMapping($template, ['codigo', 'nome'])]);
         }
         Setting::put('signup.enabled', '1');
+        Setting::put('whatsapp.marketing.enabled', '1');
+        Setting::put('whatsapp.marketing.invites', '1'); // os convites das novidades
         break;
 
     case 'envelope':

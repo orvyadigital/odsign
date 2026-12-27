@@ -23,6 +23,7 @@ use App\Models\WebhookDelivery;
 use App\Models\WhatsappCode;
 use App\Models\WhatsappMessage;
 use App\Models\WhatsappSigning;
+use App\Models\WhatsappSubscriber;
 use App\Services\Links\ShortUrls;
 use App\Services\WhatsApp\Qr\QrSender;
 use Closure;
@@ -71,6 +72,9 @@ class PersonalTraces
         $this->codes('user', [$u->id]);
         // As mensagens dos envelopes que a pessoa enviou são dos envelopes, que continuam na conta.
         $this->messages(fn (Builder $q) => $q->where('user_id', $u->id)->whereNull('envelope_id'));
+        if ($u->phone && $u->phone_verified_at) {
+            WhatsappSubscriber::where('phone', $u->phone)->get()->each(fn (WhatsappSubscriber $s) => $this->subscriber($s));
+        }
         $this->signups(fn (Builder $q) => $q->where('user_id', $u->id)->orWhere(fn (Builder $w) => $w->whereNull('user_id')->where('email', $u->email)));
         AppLogin::where('user_id', $u->id)->delete();
         DB::table('sessions')->where('user_id', $u->id)->delete();
@@ -83,6 +87,14 @@ class PersonalTraces
             ->where(fn (Builder $q) => $q->where('user_id', $u->id)->orWhereIn('target_id', ApiToken::where('user_id', $u->id)->pluck('id')->map(fn ($id) => (string) $id)))
             ->update(['description' => null]);
         $this->keepOpposition($u);
+    }
+
+    /** Quem aceitou as novidades depois de assinar, sem cadastro, com as mensagens e os códigos que foram só para ela. */
+    public function subscriber(WhatsappSubscriber $s): void
+    {
+        $this->messages(fn (Builder $q) => $q->where('to', $s->phone)->whereNull('user_id')->whereNull('envelope_id'));
+        WhatsappCode::where('purpose', 'news')->where('phone', $s->phone)->delete();
+        $s->delete();
     }
 
     /** @param  Collection<int, User>  $users  todos os da conta */

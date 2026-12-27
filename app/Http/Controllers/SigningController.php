@@ -19,6 +19,7 @@ use App\Services\SignupService;
 use App\Services\Sms\SmsCodes;
 use App\Services\Sms\SmsService;
 use App\Services\Storage\DocumentStorage;
+use App\Services\WhatsApp\SignerNews;
 use App\Services\WhatsApp\WhatsAppCodes;
 use App\Support\Downloads;
 use App\Support\Phone;
@@ -36,6 +37,9 @@ use Throwable;
 /** Experiência de assinatura pública (link seguro enviado por e-mail, sem login). */
 class SigningController extends Controller
 {
+    /** A pessoa já aceitou as novidades nesta sessão. */
+    protected const NEWS_DONE = 'news.accepted';
+
     /** Maior lado aceito na foto do documento pessoal, em pixels (a página envia até 1600 px de largura). */
     public const IDENTITY_MAX_SIDE = 4000;
 
@@ -140,9 +144,48 @@ class SigningController extends Controller
             // Depois de assinar, um convite discreto para conhecer o ODSign (só com o cadastro público ligado e para quem
             // não tem conta aberta), com a origem na UTM.
             'signupUrl' => in_array($state, ['signed', 'finalizing', 'completed'], true) && ! $user ? SignerInvite::url($r->email) : null,
+            // Novidades do ODSign pelo WhatsApp, com o celular que a própria pessoa digita e confirma; some depois do aceite nesta sessão.
+            'news' => $this->offersNews($r, $state) && ! session()->has(self::NEWS_DONE) ? ['resend_in' => app(SignerNews::class)->cooldown($r), 'ttl' => WhatsAppCodes::TTL_MINUTES] : null,
             // "Tecnologia ODSign" do rodapé: o site, com a campanha da página de assinatura (nunca oferta a quem assina).
             'siteUrl' => filled(config('site.domain')) ? 'https://'.config('site.domain').'/?utm_source=assinatura&utm_medium=pagina-de-assinatura&utm_campaign=tecnologia' : null,
         ]);
+    }
+
+    protected function offersNews(Recipient $r, string $state): bool
+    {
+        return in_array($state, ['signed', 'finalizing', 'completed'], true) && ! auth()->check() && app(SignerNews::class)->offers($r);
+    }
+
+    /** Novidades pelo WhatsApp, 1/2: o código para o celular que a pessoa digitou (nunca o do envelope). */
+    public function newsSend(Request $request, string $token, SignerNews $news)
+    {
+        $r = $this->signing->resolve($token);
+        abort_unless($this->offersNews($r, $this->signing->state($r)), 404);
+        $data = $request->validate(['name' => ['required', 'string', 'max:60'], 'phone' => ['required', 'string', 'max:30', Phone::rule()]], [], ['name' => 'nome', 'phone' => 'celular']);
+        $phone = (string) Phone::normalize($data['phone']);
+        try {
+            $news->send($r, $phone);
+        } catch (RuntimeException $e) {
+            throw ValidationException::withMessages(['phone' => $e->getMessage()]);
+        }
+
+        return response()->json(['masked' => Phone::mask($phone), 'resend_in' => $news->cooldown($r)]);
+    }
+
+    /** 2/2: com o código certo, o aceite vale. */
+    public function newsConfirm(Request $request, string $token, SignerNews $news)
+    {
+        $r = $this->signing->resolve($token);
+        abort_unless($this->offersNews($r, $this->signing->state($r)), 404);
+        $data = $request->validate(['name' => ['required', 'string', 'max:60'], 'code' => ['required', 'string', 'max:12']], [], ['name' => 'nome', 'code' => 'código']);
+        try {
+            $news->confirm($r, $data['code'], trim($data['name']));
+        } catch (RuntimeException $e) {
+            throw ValidationException::withMessages(['code' => $e->getMessage()]);
+        }
+        session()->put(self::NEWS_DONE, true);
+
+        return response()->json(['ok' => true]);
     }
 
     protected function dataUri(?string $path): ?string

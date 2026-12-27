@@ -40,6 +40,7 @@ use App\Models\SmsMessage;
 use App\Models\WebhookDelivery;
 use App\Models\WhatsappCode;
 use App\Models\WhatsappMessage;
+use App\Models\WhatsappSubscriber;
 use App\Models\WhatsappWindow;
 use App\Services\Storage\DocumentStorageException;
 use App\Services\SystemInfo;
@@ -184,11 +185,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // OAuth com mais de um dia; tokens do app do celular parados há 180 dias, access tokens OAuth vencidos e refresh
         // tokens vencidos, gastos ou revogados; envios de envelopes excluídos de meses que já não contam no limite; códigos
         // de verificação com mais de 30 dias; pagamentos de contas excluídas com mais de 5 anos; SHA-256 de documentos excluídos com mais de 10;
-        // contas vencidas dos links grátis do site. Históricos (23/12/2026): entregas de webhook com mais de 90 dias; mensagens do
+        // contas vencidas dos links grátis do site; quem saiu das novidades do WhatsApp há mais de 1 ano, sem ter cadastro. Históricos (23/12/2026): entregas de webhook com mais de 90 dias; mensagens do
         // WhatsApp e SMS e registro de atividades com mais de 1 ano (a trilha do envelope é outra tabela e não sai).
         $schedule->command('model:prune', ['--model' => [
             AppLogin::class, ApiToken::class, OauthAuthorization::class, OauthRefreshToken::class, DeletedEnvelopeSend::class,
-            EmailCode::class, SmsCode::class, WhatsappCode::class, WebhookDelivery::class, SmsMessage::class, WhatsappMessage::class, ActivityLog::class, ErasedPayment::class, ErasedDocument::class, FreeLinkUse::class,
+            EmailCode::class, SmsCode::class, WhatsappCode::class, WebhookDelivery::class, SmsMessage::class, WhatsappMessage::class, ActivityLog::class, ErasedPayment::class, ErasedDocument::class, FreeLinkUse::class, WhatsappSubscriber::class,
         ]])->dailyAt('04:10');
         // Fotos do documento pessoal e selfies de quem não assinou, 30 dias depois do fim do envelope, em lotes por noite.
         $schedule->command('identity:prune')->dailyAt('04:20')->withoutOverlapping();

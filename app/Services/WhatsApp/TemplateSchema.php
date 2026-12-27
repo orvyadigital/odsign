@@ -193,7 +193,7 @@ final class TemplateSchema
      *
      * @param  list<string>  $variables
      * @param  array<string, string>  $mapping
-     * @param  array<string, mixed>  $def  definição da ação (WhatsAppActions::ACTIONS): document e replies; no marketing, image
+     * @param  array<string, mixed>  $def  definição da ação (WhatsAppActions::ACTIONS): document e replies; no marketing, image e opt_out
      * @return list<string>
      */
     public static function issues(WhatsappTemplate $t, string $category, array $variables, array $mapping, array $def = []): array
@@ -222,6 +222,12 @@ final class TemplateSchema
             $buttons = $t->component('BUTTONS')['buttons'] ?? [];
             if (count($quick) !== count($replies) || count($buttons) !== count($replies)) {
                 $issues[] = 'O modelo precisa de '.count($replies).' botões de resposta rápida, nesta ordem: Assinar e Recusar (sem botão de link).';
+            }
+        } elseif (! empty($def['opt_out'])) {
+            if (TemplateBuilder::optOutIndex($t) === null) {
+                $issues[] = 'Falta o botão "'.TemplateBuilder::OPT_OUT_BUTTON.'". Crie uma nova versão do modelo.';
+            } elseif (count($quick) > 1) {
+                $issues[] = 'O único botão de resposta do modelo precisa ser o "'.TemplateBuilder::OPT_OUT_BUTTON.'".';
             }
         } elseif ($quick) {
             $issues[] = 'Botões de resposta rápida só servem para a assinatura pelo WhatsApp.';

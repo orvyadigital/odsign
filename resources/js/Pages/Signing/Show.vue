@@ -10,6 +10,7 @@ import IdDocumentCapture from '@/Components/Signing/IdDocumentCapture.vue';
 import SelfieCapture from '@/Components/Signing/SelfieCapture.vue';
 import TaxIdDialog from '@/Components/Signing/TaxIdDialog.vue';
 import SignerRequests from '@/Components/Signing/SignerRequests.vue';
+import NewsInvite from '@/Components/Signing/NewsInvite.vue';
 import InitialsNote from '@/Components/Signing/InitialsNote.vue';
 import RestartButton, { RESTART } from '@/Components/Signing/RestartButton.vue';
 import SenderMessage from '@/Components/Signing/SenderMessage.vue';
@@ -54,6 +55,8 @@ const props = defineProps<{
     needsConsent: boolean;
     /** O que esta tela mostra (documentos, papel e pedidos), devolvido em cada ação; null com o documento fechado. */
     version?: string | null;
+    /** Novidades do ODSign pelo WhatsApp, oferecidas depois de assinar (null: não oferece). */
+    news?: { resend_in: number; ttl: number } | null;
     /** Link de teste (App\Services\SigningTestLinks): o ícone Começar de novo no cabeçalho e nas telas da câmera. */
     testLink?: boolean;
     /** Termos de uso e Política de privacidade (links no termo e no rodapé). */
@@ -898,6 +901,7 @@ const captureConfirm = computed(() => (initialsPending.value || (props.signAs &&
                     </p>
                     <UiButton variant="secondary" external :href="signupUrl" class="shrink-0">Criar conta grátis</UiButton>
                 </div>
+                <NewsInvite v-if="news" :token="token" :resend-in="news.resend_in" :ttl="news.ttl" :privacy-url="legal?.privacy_url" />
             </div>
             <div v-if="state === 'completed' && envelope.final_url" class="mt-6 w-full">
                 <PdfDocument :url="envelope.final_url" :scale="zoom" :room="room" :document-id="0" @refused="router.reload()" />

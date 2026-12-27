@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class WhatsappCampaignSend extends Model
 {
-    protected $fillable = ['whatsapp_campaign_id', 'user_id', 'whatsapp_message_id', 'status', 'reason', 'attempts'];
+    protected $fillable = ['whatsapp_campaign_id', 'user_id', 'whatsapp_subscriber_id', 'whatsapp_message_id', 'status', 'reason', 'attempts'];
 
     protected $casts = ['attempts' => 'integer'];
 
@@ -23,6 +23,17 @@ class WhatsappCampaignSend extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** Quem assinou e aceitou, sem ter cadastro. */
+    public function subscriber(): BelongsTo
+    {
+        return $this->belongsTo(WhatsappSubscriber::class, 'whatsapp_subscriber_id');
+    }
+
+    public function person(): User|WhatsappSubscriber|null
+    {
+        return $this->user ?? $this->subscriber;
     }
 
     public function message(): BelongsTo

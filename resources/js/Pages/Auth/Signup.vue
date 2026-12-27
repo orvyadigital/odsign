@@ -8,6 +8,7 @@ import OpenInbox from '@/Components/Auth/OpenInbox.vue';
 import SignupPreviewBar, { showStep, type PreviewStep } from '@/Components/Auth/SignupPreviewBar.vue';
 import UiAlert from '@/Components/ui/UiAlert.vue';
 import UiButton from '@/Components/ui/UiButton.vue';
+import UiCheckbox from '@/Components/ui/UiCheckbox.vue';
 import UiInput from '@/Components/ui/UiInput.vue';
 import UiCodeInput from '@/Components/ui/UiCodeInput.vue';
 import UiCodeSubmit from '@/Components/ui/UiCodeSubmit.vue';
@@ -30,6 +31,9 @@ const props = defineProps<{
     correcting?: boolean;
     email: string | null;
     details: { first_name: string | null; last_name: string | null; company: string | null } | null;
+    /** Oferece as novidades pelo WhatsApp, com a caixa desmarcada (só com o marketing ligado). */
+    asksNews?: boolean;
+    news?: boolean;
     resendIn: number;
     ttl: number;
     plan: Plan | null;
@@ -83,6 +87,7 @@ const detailsForm = useForm({
     first_name: props.details?.first_name ?? '',
     last_name: props.details?.last_name ?? '',
     company: props.details?.company ?? '',
+    news: props.news ?? false,
     password: '',
 });
 const tried = ref(false);
@@ -201,6 +206,7 @@ const stepCount = computed(() => (props.google ? 2 : 3));
             </div>
             <UiInput id="company" v-model="detailsForm.company" label="Empresa (opcional)" autocomplete="organization" :error="detailsForm.errors.company" help="Vira o nome da conta. Em branco, usamos o seu nome." />
             <UiInput v-if="!google" id="password" v-model="detailsForm.password" label="Crie uma senha" type="password" autocomplete="new-password" required :error="detailsForm.errors.password || local.password" :help="`Mínimo de ${PASSWORD_MIN} caracteres.`" />
+            <UiCheckbox v-if="asksNews" v-model="detailsForm.news" label="Quero receber novidades e ofertas do ODSign pelo WhatsApp" description="Opcional. Começa quando você confirmar o celular, e dá para sair quando quiser." />
             <div class="ods-auth-actions">
                 <UiButton variant="ghost" :loading="restarting" @click="restart">Usar outro e-mail</UiButton>
                 <UiButton type="submit" variant="primary" :loading="detailsForm.processing">{{ google ? 'Criar conta' : 'Próxima' }}</UiButton>

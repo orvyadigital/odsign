@@ -3,19 +3,24 @@
 namespace App\Http\Controllers\Superadmin;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\Plan;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\WhatsappCampaign;
 use App\Models\WhatsappCampaignSend;
 use App\Models\WhatsappMessage;
+use App\Models\WhatsappSubscriber;
 use App\Models\WhatsappTemplate;
+use App\Services\PersonalTraces;
 use App\Services\WhatsApp\TemplateBuilder;
 use App\Services\WhatsApp\TemplateSchema;
 use App\Services\WhatsApp\WhatsAppMarketing;
 use App\Support\Dates;
 use App\Support\ListPage;
+use App\Support\NameSearch;
 use App\Support\Phone;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
@@ -23,7 +28,7 @@ use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 /**
- * Superadmin › WhatsApp › Marketing: campanhas, automações e envio único, só a quem tem cadastro, confirmou o celular e aceitou
+ * Superadmin › WhatsApp › Marketing: campanhas, automações e envio único, só a quem confirmou o celular e aceitou
  * receber. As regras de quem recebe e de quando sai ficam em App\Services\WhatsApp\WhatsAppMarketing.
  */
 class WhatsAppMarketingController extends Controller
@@ -39,19 +44,24 @@ class WhatsAppMarketingController extends Controller
         $since = now()->subDays(30);
         $sent = WhatsappMessage::where('action', WhatsAppMarketing::ACTION)->where('created_at', '>=', $since)->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
         $page = ListPage::of(WhatsappCampaign::with('template')->latest('id'), 25, 'campanhas');
+        $people = ListPage::of($this->marketing->accepted(), 25, 'pessoas');
         $results = $this->results(collect($page->items())->pluck('id')->all());
 
         return [
             'enabled' => $this->marketing->enabled(),
             'obstacle' => $this->marketing->enabled() ? $this->marketing->obstacle() : null,
+            'invites' => (bool) Setting::get('whatsapp.marketing.invites', false),
             'daily_limit' => $this->marketing->dailyLimit(),
             'min_days' => $this->marketing->minDays(),
             'sent_today' => $this->marketing->sentToday(),
             'hours' => [Dates::DAY_STARTS, Dates::DAY_ENDS],
             'kpis' => [
-                'accepted' => $this->marketing->reachable()->count(),
+                'accepted' => $people->total(),
+                'signers' => $this->marketing->subscribers()->count(),
+                // Aceitaram no cadastro ou no Início e ainda não confirmaram o celular.
+                'waiting' => User::where('status', 'active')->whereNotNull('whatsapp_marketing_at')->whereNull('phone_verified_at')->count(),
                 'people' => User::where('status', 'active')->whereNotNull('phone_verified_at')->count(),
-                'left' => User::whereNotNull('whatsapp_marketing_off_at')->where('whatsapp_marketing_off_at', '>=', $since)->count(),
+                'left' => User::whereNotNull('whatsapp_marketing_off_at')->where('whatsapp_marketing_off_at', '>=', $since)->count() + WhatsappSubscriber::where('off_at', '>=', $since)->count(),
                 'sent' => (int) $sent->except(['failed', 'skipped', 'canceled'])->sum(),
                 'delivered' => (int) (($sent['delivered'] ?? 0) + ($sent['read'] ?? 0)),
                 'read' => (int) ($sent['read'] ?? 0),
@@ -60,6 +70,10 @@ class WhatsAppMarketingController extends Controller
             'triggers' => $this->options(WhatsAppMarketing::TRIGGERS),
             'plans' => Plan::query()->orderBy('name')->get(['id', 'name'])->map(fn (Plan $p) => ['value' => $p->id, 'label' => $p->name])->values(),
             'templates' => $this->templates(),
+            'people' => ['meta' => ListPage::meta($people), 'data' => collect($people->items())->map(fn (WhatsappSubscriber $p) => [
+                'kind' => $p->getAttribute('kind'), 'id' => $p->id, 'name' => $p->name, 'phone' => Phone::mask($p->phone),
+                'source' => WhatsAppMarketing::SOURCES[$p->source] ?? null, 'at' => $p->accepted_at?->toIso8601String(),
+            ])->values()->all()],
             'campaigns' => ['meta' => ListPage::meta($page), 'data' => collect($page->items())->map(fn (WhatsappCampaign $c) => $this->row($c, $results[$c->id] ?? []))->values()->all()],
         ];
     }
@@ -78,7 +92,7 @@ class WhatsAppMarketingController extends Controller
             'status_label' => WhatsappTemplate::STATUS_LABELS[$t->status] ?? $t->status,
             'preview' => TemplateSchema::preview($t),
             'issue' => $this->marketing->templateIssues($t)[0] ?? null,
-            'recreate' => $t->status === 'DELETED' ? TemplateBuilder::recreation($t) : null,
+            'recreate' => $t->status === 'DELETED' || TemplateBuilder::optOutIndex($t) === null ? TemplateBuilder::recreation($t) : null,
         ])->sortBy(fn (array $t) => $t['issue'] === null ? 0 : ($t['status'] === 'DELETED' ? 2 : 1))->values()->all();
     }
 
@@ -156,11 +170,13 @@ class WhatsAppMarketingController extends Controller
     {
         $data = $request->validate([
             'enabled' => ['required', 'boolean'],
+            'invites' => ['required', 'boolean'],
             'daily_limit' => ['required', 'integer', 'min:1', 'max:10000'],
             'min_days' => ['required', 'integer', 'min:1', 'max:90'],
         ], [], ['daily_limit' => 'limite por dia', 'min_days' => 'intervalo']);
         Setting::logged('WhatsApp › Marketing', function () use ($data) {
             Setting::put('whatsapp.marketing.enabled', $data['enabled'] ? '1' : '0');
+            Setting::put('whatsapp.marketing.invites', $data['invites'] ? '1' : '0');
             Setting::put('whatsapp.marketing.daily_limit', (string) $data['daily_limit']);
             Setting::put('whatsapp.marketing.min_days', (string) $data['min_days']);
         });
@@ -179,16 +195,54 @@ class WhatsAppMarketingController extends Controller
     {
         $q = trim((string) $request->query('q'));
 
-        return response()->json(mb_strlen($q) < 2 ? [] : $this->marketing->reachable()->search($q)->orderBy('name')->orderBy('id')->limit(8)->get()
-            ->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'phone' => Phone::mask((string) $u->phone)])->values());
+        if (mb_strlen($q) < 2) {
+            return response()->json([]);
+        }
+        $digits = (string) preg_replace('/\D+/', '', $q);
+        $signers = $this->marketing->subscribers()->where(fn (Builder $w) => $w->where(fn (Builder $n) => NameSearch::apply($n, $q))
+            ->when(strlen($digits) >= 3 && ! preg_match('/[\p{L}@_]/u', $q), fn (Builder $p) => $p->orWhereLike('phone', "%{$digits}%")));
+
+        return response()->json($this->marketing->reachable()->search($q)->orderBy('name')->orderBy('id')->limit(8)->get()
+            ->map(fn (User $u) => ['id' => 'user:'.$u->id, 'name' => $u->name, 'email' => $u->email, 'phone' => Phone::mask((string) $u->phone)])->toBase()
+            ->concat($signers->orderBy('name')->orderBy('id')->limit(8)->get()->map(fn (WhatsappSubscriber $s) => ['id' => 'signer:'.$s->id, 'name' => $s->name, 'email' => null, 'phone' => Phone::mask($s->phone)]))
+            ->take(8)->values());
     }
 
     public function single(Request $request)
     {
-        $data = $request->validate(['user_id' => ['required', 'integer'], 'template_id' => ['required', 'integer']], [], ['user_id' => 'pessoa', 'template_id' => 'modelo']);
-        $this->attempt('user_id', fn () => $this->marketing->single(User::findOrFail($data['user_id']), WhatsappTemplate::findOrFail($data['template_id']), $request->user()));
+        $data = $request->validate(['person' => ['required', 'string', 'regex:/^(user|signer):\d{1,18}$/'], 'template_id' => ['required', 'integer']], [], ['person' => 'pessoa', 'template_id' => 'modelo']);
+        [$kind, $id] = explode(':', $data['person']);
+        $this->attempt('person', fn () => $this->marketing->single($this->person($kind, $id), WhatsappTemplate::findOrFail($data['template_id']), $request->user()));
 
         return back()->with('success', 'Mensagem na fila. O resultado aparece na lista.');
+    }
+
+    protected function person(string $kind, string $id): User|WhatsappSubscriber
+    {
+        return $kind === 'user' ? User::findOrFail($id) : WhatsappSubscriber::findOrFail($id);
+    }
+
+    /** Pedido feito por outro canal (Fale conosco, privacidade): a pessoa sai da lista, e só ela pode voltar. */
+    public function drop(string $kind, string $id)
+    {
+        $person = $this->person($kind, $id);
+        if ($person instanceof User) {
+            $this->marketing->choose($person, false, 'team');
+        } else {
+            $this->marketing->unsubscribe($person, 'team');
+            ActivityLog::record('whatsapp_marketing_changed', null, ['signer' => $person->id, 'accepts' => false, 'source' => 'team'], 'quem assinou sem cadastro (saiu)');
+        }
+
+        return back()->with('success', 'Saiu da lista: não recebe mais novidades.');
+    }
+
+    /** Apaga os dados de quem assinou, sem cadastro, e aceitou. */
+    public function forget(string $id, PersonalTraces $traces)
+    {
+        $traces->subscriber(WhatsappSubscriber::findOrFail($id));
+        ActivityLog::record('whatsapp_marketing_deleted', null, ['signer' => (int) $id]);
+
+        return back()->with('success', 'Dados excluídos.');
     }
 
     public function store(Request $request)

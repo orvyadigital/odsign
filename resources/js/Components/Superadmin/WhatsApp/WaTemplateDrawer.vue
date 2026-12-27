@@ -11,13 +11,13 @@ import UiSelect from '@/Components/ui/UiSelect.vue';
 import UiSwitch from '@/Components/ui/UiSwitch.vue';
 import UiTextarea from '@/Components/ui/UiTextarea.vue';
 import WaPreview from './WaPreview.vue';
-import type { WaCategory, WaPreviewData, WaTemplate, WaVariable } from './types';
+import { OPT_OUT_BUTTON, type WaCategory, type WaPreviewData, type WaTemplate, type WaVariable } from './types';
 
 /**
  * Criar, duplicar ou editar um modelo. No texto as variáveis aparecem com nome ({{nome}}); ao enviar para a Meta
  * viram {{1}}, {{2}}... e o app lembra qual informação vai em cada uma. Utilidade aceita cabeçalho
  * de texto, rodapé e um botão com o link pessoal de assinatura; Marketing (aba Marketing), só o nome e a empresa, e um
- * botão com um endereço fixo.
+ * botão com um endereço fixo, mais o Não quero receber, que entra sozinho.
  */
 const props = defineProps<{
     mode: 'create' | 'edit' | 'duplicate';
@@ -34,8 +34,8 @@ const open = defineModel<boolean>('open', { default: false });
 const FOOTER = 'Link pessoal: não encaminhe esta mensagem.';
 const SIGN_BUTTON = 'Revisar e assinar';
 const CODE_BUTTON = 'Copiar código';
-/** A saída em toda mensagem de marketing: o app não lê o que a pessoa responde. */
-const MARKETING_FOOTER = 'Para não receber mais: Meu perfil, no ODSign.';
+/** Por que a pessoa recebe, em toda mensagem de marketing (TemplateBuilder::MARKETING_FOOTER). */
+const MARKETING_FOOTER = 'Você aceitou receber novidades do ODSign.';
 const form = useForm({
     name: '',
     language: 'pt_BR',
@@ -45,6 +45,7 @@ const form = useForm({
     footer: FOOTER,
     button_text: SIGN_BUTTON,
     button_url: '',
+    image_from: null as number | null,
     security_recommendation: true,
     code_expiration_minutes: 10,
 });
@@ -62,6 +63,7 @@ watch(open, (v) => {
         footer: f ? f.footer : marketing ? MARKETING_FOOTER : FOOTER,
         button_text: f ? f.button_text : marketing ? '' : SIGN_BUTTON,
         button_url: f?.button_url ?? '',
+        image_from: f?.image_from ?? null,
         security_recommendation: f?.security_recommendation ?? true,
         code_expiration_minutes: f?.code_expiration_minutes ?? 10,
     });
@@ -128,9 +130,10 @@ const preview = computed<WaPreviewData>(() =>
           }
         : {
               header: form.header ? fill(form.header) : null,
+              image: marketing.value && form.image_from ? props.source?.preview.image : null,
               body: fill(form.body),
               footer: form.footer || null,
-              buttons: form.button_text.trim() ? [{ type: 'URL', text: form.button_text }] : [],
+              buttons: [...(form.button_text.trim() ? [{ type: 'URL', text: form.button_text }] : []), ...(marketing.value ? [{ type: 'QUICK_REPLY', text: OPT_OUT_BUTTON }] : [])],
           },
 );
 
@@ -223,7 +226,7 @@ function categoryKey(e: KeyboardEvent, i: number) {
             </template>
 
             <template v-else>
-                <UiInput v-model="form.header" label="Cabeçalho (opcional)" maxlength="60" :counter="60" :error="form.errors.header || codeHint(form.header)" />
+                <UiInput v-if="!marketing || !form.image_from" v-model="form.header" label="Cabeçalho (opcional)" maxlength="60" :counter="60" :error="form.errors.header || codeHint(form.header)" />
                 <div>
                     <p id="wa-variables" class="ods-label">Inserir no texto</p>
                     <div class="mb-4 flex flex-wrap gap-2" role="group" aria-labelledby="wa-variables">
@@ -242,7 +245,7 @@ function categoryKey(e: KeyboardEvent, i: number) {
                         <span>O botão abre o link pessoal de assinatura: {{ linkBase }}<b v-text="'{{1}}'" />. Em branco, a mensagem sai sem botão.</span>
                     </p>
                 </div>
-                <p v-if="marketing" class="text-xs text-on-surface-variant">Diga no rodapé como sair da lista. A Meta cobra mais por mensagem de marketing e pausa o modelo que muita gente bloqueia ou denuncia.</p>
+                <p v-if="marketing" class="text-xs text-on-surface-variant">O botão {{ OPT_OUT_BUTTON }} entra em todo modelo e tira a pessoa da lista na hora. A Meta cobra mais por mensagem de marketing e pausa o modelo que muita gente bloqueia ou denuncia.</p>
                 <p v-else class="text-xs text-on-surface-variant">Utilidade é para avisos sobre um documento. Texto promocional faz a Meta reclassificar o modelo, com custo maior e regras próprias.</p>
             </template>
         </form>

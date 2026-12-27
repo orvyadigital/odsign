@@ -32,6 +32,8 @@ export interface WaTemplateForm {
     button_text: string;
     /** Marketing: o endereço fixo do botão. */
     button_url?: string;
+    /** Marketing: o modelo de onde vem a imagem do topo. */
+    image_from?: number | null;
     security_recommendation: boolean;
     code_expiration_minutes: number;
 }
@@ -268,7 +270,7 @@ export interface WaMarketingTemplate {
     preview: WaPreviewData;
     /** Por que o modelo não serve para marketing (null: serve). */
     issue: string | null;
-    /** Saiu da Meta: o formulário para criar de novo. */
+    /** Saiu da Meta ou não tem o Não quero receber: o formulário para criar de novo. */
     recreate: WaTemplateForm | null;
 }
 
@@ -301,18 +303,34 @@ export interface WaCampaign {
     results: { total: number; waiting: number; sent: number; delivered: number; read: number; failed: number; skipped: number } | null;
 }
 
+export interface WaMarketingPerson {
+    kind: 'user' | 'signer';
+    id: number;
+    name: string;
+    phone: string;
+    source: string | null;
+    at: string | null;
+}
+
+/** O botão que o servidor põe em todo modelo de Marketing (TemplateBuilder::OPT_OUT_BUTTON). */
+export const OPT_OUT_BUTTON = 'Não quero receber';
+
 export interface WaMarketing {
     enabled: boolean;
     obstacle: string | null;
+    /** Convites no Início, no cadastro e depois de assinar. */
+    invites: boolean;
     daily_limit: number;
     min_days: number;
     sent_today: number;
     /** Horário em que as campanhas saem (Brasília). */
     hours: [number, number];
-    kpis: { accepted: number; people: number; left: number; sent: number; delivered: number; read: number };
+    kpis: { accepted: number; signers: number; waiting: number; people: number; left: number; sent: number; delivered: number; read: number };
     segments: WaOption[];
     triggers: WaOption[];
     plans: { value: number; label: string }[];
     templates: WaMarketingTemplate[];
     campaigns: Paginated<WaCampaign>;
+    /** Quem aceitou e pode receber: com cadastro (user) ou só assinou (signer). */
+    people: Paginated<WaMarketingPerson>;
 }

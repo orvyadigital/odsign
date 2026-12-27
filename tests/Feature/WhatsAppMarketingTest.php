@@ -21,7 +21,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
-/** Superadmin › WhatsApp › Marketing: só a quem tem cadastro e aceitou, com teto, intervalo, horário e parada sozinha. */
+/** Superadmin › WhatsApp › Marketing: só a quem aceitou, com teto, intervalo, horário e parada sozinha. */
 class WhatsAppMarketingTest extends TestCase
 {
     protected const SECRET = 'segredo-do-app';
@@ -224,7 +224,7 @@ class WhatsAppMarketingTest extends TestCase
         $base = ['kind' => 'campaign', 'name' => 'Janeiro', 'template_id' => $this->template->id, 'segment' => 'all'];
 
         $this->getJson(route('superadmin.whatsapp.marketing.audience', ['segment' => 'never_sent']))->assertOk()->assertJson(['total' => 1]);
-        $this->getJson(route('superadmin.whatsapp.marketing.people', ['q' => 'Maria']))->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', $u->id)->assertJsonMissing(['phone' => '5511911110001']);
+        $this->getJson(route('superadmin.whatsapp.marketing.people', ['q' => 'Maria']))->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', 'user:'.$u->id)->assertJsonMissing(['phone' => '5511911110001']);
         $this->post(route('superadmin.whatsapp.marketing.store'), $base + ['when' => 'schedule', 'date' => '2027-01-20', 'hour' => 9])->assertSessionHas('success');
         $c = WhatsappCampaign::sole();
         $this->assertSame('2027-01-20T12:00:00+00:00', $c->scheduled_at->toIso8601String());
@@ -232,8 +232,8 @@ class WhatsAppMarketingTest extends TestCase
         $this->assertSame(['Outro nome', 'draft'], [$c->fresh()->name, $c->fresh()->status]);
         $this->post(route('superadmin.whatsapp.marketing.move', [$c, 'pausar']))->assertStatus(422);
 
-        $this->post(route('superadmin.whatsapp.marketing.single'), ['user_id' => $no->id, 'template_id' => $this->template->id])->assertSessionHasErrors('user_id');
-        $this->post(route('superadmin.whatsapp.marketing.single'), ['user_id' => $u->id, 'template_id' => $this->template->id])->assertSessionHasNoErrors();
+        $this->post(route('superadmin.whatsapp.marketing.single'), ['person' => 'user:'.$no->id, 'template_id' => $this->template->id])->assertSessionHasErrors('person');
+        $this->post(route('superadmin.whatsapp.marketing.single'), ['person' => 'user:'.$u->id, 'template_id' => $this->template->id])->assertSessionHasNoErrors();
         Http::assertSentCount(1);
         $this->assertSame('sent', WhatsappCampaign::where('kind', 'single')->sole()->status);
 
@@ -306,7 +306,7 @@ class WhatsAppMarketingTest extends TestCase
 
         // Endereço fora da Meta nunca é lido, e o modelo não serve.
         $this->template->update(['components' => [['type' => 'HEADER', 'format' => 'IMAGE', 'example' => ['header_handle' => ['https://whatsapp.net.example.com/a.png']]], ['type' => 'BODY', 'text' => 'Olá!']]]);
-        $this->assertSame(['A Meta não devolveu a imagem do modelo. Toque em Sincronizar.'], app(WhatsAppMarketing::class)->templateIssues($this->template->refresh()));
+        $this->assertContains('A Meta não devolveu a imagem do modelo. Toque em Sincronizar.', app(WhatsAppMarketing::class)->templateIssues($this->template->refresh()));
     }
 
     public function test_the_preview_shows_the_image_only_to_the_team(): void
@@ -334,7 +334,7 @@ class WhatsAppMarketingTest extends TestCase
             ->where('marketing.templates.2.name', 'limite')->where('marketing.templates.2.recreate.name', 'limite_v2')
             ->where('marketing.templates.2.recreate.body', 'Oi, {{nome}}! Você já usou {{variavel_2}} envelopes neste mês.')
             ->where('marketing.templates.2.recreate.button_text', 'Ver planos')->where('marketing.templates.2.recreate.button_url', ''));
-        $this->post(route('superadmin.whatsapp.marketing.single'), ['user_id' => $this->person('5511911110001')->id, 'template_id' => $gone->id]);
+        $this->post(route('superadmin.whatsapp.marketing.single'), ['person' => 'user:'.$this->person('5511911110001')->id, 'template_id' => $gone->id]);
         Http::assertNothingSent();
         $this->assertSame(0, WhatsappCampaign::where('status', '!=', 'draft')->count());
     }

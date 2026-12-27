@@ -37,6 +37,7 @@ export const ACTION_LABELS: Record<string, string> = {
     marketing_click_ids: 'mudou a gravação dos identificadores de clique:',
     ad_tracking_changed: 'mudou a medição de anúncios de',
     whatsapp_marketing_changed: 'mudou as novidades pelo WhatsApp de',
+    whatsapp_marketing_deleted: 'excluiu das novidades pelo WhatsApp os dados de quem assinou sem cadastro',
     site_page_published: 'mudou a publicação da página do site',
     feature_toggled: 'alterou a funcionalidade',
     ai_requested: 'pediu a leitura pela IA do',

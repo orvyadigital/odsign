@@ -6,6 +6,7 @@ import AppLayout from '@/Layouts/AppLayout.vue';
 import SignupPreviewBar from '@/Components/Auth/SignupPreviewBar.vue';
 import HomeEnvelope, { type HomeRow } from '@/Components/HomeEnvelope.vue';
 import HomeIllustration from '@/Components/HomeIllustration.vue';
+import NewsInvite from '@/Components/NewsInvite.vue';
 import PhoneInvite from '@/Components/PhoneInvite.vue';
 import HomeUsageCard, { type HomeUsage } from '@/Components/Plans/HomeUsage.vue';
 import UsageBanner from '@/Components/Plans/UsageBanner.vue';
@@ -40,6 +41,8 @@ const props = defineProps<{
     articles: { title: string; text: string; url: string }[];
     /** Convite para confirmar o celular, até a pessoa confirmar ou tocar em Agora não. */
     phoneInvite?: boolean;
+    /** Convite das novidades pelo WhatsApp, até a pessoa escolher. */
+    newsInvite?: boolean;
     /** Pré-visualização do Superadmin: o Início de uma conta nova, com dados de exemplo; nada é enviado. */
     preview?: { name: string };
 }>();
@@ -126,6 +129,10 @@ function dismissInvite() {
     inviteOpen.value = false;
     if (!props.preview) router.post(route('home.phone.dismiss'), {}, { preserveScroll: true });
 }
+
+/** Novidades pelo WhatsApp: a escolha some com o convite. */
+const newsBusy = ref(false);
+const answerNews = (accept: boolean) => router.post(route('home.news'), { accept }, { preserveScroll: true, onStart: () => (newsBusy.value = true), onFinish: () => (newsBusy.value = false) });
 
 // ---------------------------------------------------------------- faixa do plano (administrador)
 // Desde 02/12/2026 na largura toda, acima da saudação: o ícone grande, a data em destaque, os dias que faltam, o uso do
@@ -228,6 +235,7 @@ const planBanner = computed(() => {
                 <HomeUsageCard v-if="usage" :usage="usage" />
             </div>
             <PhoneInvite v-if="phoneInvite && inviteOpen" class="mb-6" :href="preview ? route('superadmin.settings.signup.preview', { etapa: 'phone' }) : route('phone.show')" @dismiss="dismissInvite" />
+            <NewsInvite v-if="newsInvite" class="mb-6" :busy="newsBusy" @answer="answerNews" />
             <!-- A ordem é a do trabalho (24/12/2026): o que precisa da pessoa, o que está com os outros e o que mudou por último. -->
             <div v-if="hasAccount || articles.length" class="ods-home-column">
                 <section v-if="pendingCount" class="ods-home-list" aria-labelledby="precisa-de-voce">
