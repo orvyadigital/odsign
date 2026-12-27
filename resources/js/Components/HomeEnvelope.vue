@@ -22,17 +22,20 @@ import UiBadge from '@/Components/ui/UiBadge.vue';
 import { relativeTime } from '@/lib/format';
 
 /**
- * Envelope nas listas do Início, no cartão de destaque dos números de Relatórios (`.ods-feature-card`): o ícone de 24 num
+ * Envelope nas listas do Início, no cartão de destaque dos números de Relatórios (`.ods-feature-card`; em Últimos
+ * envelopes, branco com o contorno cinza-claro): o ícone de 24 num
  * círculo de 44, na cor do selo, o assunto e uma linha com o que importa em cada lista. O cartão inteiro abre o envelope, e a ação vem no slot. O
  * selo diz o que pede atenção (convite que não chegou, prazo no fim, correção parada) ou, em Últimos envelopes, a situação.
  */
-const props = defineProps<{ envelope: HomeRow; kind: 'task' | 'attention' | 'progress' | 'recent' }>();
+const props = defineProps<{ envelope: HomeRow; kind: 'progress' | 'recent' }>();
 const me = computed(() => usePage().props.auth.user?.id);
 
-const from = computed(() => (props.envelope.sender && (props.kind === 'task' || props.envelope.sender_id !== me.value) ? `De ${props.envelope.sender}` : null));
+const from = computed(() => (props.envelope.sender && props.envelope.sender_id !== me.value ? `De ${props.envelope.sender}` : null));
+/** Em correção ninguém assina, embora waiting_for continue "me". */
+const myTurn = computed(() => props.envelope.waiting_for === 'me' && props.envelope.status !== 'correct');
 const waiting = computed(() => {
     const names = props.envelope.waiting_names ?? [];
-    if (props.envelope.waiting_for === 'me' && props.envelope.status !== 'correct') return 'Aguardando você';
+    if (myTurn.value) return 'Aguardando você';
     if (!names.length) return null;
     return names.length === 1 ? `Falta ${names[0]}` : `Falta ${names[0]} e mais ${names.length - 1}`;
 });
@@ -40,14 +43,13 @@ const signed = computed(() => ((props.envelope.total_count ?? 0) > 1 ? `${props.
 /** O que mais importa vem antes: numa coluna estreita, o que se corta é o fim da linha. */
 const detail = computed(() => {
     const e = props.envelope;
-    if (props.kind === 'task') return [from.value, relativeTime(e.updated_at)];
     if (props.kind === 'recent') return [relativeTime(e.updated_at), e.recipients ? `Para ${e.recipients}` : null, from.value];
     if (e.undelivered) return [`O convite de ${e.undelivered} não chegou`];
     return [e.status === 'correct' ? null : signed.value, waiting.value, e.sent_at ? `enviado ${relativeTime(e.sent_at)}` : null, from.value];
 });
 const sentence = computed(() => detail.value.filter(Boolean).join(' · ').replace(/^./, (c) => c.toUpperCase()));
 const ICONS: Record<string, typeof Clock> = { completed: FileCheck, declined: CircleX, expired: Clock, voided: Ban, correct: Pencil };
-const icon = computed(() => (props.kind === 'task' ? PenLine : props.envelope.undelivered ? TriangleAlert : (ICONS[props.envelope.status] ?? Clock)));
+const icon = computed(() => (props.kind === 'progress' && myTurn.value ? PenLine : props.envelope.undelivered ? TriangleAlert : (ICONS[props.envelope.status] ?? Clock)));
 // Em curso e em correção, o selo fica no neutro: o do primary tem a mesma cor do cartão.
 const TONES: Record<string, 'selo' | 'danger' | 'warning'> = { completed: 'selo', declined: 'danger', expired: 'warning', voided: 'danger' };
 const badge = computed(() => {
@@ -60,7 +62,7 @@ const badge = computed(() => {
 </script>
 
 <template>
-    <li class="ods-home-envelope">
+    <li class="ods-home-envelope" :data-kind="kind">
         <div class="ods-feature-card">
             <span class="ods-home-envelope-icon" :class="badge && `ods-tone-${badge.tone}`" aria-hidden="true"><component :is="icon" :size="24" /></span>
             <!-- Com um botão, na coluna estreita e no celular, o selo e ele vão para baixo do texto. -->

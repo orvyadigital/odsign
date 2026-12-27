@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
-import { BarChart3, Lock } from '@/icons';
+import { CreditCard, Lock } from '@/icons';
 import UiProgress from '@/Components/ui/UiProgress.vue';
 import { money } from '@/lib/format';
 import { usageTone } from '@/lib/tones';
 
 /**
  * Uso e consumo do plano, ao lado do envio no Início (administrador): quantos envelopes saíram no mês e, embaixo, quanto isso
- * custa até agora (Pague pelo uso e excedente) ou a barra do limite do plano. Abre Plano e cobrança. Para quem não é administrador, um cadeado no lugar dos números, que nem vêm do servidor.
+ * custa até agora (Pague pelo uso e excedente) ou a barra do limite do plano. Abre Plano e cobrança, com o mesmo ícone desse item no menu lateral. Para quem não é administrador, um cadeado no lugar dos números, que nem vêm do servidor.
  */
 export interface HomeUsage {
     /** Envelopes do mês; os excedentes vêm à parte. */
@@ -45,7 +45,7 @@ const detail = computed(() => {
 
 <template>
     <component :is="open ? Link : 'div'" :href="open ? route('settings.plan') : undefined" class="ods-home-usage">
-        <span class="ods-dropzone-icon" aria-hidden="true"><BarChart3 :size="24" /></span>
+        <span class="ods-dropzone-icon" aria-hidden="true"><CreditCard :size="24" /></span>
         <span class="ods-home-usage-body">
             <span class="ods-home-usage-label">Uso e consumo do plano</span>
             <span v-if="open" class="ods-home-usage-title">{{ title }}</span>

@@ -63,7 +63,7 @@ class HomeController extends Controller
             ->whereIn('status', Envelope::SIGNABLE)->whereNotNull('expires_at')->where('expires_at', '<=', now()->addDays(self::EXPIRING_DAYS));
         $attention = $undelivered['envelopes']->concat((clone $expiring)->with(['recipients', 'sender'])->orderBy('expires_at')->orderBy('id')->limit(self::ROWS)->get())->take(self::ROWS);
 
-        // Em andamento: os que estão perto do prazo primeiro. Nenhum envelope aparece duas vezes na página.
+        // Em andamento: a tela põe antes `tasks` e `attention`; dos demais, os que estão perto do prazo primeiro. Nenhum envelope aparece duas vezes na página.
         $shown = [...$tasks->modelKeys(), ...$attention->pluck('id')->all()];
         $progress = (clone $visible)->whereIn('status', Envelope::IN_PROGRESS)->whereKeyNot($shown)->with(['recipients', 'sender'])
             ->orderByRaw('case when expires_at <= ? then 0 else 1 end', [now()->addDays(self::EXPIRING_DAYS)])
@@ -78,7 +78,7 @@ class HomeController extends Controller
         return Inertia::render('Home', [
             'tasks' => $rows($tasks),
             'attention' => $rows($attention),
-            // Quantos pedem algo da pessoa, também além das linhas mostradas.
+            // TODO(27/12/2026): `pending` (o contador de Precisa de você) sai depois de publicado o build sem o bloco; a tela antiga ainda o usa.
             'pending' => ['tasks' => (clone $mine)->count(), 'attention' => count($undelivered['who']) + $expiring->count()],
             'progress' => $rows($progress),
             'recent' => $rows($recent),

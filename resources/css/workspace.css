@@ -116,16 +116,11 @@
     /* Na gaveta do celular, os subitens abrem na própria lista, com o texto na coluna do rótulo do grupo. */
     .ods-subnav { display: grid; gap: 1px; padding: 1px 0 .25rem 2rem; }
     /* Pastas: quando são muitas, a lista delas rola sozinha, com ao menos cinco à vista e o que sobra da altura da janela
-       depois dos outros itens (47rem; com Links curtos, AppLayout diz quanto). No painel ao lado, quem rola é o painel. */
-    .ods-nav-folders { display: grid; max-height: max(13.25rem, 100dvh - var(--nav-others, 47rem)); gap: 1px; overflow-y: auto; }
+       depois dos outros itens (43rem; com Links curtos, AppLayout diz quanto). No painel ao lado, quem rola é o painel. */
+    .ods-nav-folders { display: grid; max-height: max(13.25rem, 100dvh - var(--nav-others, 43rem)); gap: 1px; overflow-y: auto; }
     .ods-nav-flyout > .ods-nav-folders { max-height: none; gap: .125rem; overflow: visible; }
     .ods-subnav-action, .ods-nav-item.ods-subnav-action:hover { color: var(--accent-600); }
     .ods-rail-footer { flex: none; padding: .5rem 0; border-top: 1px solid var(--outline-variant); }
-    /* Plano da conta no pé do menu, o do Firebase: o nome 14/20 500, o limite do mês 12/16 e Alterar à direita. */
-    .ods-rail-plan { display: flex; flex: none; min-height: 4rem; align-items: center; gap: .5rem; padding: .5rem 0 .5rem .875rem; border-top: 1px solid var(--outline-variant); }
-    .ods-rail-plan-name, .ods-rail-plan-detail { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .ods-rail-plan-name { color: var(--on-surface); font: var(--type-label-large); }
-    .ods-rail-plan-detail { color: var(--on-surface-variant); font: var(--type-body-small); }
     .ods-rail-version { flex: none; padding: 0 .875rem .5rem; color: var(--on-surface-variant); font: var(--type-body-small); }
     /* Recolher: a faixa de 48 px no pé do menu, com o `chevron_left` de 24 à direita (virado e centrado no recolhido). */
     .ods-nav-collapse { display: flex; flex: none; height: 3rem; align-items: center; justify-content: flex-end; border-top: 1px solid var(--outline-variant); }
@@ -396,6 +391,9 @@
     .ods-home-envelope { container: home-envelope / inline-size; }
     .ods-home-envelope > .ods-feature-card { position: relative; min-height: 4rem; align-items: center; }
     .ods-home-envelope > .ods-feature-card:has(.ods-home-envelope-link:hover) { background-color: color-mix(in oklab, var(--primary) 8%, var(--primary-container)); }
+    /* Últimos envelopes (27/12/2026): cartões brancos com o contorno cinza-claro, como os artigos de Precisa de ajuda?. */
+    .ods-home-envelope[data-kind='recent'] > .ods-feature-card { border: 1px solid var(--outline-variant); background-color: var(--surface); }
+    .ods-home-envelope[data-kind='recent'] > .ods-feature-card:has(.ods-home-envelope-link:hover) { background-color: color-mix(in oklab, var(--on-surface) var(--state-row), var(--surface)); }
     /* O círculo tem a cor do selo (`ods-tone-*`); sem selo, a superfície com a tinta do primary, como em Relatórios. */
     .ods-home-envelope-icon { display: inline-grid; flex: none; width: 2.75rem; height: 2.75rem; place-items: center; border-radius: var(--shape-full); }
     .ods-home-envelope-icon:not([class*='ods-tone-']) { background-color: var(--surface); color: var(--on-primary-container); }

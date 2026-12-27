@@ -1105,7 +1105,7 @@ const autosave = useDraftSave<typeof form>({
         <template #actions>
             <!-- O envelope em correção já foi enviado: não é rascunho e o servidor só o exclui depois de anulado. -->
             <UiButton v-if="envelope.status !== 'correct'" variant="secondary-danger" :aria-label="discardLabel" :disabled="saving" @click="discard"><Trash2 :size="18" /><span class="hidden sm:inline">{{ discardLabel }}</span></UiButton>
-            <UiButton variant="primary" :loading="saving" @click="save(true)"><SendFilled v-if="!isTemplate" :size="18" aria-hidden="true" />{{ sendLabel }}</UiButton>
+            <UiButton variant="primary" :loading="saving" @click="save(true)"><SendFilled v-if="!isTemplate" :size="22" aria-hidden="true" />{{ sendLabel }}</UiButton>
         </template>
 
         <div>
@@ -1564,7 +1564,7 @@ const autosave = useDraftSave<typeof form>({
             </div>
             <template #footer>
                 <UiButton variant="ghost" @click="confirmOpen = false">Voltar</UiButton>
-                <UiButton variant="primary" :loading="saving" @click="save(true, true)"><SendFilled :size="18" aria-hidden="true" />Enviar correções</UiButton>
+                <UiButton variant="primary" :loading="saving" @click="save(true, true)"><SendFilled :size="22" aria-hidden="true" />Enviar correções</UiButton>
             </template>
         </UiModal>
         <ConfirmDialog v-model:request="confirmRequest" />

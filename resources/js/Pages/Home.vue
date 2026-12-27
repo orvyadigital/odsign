@@ -22,10 +22,9 @@ import { useFeature } from '@/composables/useFeature';
 import { useBusyAction } from '@/composables/useBusyAction';
 
 const props = defineProps<{
-    /** Precisa de você: o que falta a pessoa assinar e, dos que ela enviou, o convite que não chegou ou o prazo no fim. */
+    /** Vêm primeiro em Em andamento: o que falta a pessoa assinar e, dos que ela enviou, o convite que não chegou ou o prazo no fim. */
     tasks: HomeRow[];
     attention: HomeRow[];
-    pending: { tasks: number; attention: number };
     /** Da conta toda, para quem a vê em Envelopes; quem só envia recebe os que enviou ou recebeu. */
     progress: HomeRow[];
     recent: HomeRow[];
@@ -55,7 +54,8 @@ const hasAccount = computed(() => !!props.preview || !!page.props.auth.user?.acc
 const canSend = computed(() => !!props.preview || (hasAccount.value && has('envelopes.send') && page.props.auth.user?.role !== 'viewer'));
 // Saudação curta com o primeiro nome (o nome inteiro quebrava em duas linhas no celular).
 const firstName = computed(() => (props.preview?.name ?? page.props.auth.user?.name ?? '').trim().split(/\s+/)[0] ?? '');
-const pendingCount = computed(() => props.pending.tasks + props.pending.attention);
+/** Em andamento, com o que pede algo da pessoa na frente; o resto fica em Ver todos. */
+const running = computed(() => [...props.tasks, ...props.attention, ...props.progress].slice(0, 5));
 const sign = (e: HomeRow) => run(e.id, route('envelopes.sign-now', e.id));
 const remind = (e: HomeRow) => run(e.id, route('envelopes.recipients.remind', [e.id, e.remind!]), {}, { preserveScroll: true });
 
@@ -201,7 +201,7 @@ const planBanner = computed(() => {
             </section>
             <!-- Saudação; desde 01/12/2026 sem o "Enviar documento" ao lado (ele fica no topo do menu lateral e na faixa). -->
             <UiPageHeader :title="firstName ? `Boas-vindas, ${firstName}` : 'Boas-vindas'" />
-            <!-- Uma faixa baixa (24/12/2026): o envio, com o uso do plano ao lado, e, logo abaixo, o que precisa da pessoa. -->
+            <!-- Uma faixa baixa (24/12/2026): o envio, com o uso do plano ao lado. -->
             <div v-if="canSend || usage" class="ods-home-send">
                 <button
                     v-if="canSend"
@@ -236,34 +236,20 @@ const planBanner = computed(() => {
             </div>
             <PhoneInvite v-if="phoneInvite && inviteOpen" class="mb-6" :href="preview ? route('superadmin.settings.signup.preview', { etapa: 'phone' }) : route('phone.show')" @dismiss="dismissInvite" />
             <NewsInvite v-if="newsInvite" class="mb-6" :busy="newsBusy" @answer="answerNews" />
-            <!-- A ordem é a do trabalho (24/12/2026): o que precisa da pessoa, o que está com os outros e o que mudou por último. -->
+            <!-- O que está em andamento, com o que pede algo da pessoa primeiro, e o que mudou por último (27/12/2026, sem Precisa de você). -->
             <div v-if="hasAccount || articles.length" class="ods-home-column">
-                <section v-if="pendingCount" class="ods-home-list" aria-labelledby="precisa-de-voce">
-                    <header class="ods-home-list-head">
-                        <h2 id="precisa-de-voce">Precisa de você ({{ pendingCount }})</h2>
-                        <UiButton v-if="pending.tasks > tasks.length" variant="link" :href="route('envelopes.index', { folder: 'action', date: 'all' })">Ver todos</UiButton>
-                    </header>
-                    <ul>
-                        <HomeEnvelope v-for="e in tasks" :key="e.id" :envelope="e" kind="task">
-                            <UiButton variant="primary" :loading="busy === e.id" @click="sign(e)">Assinar<span class="sr-only"> {{ e.subject }}</span></UiButton>
-                        </HomeEnvelope>
-                        <HomeEnvelope v-for="e in attention" :key="e.id" :envelope="e" kind="attention">
-                            <!-- O convite que não chegou se resolve na página do envelope: lá estão o motivo e Corrigir. -->
-                            <UiButton v-if="e.undelivered || !e.remind" :href="route('envelopes.show', e.id)">{{ e.undelivered ? 'Resolver' : 'Abrir' }}<span class="sr-only"> {{ e.subject }}</span></UiButton>
-                            <UiButton v-else :loading="busy === e.id" @click="remind(e)">Lembrar<span class="sr-only"> {{ e.waiting_names?.[0] }} de {{ e.subject }}</span></UiButton>
-                        </HomeEnvelope>
-                    </ul>
-                </section>
                 <div class="ods-home-pair">
                     <div class="ods-home-stack">
                         <section v-if="hasAccount" class="ods-home-list" aria-labelledby="em-andamento">
                             <header class="ods-home-list-head">
                                 <h2 id="em-andamento">Em andamento</h2>
-                                <UiButton v-if="progress.length" variant="link" :href="route('envelopes.index', { folder: 'inprogress', date: 'all' })">Ver todos<span class="sr-only"> em andamento</span></UiButton>
+                                <UiButton v-if="running.length" variant="link" :href="route('envelopes.index', { folder: 'inprogress', date: 'all' })">Ver todos<span class="sr-only"> em andamento</span></UiButton>
                             </header>
-                            <ul v-if="progress.length">
-                                <HomeEnvelope v-for="e in progress" :key="e.id" :envelope="e" kind="progress">
+                            <ul v-if="running.length">
+                                <HomeEnvelope v-for="e in running" :key="e.id" :envelope="e" kind="progress">
                                     <UiButton v-if="e.waiting_for === 'me' && e.status !== 'correct'" variant="primary" :loading="busy === e.id" @click="sign(e)">Assinar<span class="sr-only"> {{ e.subject }}</span></UiButton>
+                                    <!-- O convite que não chegou se resolve na página do envelope: lá estão o motivo e Corrigir. -->
+                                    <UiButton v-else-if="e.undelivered" :href="route('envelopes.show', e.id)">Resolver<span class="sr-only"> {{ e.subject }}</span></UiButton>
                                     <UiButton v-else-if="e.remind" :loading="busy === e.id" @click="remind(e)">Lembrar<span class="sr-only"> {{ e.waiting_names?.[0] }} de {{ e.subject }}</span></UiButton>
                                     <UiButton v-else-if="e.status === 'correct' && e.can_manage" :href="route('envelopes.prepare', e.id)">Continuar correção<span class="sr-only"> de {{ e.subject }}</span></UiButton>
                                     <UiButton v-else :href="route('envelopes.show', e.id)">Abrir<span class="sr-only"> {{ e.subject }}</span></UiButton>

@@ -81,7 +81,6 @@ dispensa fica em Atividades (`usage_forgiven`).
 - **Plano e cobrança:** ativar, cancelar, ligar o excedente, cartão e faturas (`Components/Plans/Usage*.vue`). Ativar pede a autorização da
   cobrança e o preço que a pessoa viu: se mudou, nada é ativado. O CPF ou CNPJ que falta na conta vem do titular do cartão.
 - **Fatura recusada:** Pix, nova tentativa ou outro cartão, na mesma janela. Antes das 9h do dia 1º, ela ainda não pode ser paga.
-- **Menu:** quantos envelopes já estão na fatura do mês, só para quem usa.
 - **Início, ao lado do envio:** os envelopes do mês e quanto custam até agora, já sem os grátis; nos planos com limite, "1 de 20 neste mês"
   e, à parte, os excedentes com o valor (`HomeController::usage`). Quem não é
   administrador vê o bloco com um cadeado, sem os números.

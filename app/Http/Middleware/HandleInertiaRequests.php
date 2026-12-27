@@ -52,7 +52,8 @@ class HandleInertiaRequests extends Middleware
                 // Desde quando e até quando vale o "acessar como" (termina sozinho, ExpireImpersonation).
                 'impersonating' => $impersonatorId ? ['by' => User::find($impersonatorId)?->name, 'since' => ($since = ImpersonationController::startedAt($request))?->toIso8601String(), 'until' => $since?->copy()->addMinutes(ImpersonationController::MINUTES)->toIso8601String()] : null,
             ],
-            // Navegação lateral: as pastas do usuário (subitens de Envelopes) e, para o administrador, o plano da conta no pé.
+            // Navegação lateral: as pastas do usuário (subitens de Envelopes) e Links curtos.
+            // TODO(27/12/2026): `plan`, com `usage()`, sai depois de publicado o build sem o plano no pé do menu; a tela antiga ainda o usa.
             'nav' => fn () => $user ? [
                 'folders' => feature('folders') ? Folder::where('user_id', $user->id)->orderBy('name')->get(['id', 'name']) : [],
                 'plan' => $user->role === 'admin' && ! $request->routeIs('superadmin.*') && $user->account?->plan

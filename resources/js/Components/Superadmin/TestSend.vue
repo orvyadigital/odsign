@@ -29,7 +29,7 @@ function send() {
                 <UiPhoneInput v-model="phone" aria-label="Celular para o teste" :error="error" />
             </div>
             <UiTooltip :text="hint" class="max-sm:w-full">
-                <UiButton type="submit" class="max-sm:w-full" :loading="processing" :disabled="!!hint"><Send :size="18" />Enviar teste</UiButton>
+                <UiButton type="submit" class="max-sm:w-full" :loading="processing" :disabled="!!hint"><Send :size="22" />Enviar teste</UiButton>
             </UiTooltip>
         </form>
         <!-- O motivo também à vista (não só na dica do botão); o leitor de tela já o ouve no botão, pelo UiTooltip. -->

@@ -75,7 +75,7 @@ test('fatura recusada: a faixa do Início leva a ela, e o Pix aparece na janela'
     }
 });
 
-test('excedente: ligar pede a confirmação do preço, e o menu conta os que já estão na fatura', async ({ visit }) => {
+test('excedente: ligar pede a confirmação do preço', async ({ visit }) => {
     const page = await visit(DESKTOP);
     const subscription = { value: 29.9, billing_type: 'CREDIT_CARD' };
     await open(page, { plan: 'Team', subscription, usage: { card: true } });
@@ -85,12 +85,10 @@ test('excedente: ligar pede a confirmação do preço, e o menu conta os que já
     await dialog.getByRole('checkbox').check();
     await dialog.getByRole('button', { name: 'Ligar excedente' }).click();
     await expect(page.getByRole('switch', { name: 'Continuar enviando depois do limite do plano' })).toBeChecked();
-    await expect(page.locator('.ods-rail-plan')).toContainText('0 excedentes na fatura');
 });
 
 test('quem não foi liberado não vê nada novo', async ({ visit }) => {
     const page = await visit(DESKTOP);
     await open(page, {});
     await expect(page.getByText('Pague pelo uso')).toHaveCount(0);
-    await expect(page.locator('.ods-rail-plan')).toContainText('5 envelopes por mês');
 });

@@ -185,7 +185,7 @@ const page = (n: number, list: 'campanhas' | 'pessoas' = 'campanhas') =>
             <UiFilterBar>
                 <ViewPills v-model="view" :views="views" label="Tipo" />
                 <div class="ods-filter-actions">
-                    <UiButton :disabled="!m.enabled || !canBuild" @click="sendOne()"><Send :size="18" />Envio único</UiButton>
+                    <UiButton :disabled="!m.enabled || !canBuild" @click="sendOne()"><Send :size="22" />Envio único</UiButton>
                     <UiButton :disabled="!canBuild" @click="build('automation')"><Plus :size="18" />Nova automação</UiButton>
                     <UiButton variant="primary" :disabled="!canBuild" @click="build('campaign')"><Plus :size="18" />Nova campanha</UiButton>
                 </div>

@@ -1,7 +1,7 @@
 import { DESKTOP, PHONE, expect, test } from './support';
 import { enter, newEnvelope, newOwner, sideways } from './telas';
 
-/** Início pela ordem do trabalho (24/12/2026): o que precisa da pessoa, o que está em andamento e os últimos. */
+/** Início (27/12/2026, sem Precisa de você): Em andamento, com o que falta a pessoa assinar na frente, e os últimos. */
 test('Início: assinar vem antes do que está com os outros, Lembrar avisa ali mesmo e tudo cabe no celular', async ({ visit }) => {
     const owner = await newOwner({ name: 'Rita Remetente' });
     await newEnvelope(owner, { subject: 'Contrato que a Rita assina', people: [{ name: 'Rita Remetente', email: owner.email }], send: true });
@@ -10,8 +10,8 @@ test('Início: assinar vem antes do que está com os outros, Lembrar avisa ali m
         const page = await visit(device);
         await enter(page, owner);
         const titles = page.locator('.ods-home-column h2');
-        await expect(titles).toHaveText(['Precisa de você (1)', 'Em andamento', 'Últimos envelopes', 'Nenhum envelope por aqui ainda']);
-        await expect(page.getByRole('button', { name: 'Assinar Contrato que a Rita assina' })).toBeVisible();
+        await expect(titles).toHaveText(['Em andamento', 'Últimos envelopes', 'Nenhum envelope por aqui ainda']);
+        await expect(page.getByRole('region', { name: 'Em andamento' }).getByRole('listitem').first().getByRole('button', { name: 'Assinar Contrato que a Rita assina' })).toBeVisible();
         expect(await sideways(page)).toBeLessThanOrEqual(0);
     }
     const page = await visit(DESKTOP);

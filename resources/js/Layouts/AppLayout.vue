@@ -145,7 +145,7 @@ const items = computed<NavItem[]>(() => {
     ).filter((i) => !i.hidden);
 });
 
-// Configurações no pé do menu, acima do plano (12/12/2026), fora da lista principal; abre o submenu ao lado como os outros grupos.
+// Configurações no pé do menu (12/12/2026), fora da lista principal; abre o submenu ao lado como os outros grupos.
 const settingsItem = computed<NavItem>(() => {
     const settings = (r: string, label: string): NavChild => ({ key: r, label, href: route(r), active: isRoute(r) });
     return {
@@ -189,17 +189,6 @@ onMounted(() => {
 /** O nome com o contador, para o leitor de tela no menu recolhido (só o ícone e um ponto). */
 const named = (i: NavItem) => (i.count ? `${i.label} (${i.count} aguardando você)` : i.label);
 
-// Plano da conta no pé do menu (08/12/2026), como no console do Firebase: o nome, o limite do mês e Alterar.
-const plan = computed(() => page.props.nav?.plan ?? null);
-const planDetail = computed(() => {
-    const n = plan.value?.envelopes;
-    if (n === 0) return 'Envios parados'; // sem plano em dia (Account::sendingPaused)
-    // Pague pelo uso e excedente: quantos já estão na fatura do mês.
-    const u = plan.value?.usage;
-    if (u) return `${u.envelopes.toLocaleString('pt-BR')} ${u.kind === 'overage' ? (u.envelopes === 1 ? 'excedente' : 'excedentes') : u.envelopes === 1 ? 'envelope' : 'envelopes'} na fatura`;
-    return n === null || n === undefined ? 'Envelopes sem limite' : `${n.toLocaleString('pt-BR')} ${n === 1 ? 'envelope' : 'envelopes'} por mês`;
-});
-
 const folderModal = ref(false);
 </script>
 
@@ -241,7 +230,7 @@ const folderModal = ref(false);
                         /></Link>
                         <!-- Pastas direto sob Envelopes (30/11/2026), abaixo das situações, sem linha entre elas (12/12/2026), com Nova pasta, sem o grupo Pastas. -->
                         <template v-if="i.key === 'envelopes' && has('folders')">
-                            <div v-if="folders.length" class="ods-nav-folders" :style="page.props.nav?.links ? { '--nav-others': '49.3125rem' } : undefined">
+                            <div v-if="folders.length" class="ods-nav-folders" :style="page.props.nav?.links ? { '--nav-others': '45.3125rem' } : undefined">
                                 <Link v-for="f in folders" :key="f.id" :href="route('envelopes.index', { folder: `f${f.id}` })" class="ods-nav-item"
                                     :aria-current="folderActive && query.get('folder') === `f${f.id}` ? 'page' : undefined"><span class="truncate">{{ f.name }}</span></Link>
                             </div>
@@ -260,11 +249,11 @@ const folderModal = ref(false);
                     :aria-label="mini ? 'Enviar documento' : undefined"
                     v-tooltip.right="mini ? 'Enviar documento' : null"
                     @click="start"
-                    ><SendFilled :size="18" aria-hidden="true" /><template v-if="!mini">Enviar documento</template></UiButton
+                    ><SendFilled :size="22" aria-hidden="true" /><template v-if="!mini">Enviar documento</template></UiButton
                 >
             </div>
         </template>
-        <template #rail-footer="{ mini }">
+        <template #rail-footer>
             <div class="ods-rail-footer">
                 <UiNavGroup :label="settingsItem.label" :active="settingsItem.active" :open="expanded === settingsItem.key" @update:open="expanded = $event ? settingsItem.key : null">
                     <template #icon><component :is="settingsItem.icon" :size="24" /></template>
@@ -272,13 +261,6 @@ const folderModal = ref(false);
                         ><span class="flex-1 truncate">{{ c.label }}</span></Link
                     >
                 </UiNavGroup>
-            </div>
-            <div v-if="plan && !mini" class="ods-rail-plan">
-                <p class="min-w-0 flex-1">
-                    <span class="ods-rail-plan-name" v-tooltip.truncated="plan.name"><span class="sr-only">Plano </span>{{ plan.name }}</span>
-                    <span class="ods-rail-plan-detail" v-tooltip.truncated="planDetail">{{ planDetail }}</span>
-                </p>
-                <UiButton variant="ghost" size="sm" :href="route('settings.plan')">{{ plan.usage ? 'Ver' : 'Alterar' }}<span class="sr-only"> {{ plan.usage ? 'a fatura do mês' : 'o plano' }}</span></UiButton>
             </div>
         </template>
         <slot />

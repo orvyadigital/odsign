@@ -202,7 +202,7 @@ function send() {
                 <div class="mt-5"><UiCheckbox v-model="saveContacts" label="Adicionar as pessoas aos contatos" description="Quem ainda não está na agenda da conta entra nela no envio." /></div>
                 <template #footer>
                     <UiButton variant="primary" :loading="sending" :disabled="!preview.valid || overLimit" @click="send">
-                        <Send :size="18" />Enviar {{ preview.valid }} {{ preview.valid === 1 ? 'envelope' : 'envelopes' }}
+                        <Send :size="22" />Enviar {{ preview.valid }} {{ preview.valid === 1 ? 'envelope' : 'envelopes' }}
                     </UiButton>
                 </template>
             </UiCard>
