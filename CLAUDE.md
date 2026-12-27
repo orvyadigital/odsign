@@ -27,7 +27,7 @@ scripts/montar.sh             # só confere e diz o que faria
 scripts/montar.sh --montar    # monta; no fim, confere os arquivos e mostra tempo, pico de memória e resposta do site
 ```
 
-Limites: 2 GB (3 GB para a imagem), 2 núcleos, 2,5 GB de folga; interrompe com menos de 1,2 GB livres. O resultado espera em `/var/lib/odsign/montagem`. Primeira montagem das telas (27/12/2026): 7 s, pico de 0,5 GB e resposta mais lenta do site de 0,04 s; `vendor` e imagem ainda não foram montados por aqui.
+Limites: 2 GB (3 GB para a imagem), 2 núcleos, 2,5 GB de folga; interrompe com menos de 1,2 GB livres. O resultado espera em `/var/lib/odsign/montagem`. Primeira montagem das telas (27/12/2026): 7 s, pico de 0,5 GB e resposta mais lenta do site de 0,04 s; Do zero, com `npm ci` e `vendor`, 27 s; a imagem, 3min29; as duas com pico de 0,5 GB.
 
 **Publicar**: `scripts/publicar.sh` confere e `scripts/publicar.sh --valer` publica o commit (telas, vendor, migrações, caches e filas). Número de versão ou imagem nova: Superadmin › Painel › Versões (`docs/superadmin.md`). Os dois caminhos copiam o banco e a versão no ar para o S3 antes.
 

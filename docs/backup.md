@@ -137,7 +137,7 @@ Restaure à parte e copie só o que foi pedido; nunca volte a produção inteira
 cliente e o que foi recuperado ficam registrados no pedido.
 
 ## Teste feito em 27/12/2026
-A cópia diária do banco foi restaurada, pelo comando acima, num PostgreSQL 19 descartável e sem rede: 81 tabelas e 108 migrações, como na produção. A cópia do programa (`versao`) ainda não foi restaurada num ensaio.
+A cópia diária do banco foi restaurada, pelo comando acima, num PostgreSQL 19 descartável e sem rede: 81 tabelas e 108 migrações, como na produção. No mesmo dia, a volta inteira foi ensaiada numa rede sem saída: a imagem 2.0.0, o código com as telas, o `.env` e o banco vieram do S3 em 25 s, `/up` e `/login` responderam 200 e as contagens de envelopes e usuários bateram com as da produção.
 
 ## Teste feito em 10/11/2026
 Dump enviado pelo script, conferido que o perfil `odsign-backup` não consegue ler, restaurado num banco temporário com as mesmas tabelas e contagens do banco de produção. Replicação: arquivo gravado pelo app apareceu no backup (`REPLICA`) e, ao ser apagado, virou marcador de exclusão no backup com a versão preservada.
