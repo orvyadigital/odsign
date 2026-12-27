@@ -186,6 +186,7 @@ no fim da primeira tabela e mude a regra no `CLAUDE.md` e no documento do assunt
 | 27/12/2026 | Botão de recolher e expandir o menu lateral, no app e no Superadmin, com os ícones Left Panel Close e Left Panel Open, no lugar das setas | `docs/design-system.md` |
 | 27/12/2026 | Plano e cobrança como o último item da lista do menu lateral, depois de Relatórios, no lugar de logo abaixo do Aceite via WhatsApp | `docs/design-system.md` |
 | 27/12/2026 | Ícones dos cartões de destaque e de escolha (Uso do plano, Relatórios, Como funciona, Incluído em todos os planos e formas de pagamento) com o mesmo peso no círculo de 40: 24, no lugar de 20, com 28 nos desenhos baixos e 20 na marca do WhatsApp | `docs/design-system.md` |
+| 27/12/2026 | Fim dos widgets no site, na central de ajuda e no app: o chat e o assistente do Libredesk desligados de novo. No rodapé do site e da central, botões do YouTube, do Instagram, do Facebook e do WhatsApp (45) 3224-5101; a pesquisa da central sem o Ctrl+K | `docs/integracoes/atendimento.md`, `docs/site-e-ajuda.md` |
 
 ## Decisões substituídas
 
@@ -214,6 +215,6 @@ Para não seguir uma linha antiga por engano. Na dúvida, vale a decisão mais n
 | Últimos envelopes no Início | 02/12; 12/12 (fora do site) e 16/12 (fora dos apps) | 24/12: de volta no site, com os da conta toda; os apps seguem sem eles |
 | Funcionalidades que nasceram desligadas | `referral` (02/12), `envelopes.ai_recipients` e `whatsapp_signing` (11/12), `two_factor.whatsapp` (11/12), WhatsApp por QR Code e texto comum com a conversa aberta (15/12), `auth.firebase.web` e `auth.firebase.apps` (16/12) | Todas ligadas na produção (`whatsapp_signing` ficou desligada de 24 a 25/12/2026, e o WhatsApp por QR Code saiu de uso em 25/12/2026); `auth.firebase.*` deixaram de existir, e `login.sms` está desligada desde 25/12/2026 |
 | Convite a quem assinou sem conta | 02/12 (na tela e numa linha do e-mail de concluído) | 07/12: só na tela depois de assinar, porque as mensagens servem só ao funcionamento do aplicativo |
-| Atendimento | 11/12 (chat, assistente e central no Libredesk) | 22/12: tudo desligado; 23/12: chat e assistente de volta, e a central só na Hostinger (`docs/integracoes/atendimento.md`, `docs/site-e-ajuda.md`) |
+| Atendimento | 11/12 (chat, assistente e central no Libredesk) | 22/12: tudo desligado; 23/12: chat e assistente de volta, e a central só na Hostinger; 27/12: chat e assistente desligados (`docs/integracoes/atendimento.md`, `docs/site-e-ajuda.md`) |
 | Backup do banco | 01/12 (cópia de 14 dias no servidor, além do S3) | 27/12: só no S3, conferida |
 | Verificações no GitHub | 24/12 (Actions a cada push na `main`) | 27/12: só em pull request, tag ou à mão; agentes não usam o Actions |

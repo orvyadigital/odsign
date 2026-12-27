@@ -14,6 +14,11 @@ veja "Desligar e religar", no fim. No servidor, o chat ainda estava ligado nessa
 resolve sozinho o que a pessoa pode fazer na própria conta, também nos envelopes. **Ligado para os clientes no mesmo dia, por decisão do
 dono, antes da versão nova dos textos legais e do aviso de 30 dias do Acordo** ("Textos legais e dados de envelopes", abaixo).
 
+**Desligado de novo em 27/12/2026, por decisão do dono:** nenhum widget no site, na central nem no app. No app, `support:atende --off`, que
+também fecha as ferramentas do assistente (404); no site, os dois layouts não chamam mais o `components/site/atendimento.blade.php`, que
+continua lá; na central, o script saiu de todas as páginas, e o artigo Chat de atendimento redireciona para Falar com o suporte. O que
+este documento descreve abaixo é como funciona quando ligado.
+
 **A central de ajuda não fica mais no Libredesk** (23/12/2026): é a da Hostinger, com as próprias páginas (`docs/site-e-ajuda.md`). Daqui é só o
 chat e o assistente.
 
@@ -115,11 +120,11 @@ Desligado é a configuração, sem mudar código: `php artisan support:atende --
 | Apps do iPhone e do Android | Central de ajuda abre o Fale conosco (o endereço vem do servidor) |
 | E-mails | não usam a central: os links do rodapé são os de Superadmin › Configurações gerais › E-mails |
 
-Fora deste repositório: o site tem o script do chat e links para a central, a URL de suporte da App Store é
+Fora deste repositório: o site tem links para a central (o script do chat saiu em 27/12/2026), a URL de suporte da App Store é
 `https://odsign.com.br/contato`, e a central segue no ar na Hostinger, também para os apps já instalados, os buscadores e os links
 antigos.
 
-Para religar o chat: `support:atende --on`. Os links da central: `DOCS_DOMAIN=ajuda.odsign.com.br` e `php artisan api:spec`.
+Para religar o chat: `support:atende --on` no app e, no site e na central, repor o script (a versão anterior dos dois está no S3, em `avulsos/odsign-site-20261227T174548Z.tar.zst` e `avulsos/odsign-ajuda-20261227T174542Z.tar.zst`). Os links da central: `DOCS_DOMAIN=ajuda.odsign.com.br` e `php artisan api:spec`.
 
 No VJud, o assistente usa **Responder só pelas próprias instruções**: a base de conhecimento de lá é uma só para todos os assistentes,
 e a de outra empresa não pode chegar aos clientes do ODSign.

@@ -8,11 +8,11 @@ com o Pague pelo uso e a faixa dele na inicial (`docs/modulos/pague-pelo-uso.md`
 ## Central de ajuda
 
 **A que vale é a da Hostinger, e ela acompanha o app:** mudou uma regra, uma tela ou um texto que ela explica, o artigo muda na mesma
-entrega (decisão do dono de 23/12/2026). A central "odsign" do Libredesk não existe mais; do Libredesk fica só o chat
+entrega (decisão do dono de 23/12/2026). A central "odsign" do Libredesk não existe mais; o chat do Libredesk saiu em 27/12/2026
 (`docs/integracoes/atendimento.md`).
 
 - **Páginas prontas, sem painel nem banco:** cada artigo é `_p/articles/{slug}.html` e a versão em texto `{slug}.md`; as coleções ficam em
-  `_p/collections/`, a inicial em `_p/home.html` e a busca em `_app/` (PHP, sobre `_app/index.json`). São 11 coleções e 99 artigos (26/12/2026).
+  `_p/collections/`, a inicial em `_p/home.html` e a busca em `_app/` (PHP, sobre `_app/index.json`). São 11 coleções e 98 artigos (27/12/2026).
 - **Artigo que muda:** o corpo (`#hc-prose`), o `.md`, o texto dele em `_app/index.json` (o título e o corpo, em minúsculas, sem acento nem
   pontuação) e a data, no HTML (três lugares) e em `_p/sitemap.xml`.
 - **Artigo novo:** tudo isso, a lista da coleção e o menu lateral, que se repete em **todas** as páginas.
@@ -24,6 +24,16 @@ entrega (decisão do dono de 23/12/2026). A central "odsign" do Libredesk não e
   cache do domínio.
 - **Links no app:** seguem desligados desde 22/12/2026 (`DOCS_DOMAIN` vazio), e a ajuda dentro do app é o Fale conosco. Ligar é decisão do
   dono.
+
+### Redes sociais no rodapé, e nenhum widget (27/12/2026)
+
+O rodapé do site e o da central levam YouTube (`@od-sign`), Instagram (`@odsign.com.br`), Facebook (`odsign.br`) e WhatsApp, o (45) 3224-5101 (`wa.me/554532245101`), que não
+é o número que manda os convites. O crédito da central é Desenvolvido por Orvya Digital, só texto.
+
+- **Site:** `resources/views/site/partials/social.blade.php`, no rodapé e na Referência da API. Os endereços ficam em `config/site.php`:
+  `profiles` (também o `sameAs` do JSON-LD) e `whatsapp`.
+- **Central:** escritos em cada página, em `.hcd-footer-social`.
+- **Widgets:** nenhum script de terceiros no site, na central nem no app. Não colocar chat nem botão flutuante sem nova decisão do dono.
 
 ### Links curtos ligados para todos (26/12/2026)
 

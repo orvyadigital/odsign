@@ -57,9 +57,9 @@ decidiu em 23/12/2026.
 
 ### Esperando o dono
 
-1. **Textos legais do assistente do atendimento** (`integracoes/atendimento.md`), ligado em 23/12/2026 antes deles. Falta uma versão que
-   preveja o chat, o assistente, a Anthropic no atendimento e o cookie do widget, e o aviso de 30 dias do Acordo (7.2) aos
-   administradores, porque ele consulta e corrige envelopes. Até lá, o chat está em desacordo com os textos publicados.
+1. **Textos legais ainda com o chat** (`integracoes/atendimento.md`): o chat e o assistente saíram do site, da central e do app em
+   27/12/2026, e a Política de privacidade, o Acordo e a lista de cookies do site seguem descrevendo os dois. Falta uma versão que os
+   retire e que trate do WhatsApp (45) 3224-5101, posto nos rodapés no mesmo dia: a Política diz que o WhatsApp não tem atendimento.
 2. **Textos legais atrás do que já está ligado.** A proposta está em `legal/textos-2.19.md`, com cada trecho atual, o novo e o motivo.
    A Política e o Acordo 2.18 não citam: o WhatsApp por QR Code (número comum,
    sem os termos de tratamento de dados da plataforma comercial da Meta); o registro do número em hash e da hora da última
