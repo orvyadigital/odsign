@@ -370,7 +370,7 @@ Mudou um campo da API do app: rode com a variável e os testes do núcleo.
    tem, a próxima; o build, o maior já enviado mais um. Antes, o build vinha do contador do GitHub, que voltou a 1 na troca de
    repositório. A `situacao` mostra qual será o próximo.
    Na opção `testflight`, o simulador roda só os testes de unidade; os de interface e as capturas ficam na `testes` e nas
-   tags. A máquina do macOS vem da variável `IOS_MACOS_RUNNER` (hoje `macos-15-intel`, por falta de máquinas arm64); o campo
+   tags. A máquina do macOS vem da variável `IOS_MACOS_RUNNER` (`macos-26-intel` desde 27/12/2026: as arm64 e a `macos-15-intel` não saíam da fila); o campo
    `maquina` troca só naquele disparo. A opção `capturas` refaz só as da loja, nos dois tamanhos: usar `macos-26` ou `macos-15`
    (a que tiver máquina livre), porque o iPhone 17 Pro Max trava no Intel (24/12/2026). Sem máquina livre, o GitHub cancela em 15 min: é só repetir.
    **Codemagic** (parado desde 24/12/2026: a chave da API e o certificado dele foram revogados; para voltar, precisa da
