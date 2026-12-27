@@ -14,7 +14,7 @@ defineProps<{ included: PlanIncluded }>();
     <div>
         <ul v-if="included.highlights.length" class="ods-feature-grid">
             <li v-for="h in included.highlights" :key="h.label" class="ods-feature-card">
-                <span class="ods-feature-card-icon" aria-hidden="true"><component :is="planIcon(h.key)" :size="20" /></span>
+                <span class="ods-feature-card-icon" aria-hidden="true"><component :is="planIcon(h.key)" :size="24" /></span>
                 <div class="ods-feature-card-body">
                     <p class="ods-feature-card-title">{{ h.label }}</p>
                     <p v-if="h.help" class="ods-feature-card-text">{{ h.help }}</p>

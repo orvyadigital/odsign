@@ -140,7 +140,7 @@ const steps = [
                 <h2 id="como-funciona" class="ods-howto-title">Como funciona</h2>
                 <ol class="ods-howto">
                     <li v-for="(s, i) in steps" :key="s.title" class="ods-feature-card">
-                        <span class="ods-feature-card-icon" aria-hidden="true"><component :is="s.icon" :size="20" /></span>
+                        <span class="ods-feature-card-icon" aria-hidden="true"><component :is="s.icon" :size="24" /></span>
                         <div class="ods-feature-card-body">
                             <p class="ods-feature-card-title"><span class="sr-only">Passo {{ i + 1 }}: </span>{{ s.title }}</p>
                             <p class="ods-feature-card-text">{{ s.text }}</p>

@@ -116,7 +116,7 @@ const showFields = ref(false);
             <div class="ods-choice-grid" role="radiogroup" aria-label="Método de conexão">
                 <label v-for="m in METHODS" :key="m.value" class="ods-choice-card">
                     <input v-model="view" type="radio" name="wa-method" :value="m.value" class="ods-radio-input" />
-                    <span class="ods-choice-card-icon" aria-hidden="true"><component :is="m.icon" :size="20" /></span>
+                    <span class="ods-choice-card-icon" aria-hidden="true"><component :is="m.icon" :size="24" /></span>
                     <span class="ods-choice-card-text">
                         <span class="ods-choice-card-title">{{ m.label }}{{ method === m.value ? ' · em uso' : '' }}</span>
                         <span class="ods-choice-card-detail">{{ m.detail }}</span>

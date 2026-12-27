@@ -260,11 +260,11 @@ const cpu = [10, 24, 18, 32, 28, 41, 37].map((v, i) => ({ t: 1_763_600_000 + i *
                     <!-- Com ícone, e o indisponível esmaecido: o mesmo cartão sem a escolha por rádio. -->
                     <div class="ods-choice-grid mt-3">
                         <button type="button" class="ods-choice-card">
-                            <span class="ods-choice-card-icon" aria-hidden="true"><Star :size="20" /></span>
+                            <span class="ods-choice-card-icon" aria-hidden="true"><Star :size="24" /></span>
                             <span class="ods-choice-card-text"><span class="ods-choice-card-title">Modelo pronto</span><span class="ods-choice-card-detail">Comece de um modelo da conta e ajuste os destinatários.</span></span>
                         </button>
                         <button type="button" class="ods-choice-card" disabled>
-                            <span class="ods-choice-card-icon" aria-hidden="true"><Package :size="20" /></span>
+                            <span class="ods-choice-card-icon" aria-hidden="true"><Package :size="24" /></span>
                             <span class="ods-choice-card-text"><span class="ods-choice-card-title">Envio em massa</span><span class="ods-choice-card-detail">Disponível nos planos com envio em massa.</span></span>
                         </button>
                     </div>

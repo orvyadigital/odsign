@@ -183,6 +183,9 @@ no fim da primeira tabela e mude a regra no `CLAUDE.md` e no documento do assunt
 | 27/12/2026 | Início do site: os **Últimos envelopes** em cartões brancos com o contorno cinza-claro, no lugar do azul-claro, que segue em Em andamento; sem o bloco **Precisa de você**: o que falta assinar, o convite que não chegou e o prazo no fim vêm primeiro em Em andamento, com os mesmos botões | `docs/design-system.md` |
 | 27/12/2026 | Menu lateral do app sem o plano da conta no pé (o nome, os envelopes do mês ou da fatura e **Alterar** ou **Ver**, de 08/12/2026): o plano fica no item Plano e cobrança e, no Início, em Uso e consumo do plano | `docs/design-system.md`, `docs/modulos/pague-pelo-uso.md` |
 | 27/12/2026 | O ícone Send dos botões do site e do Superadmin com 22 px, no lugar de 18; os outros ícones dos botões seguem com 18 | `docs/design-system.md` |
+| 27/12/2026 | Botão de recolher e expandir o menu lateral, no app e no Superadmin, com os ícones Left Panel Close e Left Panel Open, no lugar das setas | `docs/design-system.md` |
+| 27/12/2026 | Plano e cobrança como o último item da lista do menu lateral, depois de Relatórios, no lugar de logo abaixo do Aceite via WhatsApp | `docs/design-system.md` |
+| 27/12/2026 | Ícones dos cartões de destaque e de escolha (Uso do plano, Relatórios, Como funciona, Incluído em todos os planos e formas de pagamento) com o mesmo peso no círculo de 40: 24, no lugar de 20, com 28 nos desenhos baixos e 20 na marca do WhatsApp | `docs/design-system.md` |
 
 ## Decisões substituídas
 

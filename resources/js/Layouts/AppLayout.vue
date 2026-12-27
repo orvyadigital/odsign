@@ -126,8 +126,6 @@ const items = computed<NavItem[]>(() => {
                 // Fora do plano (a funcionalidade): cadeado; sem mensagens de WhatsApp no plano ou mês esgotado: a página explica.
                 locked: lock('whatsapp_signing'),
             },
-            // Plano e cobrança logo abaixo do Aceite via WhatsApp (12/12/2026), só para o administrador, como a página; segue também em Configurações.
-            { key: 'plan', label: 'Plano e cobrança', icon: CreditCard, href: route('settings.plan'), active: onPlan.value, hidden: !admin.value },
             {
                 key: 'templates',
                 label: 'Modelos',
@@ -141,6 +139,8 @@ const items = computed<NavItem[]>(() => {
             // Links curtos (25/12/2026): só com o domínio curto no ar e a funcionalidade ligada (ShortUrls::available); até lá, o item não existe.
             { key: 'links', label: 'Links curtos', icon: Link2, href: route('links.index'), active: pathname.value.startsWith('/links-curtos'), hidden: !page.props.nav?.links },
             { key: 'reports', label: 'Relatórios', icon: BarChart3, href: route('reports.index'), active: pathname.value.startsWith('/relatorios'), hidden: !hasAccount.value || (!has('reports') && !lock('reports')), locked: lock('reports') },
+            // Plano e cobrança no fim da lista (27/12/2026), só para o administrador, como a página; segue também em Configurações.
+            { key: 'plan', label: 'Plano e cobrança', icon: CreditCard, href: route('settings.plan'), active: onPlan.value, hidden: !admin.value },
         ] as NavItem[]
     ).filter((i) => !i.hidden);
 });

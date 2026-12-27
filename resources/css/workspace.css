@@ -122,7 +122,7 @@
     .ods-subnav-action, .ods-nav-item.ods-subnav-action:hover { color: var(--accent-600); }
     .ods-rail-footer { flex: none; padding: .5rem 0; border-top: 1px solid var(--outline-variant); }
     .ods-rail-version { flex: none; padding: 0 .875rem .5rem; color: var(--on-surface-variant); font: var(--type-body-small); }
-    /* Recolher: a faixa de 48 px no pé do menu, com o `chevron_left` de 24 à direita (virado e centrado no recolhido). */
+    /* Recolher: a faixa de 48 px no pé do menu, com o `left_panel_close` de 24 à direita (no recolhido, o `left_panel_open`, centrado). */
     .ods-nav-collapse { display: flex; flex: none; height: 3rem; align-items: center; justify-content: flex-end; border-top: 1px solid var(--outline-variant); }
     .ods-nav-appearance { flex: none; padding: .5rem .375rem calc(.5rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--outline-variant); }
     .ods-nav-badge {

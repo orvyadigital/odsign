@@ -402,7 +402,7 @@ const subscriptionTone = computed(() => billingTone(props.subscription?.status))
                 <h3 class="mt-6 mb-3 text-sm font-medium text-on-surface-variant">Uso</h3>
                 <ul class="grid grid-cols-1 gap-3 sm:grid-cols-2" :class="usageCards.length > 4 ? 'xl:grid-cols-3' : 'xl:grid-cols-4'">
                     <li v-for="u in usageCards" :key="u.key" class="ods-feature-card">
-                        <span class="ods-feature-card-icon" aria-hidden="true"><component :is="u.icon" :size="20" /></span>
+                        <span class="ods-feature-card-icon" aria-hidden="true"><component :is="u.icon" :size="24" /></span>
                         <div class="ods-feature-card-body">
                             <p class="ods-feature-card-value">{{ num(u.used) }}<span v-if="u.limit" class="text-base font-medium text-on-surface-variant"> de {{ num(u.limit) }}</span></p>
                             <p class="ods-feature-card-text">{{ u.label }} · <span :class="{ 'font-medium text-danger-600': u.pct >= 90 }">{{ u.note }}</span></p>
@@ -628,7 +628,7 @@ const subscriptionTone = computed(() => billingTone(props.subscription?.status))
                 <div class="grid grid-cols-1 gap-3" role="radiogroup" aria-label="Forma de pagamento">
                     <label v-for="m in METHODS" :key="m.value" class="ods-choice-card">
                         <input v-model="method" type="radio" name="method" :value="m.value" class="ods-radio-input" :disabled="m.value === 'credit_card' && !methodChange.card_fee" />
-                        <span class="ods-choice-card-icon" aria-hidden="true"><component :is="m.icon" :size="20" /></span>
+                        <span class="ods-choice-card-icon" aria-hidden="true"><component :is="m.icon" :size="24" /></span>
                         <span class="ods-choice-card-text">
                             <span class="ods-choice-card-title">{{ m.value === 'credit_card' && subscription?.method === 'credit_card' ? 'Outro cartão de crédito' : m.label }}</span>
                             <span v-if="m.value === 'credit_card' && !methodChange.card_fee" class="ods-choice-card-detail">Disponível quando a próxima cobrança for gerada, até 40 dias antes do vencimento</span>

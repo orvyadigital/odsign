@@ -627,7 +627,7 @@ const appName = computed(() => usePage().props.app.name);
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3" role="radiogroup" aria-label="Forma de pagamento">
                             <label v-for="m in METHODS" :key="m.value" class="ods-choice-card">
                                 <input v-model="method" type="radio" name="method" :value="m.value" class="ods-radio-input" />
-                                <span class="ods-choice-card-icon" aria-hidden="true"><component :is="m.icon" :size="20" /></span>
+                                <span class="ods-choice-card-icon" aria-hidden="true"><component :is="m.icon" :size="24" /></span>
                                 <span class="ods-choice-card-text">
                                     <span class="ods-choice-card-title">{{ m.label }}</span>
                                     <span class="ods-choice-card-detail">{{ m.hint }}</span>

@@ -198,7 +198,7 @@ function categoryKey(e: KeyboardEvent, i: number) {
                         @click="form.category = c.value"
                         @keydown="categoryKey($event, i)"
                     >
-                        <span class="ods-choice-card-icon" aria-hidden="true"><component :is="c.icon" :size="20" /></span>
+                        <span class="ods-choice-card-icon" aria-hidden="true"><component :is="c.icon" :size="24" /></span>
                         <span class="ods-choice-card-text"><span class="ods-choice-card-title">{{ c.label }}</span><span class="ods-choice-card-detail">{{ c.description }}</span></span>
                     </button>
                 </div>

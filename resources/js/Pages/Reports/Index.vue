@@ -79,7 +79,7 @@ const chartLabel = computed(() => `Envelopes enviados e concluídos nos últimos
 
             <div class="ods-feature-numbers mt-4">
                 <component :is="c.href ? Link : 'div'" v-for="c in cards" :key="c.label" :href="c.href" class="ods-feature-card">
-                    <span class="ods-feature-card-icon" aria-hidden="true"><component :is="c.icon" :size="20" /></span>
+                    <span class="ods-feature-card-icon" aria-hidden="true"><component :is="c.icon" :size="24" /></span>
                     <div class="ods-feature-card-body">
                         <p class="ods-feature-card-value">{{ c.value }}</p>
                         <p class="ods-feature-card-text">{{ c.label }}</p>

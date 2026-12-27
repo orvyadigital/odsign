@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { ArrowDropDown, ChevronLeft, ChevronRight, History, Menu, Search, Settings, ShieldCheck, Wand, X } from '@/icons';
+import { ArrowDropDown, History, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings, ShieldCheck, Wand, X } from '@/icons';
 import AppLogo from '@/Components/AppLogo.vue';
 import GlobalSearch from '@/Components/GlobalSearch.vue';
 import SuperadminSearch from '@/Components/Superadmin/SuperadminSearch.vue';
@@ -136,7 +136,7 @@ const collapseLabel = computed(() => mini.value ? 'Expandir o menu' : 'Recolher 
                 </div>
                 <div v-if="desktop" class="ods-nav-collapse">
                     <button type="button" class="ods-icon-button" :aria-label="collapseLabel" aria-controls="menu-principal" v-tooltip.right="collapseLabel" @click="toggle">
-                        <component :is="mini ? ChevronRight : ChevronLeft" :size="24" aria-hidden="true" />
+                        <component :is="mini ? PanelLeftOpen : PanelLeftClose" :size="24" aria-hidden="true" />
                     </button>
                 </div>
             </aside>
