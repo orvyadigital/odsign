@@ -61,8 +61,11 @@ class Erasure
             }
             ErasedDocument::remember(Envelope::withoutGlobalScopes()->whereKey($envelope->id));
             $this->traces->envelope($envelope);
+            $set = $envelope->set_id;
+            app(EnvelopeSets::class)->handOverLinks($envelope);
             $envelope->delete();
             $this->assertGone($envelope);
+            app(EnvelopeSets::class)->forgetEmpty($set);
         });
         $this->deleteFiles("envelopes/{$envelope->account_id}/{$envelope->id}");
     }

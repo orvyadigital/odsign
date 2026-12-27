@@ -15,6 +15,7 @@ import TermAgreement from '@/Components/Signing/TermAgreement.vue';
 import InitialsNote from '@/Components/Signing/InitialsNote.vue';
 import RestartButton, { RESTART } from '@/Components/Signing/RestartButton.vue';
 import SenderMessage from '@/Components/Signing/SenderMessage.vue';
+import SetDocuments from '@/Components/Signing/SetDocuments.vue';
 import SigningGate from '@/Components/Signing/SigningGate.vue';
 import UiButton from '@/Components/ui/UiButton.vue';
 import UiModal from '@/Components/ui/UiModal.vue';
@@ -25,19 +26,20 @@ import UiIconAvatar from '@/Components/ui/UiIconAvatar.vue';
 import UiAlert from '@/Components/ui/UiAlert.vue';
 import UiToaster from '@/Components/ui/UiToaster.vue';
 import UiSpinner from '@/Components/ui/UiSpinner.vue';
+import UiCheckbox from '@/Components/ui/UiCheckbox.vue';
 import UiCodeInput from '@/Components/ui/UiCodeInput.vue';
 import UiCodeSubmit from '@/Components/ui/UiCodeSubmit.vue';
 import UiResendButton from '@/Components/ui/UiResendButton.vue';
 import UiTooltip from '@/Components/ui/UiTooltip.vue';
 import { useCountdown } from '@/composables/useCountdown';
-import { useSigningVersion } from '@/composables/useSigningVersion';
+import { expectChange, useSigningVersion } from '@/composables/useSigningVersion';
 import { formatDate } from '@/lib/format';
 import { scrollToElement } from '@/lib/scroll';
 import { signingHttp } from '@/lib/signing';
 import { codeHint } from '@/lib/validation';
 import type { AuthMethod } from '@/types';
 import { toast } from '@/lib/toast';
-import type { DocumentInfo, FieldInfo, RubricFit, SignerRequestInfo } from '@/types';
+import type { DocumentInfo, FieldInfo, RubricFit, SignerRequestInfo, SigningSet } from '@/types';
 import UiSelect from '@/Components/ui/UiSelect.vue';
 
 const appName = computed(() => usePage().props.app?.name ?? 'ODSign');
@@ -94,6 +96,8 @@ const props = defineProps<{
     envelope: { id: string; subject: string; message: string | null; sender: { name: string; email: string }; status: string; void_reason: string | null; has_final: boolean; has_signers: boolean; final_url?: string | null; expires_at: string | null; proofs?: { package: boolean; timestamp_issued: boolean } | null };
     recipient: { id: number; name: string; email: string; type: string; shared: boolean; initials: string; has_signature: boolean; signature_type?: string | null; signature_image?: string | null; initials_image?: string | null };
     documents: DocumentInfo[];
+    /** Um PDF assinado para cada documento: os documentos do mesmo envio, com a situação de cada um (null: enviado sozinho). */
+    set?: SigningSet | null;
     fields: FieldInfo[];
     savedSignature: { full_name: string; initials: string; type: string; font: string | null } | null;
     /** Depois de assinar: convite discreto para conhecer o ODSign (só com o cadastro público ligado). */
@@ -104,6 +108,13 @@ const props = defineProps<{
 
 /** O remetente corrigiu o documento com a página aberta: ela abriu de novo, na versão atual. */
 const corrected = useSigningVersion(() => props.version);
+/** Quantos documentos esta confirmação assina: mais de um só no conjunto, em que cada um fica com o próprio arquivo e a própria trilha. */
+const together = computed(() => (props.state === 'sign' && props.set && props.set.signing > 1 ? props.set.signing : 0));
+/** No fim do conjunto, o assunto do envio, e não o do primeiro documento. */
+const title = computed(() => (props.set && !together.value ? props.set.subject : props.envelope.subject));
+const theDocument = computed(() => (together.value ? 'os documentos' : 'o documento'));
+/** Os do mesmo envio que já saíram da vez desta pessoa. */
+const setDone = computed(() => (props.set?.items ?? []).filter((i) => i.state !== 'sign'));
 const fields = ref<FieldInfo[]>(props.fields.map((f) => ({ ...f })));
 /** Documento fechado até informar o código de acesso e/ou o código pelo celular (WhatsApp ou SMS). */
 const locked = computed(() => props.needsCode || !!props.needsWhatsApp || !!props.needsSms);
@@ -276,10 +287,12 @@ const phoneGate = computed(() => {
 });
 const sendPhoneCode = () => phoneGate.value?.send();
 const verifyPhoneCode = () => phoneGate.value?.verify();
-const declineForm = useForm({ reason: '' });
+const declineForm = useForm<{ reason: string; documents: string[] }>({ reason: '', documents: [] });
+const declineHint = computed(() => (together.value && !declineForm.documents.length ? 'Escolha os documentos que você recusa.' : declineForm.reason.trim() ? null : 'Escreva o motivo para recusar.'));
 /** Quem só visualiza não recusa: a recusa encerra o envelope de todos. */
 const menu = computed(() => [
-    { label: 'Baixar o documento', href: route('signing.download', [props.token, 'original']) },
+    // No conjunto, cada documento tem o próprio Baixar, ao lado do nome.
+    ...(together.value ? [] : [{ label: 'Baixar o documento', href: props.set ? (props.set.items.find((i) => i.envelope_id === props.envelope.id)?.original_url ?? '') : route('signing.download', [props.token, 'original']) }]),
     { label: 'Terminar mais tarde', action: () => toast('Seu progresso foi salvo. Para continuar, abra o mesmo link que você recebeu.', 'info') },
     ...(props.signAs ? [{ label: 'Recusar assinatura', action: () => (declineOpen.value = true), danger: true }] : []),
 ]);
@@ -451,23 +464,23 @@ const readyTitle = computed(() => {
 });
 const howText = computed(() => {
     const a = actionLabel.value;
-    if (multi.value) return `Leia o documento e selecione ${a}. Depois, você ${joinSteps(methodSteps.value)}.`;
+    if (multi.value) return `Leia ${theDocument.value} e selecione ${a}. Depois, você ${joinSteps(methodSteps.value)}.`;
     switch (method.value) {
         case 'link':
-            return `Leia o documento e selecione ${a} para confirmar.`;
+            return `Leia ${theDocument.value} e selecione ${a} para confirmar.`;
         case 'signature':
-            return `Leia o documento e selecione ${a} para desenhar sua assinatura.`;
+            return `Leia ${theDocument.value} e selecione ${a} para desenhar sua assinatura.`;
         case 'email':
         case 'sms':
         case 'whatsapp':
-            return `Leia o documento e selecione ${a}: enviaremos um código ${tokenVia.value} para ${props.auth?.token?.masked ?? (method.value === 'email' ? 'o seu e-mail' : 'o seu celular')}.`;
+            return `Leia ${theDocument.value} e selecione ${a}: enviaremos um código ${tokenVia.value} para ${props.auth?.token?.masked ?? (method.value === 'email' ? 'o seu e-mail' : 'o seu celular')}.`;
         case 'document':
-            return `Leia o documento e selecione ${a} para fotografar a frente e o verso do seu documento pessoal.`;
+            return `Leia ${theDocument.value} e selecione ${a} para fotografar a frente e o verso do seu documento pessoal.`;
         case 'selfie':
-            return `Leia o documento e selecione ${a} para tirar uma selfie segurando o seu documento pessoal.`;
+            return `Leia ${theDocument.value} e selecione ${a} para tirar uma selfie segurando o seu documento pessoal.`;
         default:
             // Quem só visualiza não preenche nem assina nada.
-            return props.recipient.type === 'viewer' ? 'Leia o documento e selecione Concluir.' : 'Você preencheu os campos obrigatórios. Revise e selecione Concluir.';
+            return props.recipient.type === 'viewer' ? `Leia ${theDocument.value} e selecione Concluir.` : 'Você preencheu os campos obrigatórios. Revise e selecione Concluir.';
     }
 });
 // ---------------------------------------------------------------- rubrica de todas as páginas
@@ -478,6 +491,8 @@ const CONFIRM_VERBS: Record<string, string> = { approve: 'aprova', ratify: 'homo
 const confirmVerb = computed(() => CONFIRM_VERBS[props.signAs?.kind ?? ''] ?? 'assina');
 /** Botão da janela final: "Confirmar e assinar", ou "Rubricar e assinar" quando a rubrica vai junto. */
 const confirmLabel = computed(() => `${initialsPending.value ? 'Rubricar' : 'Confirmar'} e ${actionLabel.value.toLowerCase()}`);
+/** O botão da barra de baixo diz quantos documentos a confirmação assina ("Assinar 10 documentos"). */
+const signLabel = computed(() => (together.value ? `${actionLabel.value}${props.signAs?.kind === 'receipt' ? ' de' : ''} ${together.value} documentos` : actionLabel.value));
 /** Título da confirmação do link pessoal, pelo papel ("Confirmar aprovação", nunca "Confirmar: aprovar"). */
 const CONFIRM_TITLES: Record<string, string> = { approve: 'Confirmar aprovação', ratify: 'Confirmar homologação', receipt: 'Confirmar recebimento' };
 const linkConfirmTitle = computed(() => CONFIRM_TITLES[props.signAs?.kind ?? ''] ?? 'Confirmar assinatura');
@@ -521,7 +536,7 @@ const stepsText = computed(() => {
     if (!steps.length) return howText.value;
     if (multi.value) {
         steps.push(...methodSteps.value);
-        return `Leia o documento e selecione ${a}. Depois, você ${joinSteps(steps)}.`;
+        return `Leia ${theDocument.value} e selecione ${a}. Depois, você ${joinSteps(steps)}.`;
     }
     switch (method.value) {
         case 'link':
@@ -543,7 +558,7 @@ const stepsText = computed(() => {
             break;
     }
     const list = steps.length > 1 ? `${steps.slice(0, -1).join(', ')} e ${steps[steps.length - 1]}` : steps[0];
-    return `Leia o documento e selecione ${a}. Depois, você ${list}.`;
+    return `Leia ${theDocument.value} e selecione ${a}. Depois, você ${list}.`;
 });
 /** O que o remetente pediu além da assinatura, numa frase do termo (papel, rubrica e documentos). */
 const consentExtras = computed(() => {
@@ -724,6 +739,7 @@ function submitFinish(code?: string) {
     // Um envio por vez: o Enter repetido no código ou o toque duplo no botão final não mandam a assinatura duas vezes.
     if (finishing.value) return;
     finishing.value = true;
+    if (props.set) expectChange(); // um documento que não foi assinado fica na página, sem dizer que o remetente o corrigiu
     // A rubrica (quando pedida) vai na mesma confirmação: a janela final mostrou a rubrica.
     router.post(route('signing.finish', props.token), { ...(code ? { code } : {}), ...(initialsPending.value ? { initials: true } : {}) }, {
         ...outcome('assinatura', () => (finishing.value = false)),
@@ -749,7 +765,8 @@ function submitFinish(code?: string) {
     });
 }
 function decline() {
-    declineForm.post(route('signing.decline', props.token), outcome('recusa', () => undefined));
+    if (props.set) expectChange();
+    declineForm.transform((data) => (together.value ? data : { reason: data.reason })).post(route('signing.decline', props.token), outcome('recusa', () => undefined));
 }
 // ---------------------------------------------------------------- resposta que não chega e página que mudou de situação
 /** A assinatura ou a recusa saiu sem resposta: a página espera a conexão para perguntar ao servidor se ela valeu. */
@@ -803,8 +820,22 @@ watch(away, (gone) => {
     for (const open of [adoptOpen, declineOpen, captureOpen, selfieOpen, taxIdOpen, tokenOpen, linkConfirmOpen, requestsOpen]) open.value = false;
     finishAfterAdopt.value = continueAfterTaxId.value = continueAfterRequests.value = false;
 });
+/** O fim do conjunto: a situação de cada documento está na lista; o título diz só o que falta. */
+const setInfo = computed(() => {
+    const some = (...states: string[]) => props.set!.items.some((i) => states.includes(i.state));
+    if (props.state === 'sign') return null;
+    if (some('finalizing') && finalizePolls.value < FINALIZE_POLLS) return { icon: null, tone: '', title: 'Finalizando os documentos…', text: 'Estamos gerando os documentos assinados; eles aparecem aqui em instantes.' };
+    if (some('finalizing', 'signed')) return { icon: CircleCheck, tone: 'text-success-600', title: 'Pronto! Você concluiu sua parte.', text: 'Quando todos concluírem, você receberá os documentos assinados.' };
+    if (some('correcting')) return { icon: Clock, tone: 'text-on-surface-variant', title: 'Documento em correção', text: 'O remetente está corrigindo um dos documentos. Você receberá um novo aviso quando ele terminar.' };
+    if (some('completed')) return { icon: CircleCheck, tone: 'text-success-600', title: 'Documentos concluídos', text: 'Cada documento tem o próprio arquivo assinado, com a trilha de assinaturas no final.' };
+    if (some('waiting')) return { icon: Clock, tone: 'text-on-surface-variant', title: 'Ainda não é a sua vez', text: 'Você receberá um aviso quando os documentos estiverem prontos para você.' };
+    if (some('expired')) return { icon: Clock, tone: 'text-warning-600', title: 'Documentos expirados', text: 'O prazo para assinatura terminou. Fale com o remetente.' };
+    if (some('declined')) return { icon: CircleX, tone: 'text-danger-600', title: 'Documentos recusados', text: 'Estes documentos não podem mais ser assinados.' };
+    return { icon: Ban, tone: 'text-on-surface-variant', title: 'Documentos anulados', text: 'O remetente anulou estes documentos.' };
+});
 // Os avisos seguintes chegam pela forma de envio de cada um (e-mail, WhatsApp ou SMS): os textos não citam o canal.
 const doneInfo = computed(() => {
+    if (props.set) return setInfo.value;
     // Só com cópias ou quem visualiza, ninguém assinou nada.
     const [all, file] = props.envelope.has_signers ? ['Todos assinaram. ', 'documento assinado'] : ['', 'documento'];
     switch (props.state) {
@@ -840,13 +871,13 @@ const captureConfirm = computed(() => (initialsPending.value || (props.signAs &&
 </script>
 
 <template>
-    <Head :title="envelope.subject" />
+    <Head :title="title" />
     <!-- Com a barra fixa de baixo, o espaço dela no fim da página (a altura medida): o rodapé (Verificar, Privacidade) não fica escondido -->
     <div ref="root" class="flex min-h-screen flex-col bg-canvas" :class="{ 'pb-44 sm:pb-36': barVisible && !barHeight }" :style="barVisible && barHeight ? { paddingBottom: `${barHeight}px`, '--ods-bottom-bar': `${barHeight}px` } : guideVisible ? { paddingBottom: '5.5rem', '--ods-bottom-bar': '4.5rem' } : undefined">
         <header class="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-outline-variant bg-surface px-4 sm:gap-4 sm:px-5">
             <AppLogo name="" />
             <div class="min-w-0 flex-1">
-                <h1 v-tooltip.truncated.bottom="envelope.subject" class="truncate text-base font-medium sm:text-lg">{{ envelope.subject }}</h1>
+                <h1 v-tooltip.truncated.bottom="title" class="truncate text-base font-medium sm:text-lg">{{ title }}</h1>
                 <p v-if="envelope.sender.name" v-tooltip.truncated.bottom="envelope.sender.name" class="truncate text-xs text-on-surface-variant">Enviado por {{ envelope.sender.name }}</p>
             </div>
             <RestartButton v-if="state !== 'finalizing'" class="ods-row-action ml-auto shrink-0" />
@@ -891,14 +922,15 @@ const captureConfirm = computed(() => (initialsPending.value || (props.signAs &&
         </SigningGate>
 
         <!-- Estados finais -->
-        <main v-else-if="doneInfo" class="flex flex-1 flex-col items-center px-4 py-6 sm:p-6" :class="{ 'justify-center': !envelope.final_url }">
+        <main v-else-if="doneInfo" class="flex flex-1 flex-col items-center px-4 py-6 sm:p-6" :class="{ 'justify-center': !envelope.final_url || set }">
             <div class="ods-panel w-full max-w-lg p-6 text-center sm:pt-10">
                 <component :is="doneInfo.icon" v-if="doneInfo.icon" :size="48" class="mx-auto" :class="doneInfo.tone" />
                 <UiSpinner v-else size="lg" class="mx-auto" />
                 <h2 class="mt-4 text-2xl font-semibold">{{ doneInfo.title }}</h2>
                 <p class="mt-2 text-on-surface-variant">{{ doneInfo.text }}</p>
                 <!-- Downloads: o documento com a trilha no fim (em destaque), o original e a trilha completa (ZIP com tudo) -->
-                <ul v-if="downloads.length" class="ods-list--bleed mt-6 divide-y divide-outline-variant border-t border-outline-variant">
+                <SetDocuments v-if="set" class="mt-6" :items="set.items" />
+                <ul v-else-if="downloads.length" class="ods-list--bleed mt-6 divide-y divide-outline-variant border-t border-outline-variant">
                     <li v-for="d in downloads" :key="d.kind">
                         <a :href="route('signing.download', [token, d.kind])" class="ods-list-item">
                             <component :is="d.icon" :size="20" :class="{ 'text-accent-600': d.main }" aria-hidden="true" />
@@ -908,8 +940,8 @@ const captureConfirm = computed(() => (initialsPending.value || (props.signAs &&
                     </li>
                 </ul>
                 <!-- O documento e quem enviou (com o e-mail, para falar com o remetente) -->
-                <div class="-mx-6 border-t border-outline-variant px-6 pt-4 text-sm" :class="{ 'mt-6': !downloads.length }">
-                    <p class="font-medium break-words text-on-surface">{{ envelope.subject }}</p>
+                <div class="-mx-6 border-t border-outline-variant px-6 pt-4 text-sm" :class="{ 'mt-6': !downloads.length || set }">
+                    <p class="font-medium break-words text-on-surface">{{ set?.subject ?? envelope.subject }}</p>
                     <p class="mt-0.5 text-on-surface-variant">Enviado por {{ envelope.sender.name }}</p>
                     <p v-if="envelope.sender.email" class="text-on-surface-variant [overflow-wrap:anywhere]">{{ envelope.sender.email }}</p>
                 </div>
@@ -923,7 +955,7 @@ const captureConfirm = computed(() => (initialsPending.value || (props.signAs &&
                 </div>
                 <NewsInvite v-if="news" :token="token" :resend-in="news.resend_in" :ttl="news.ttl" :privacy-url="legal?.privacy_url" />
             </div>
-            <div v-if="state === 'completed' && envelope.final_url" class="mt-6 w-full">
+            <div v-if="state === 'completed' && envelope.final_url && !set" class="mt-6 w-full">
                 <PdfDocument :url="envelope.final_url" :scale="zoom" :room="room" :document-id="0" @refused="router.reload()" />
             </div>
         </main>
@@ -932,15 +964,16 @@ const captureConfirm = computed(() => (initialsPending.value || (props.signAs &&
         <main v-else class="relative flex-1 pb-8">
             <!-- Aviso do topo, alinhado ao documento: o que é, quem enviou e para quê, a mensagem e os documentos pedidos -->
             <div class="px-4 pt-4 sm:pt-6">
-                <UiAlert v-if="corrected" tone="warning" class="mx-auto mb-4" :style="alignStyle" title="O remetente corrigiu este documento">Esta é a versão atual. Leia de novo antes de {{ actionLabel.toLowerCase() }}.</UiAlert>
+                <UiAlert v-if="corrected" tone="warning" class="mx-auto mb-4" :style="alignStyle" :title="set ? 'Os documentos mudaram' : 'O remetente corrigiu este documento'">Esta é a versão atual. Leia de novo antes de {{ actionLabel.toLowerCase() }}.</UiAlert>
                 <section class="ods-panel mx-auto mb-4 w-full p-4 sm:p-5" :style="alignStyle">
                     <h2 class="text-base font-semibold break-words">{{ envelope.subject }}</h2>
-                    <p class="mt-1 text-sm"><b class="font-semibold">{{ envelope.sender.name }}</b> enviou este documento para <b v-if="recipient.shared" class="font-semibold">{{ recipient.name }}</b><template v-else>você</template> {{ purpose }}.</p>
+                    <p class="mt-1 text-sm"><b class="font-semibold">{{ envelope.sender.name }}</b> enviou {{ together ? `${together} documentos` : 'este documento' }} para <b v-if="recipient.shared" class="font-semibold">{{ recipient.name }}</b><template v-else>você</template> {{ purpose }}.</p>
                     <p v-if="method" class="mt-1 text-sm text-on-surface-variant">{{ stepsText }}</p>
                     <p class="mt-0.5 flex flex-wrap gap-x-2 text-xs text-on-surface-variant">
                         <span class="min-w-0 [overflow-wrap:anywhere]">{{ envelope.sender.email }}</span>
                         <template v-if="envelope.expires_at"><span aria-hidden="true">·</span><span>Expira em {{ formatDate(envelope.expires_at, false) }}</span></template>
                     </p>
+                    <p v-if="together" class="mt-1 text-sm text-on-surface-variant">Uma confirmação vale para todos, e cada documento fica com o próprio arquivo assinado. Para recusar só alguns, use Outras ações.</p>
                     <SenderMessage v-if="envelope.message" :text="envelope.message" />
                     <!-- Com a barra de baixo à vista, a caixa do termo fica só lá, ao lado do botão -->
                     <TermAgreement v-if="!consented && !barVisible" v-model="agreed" class="mt-3" :privacy-url="legal?.privacy_url" @term="termOpen = true" />
@@ -953,6 +986,8 @@ const captureConfirm = computed(() => (initialsPending.value || (props.signAs &&
                             <UiButton variant="link" :loading="consenting && requestsFromNotice" @click="(requestsFromNotice = !consented), openRequests()">{{ missingRequests.length ? 'Enviar agora' : 'Ver ou trocar' }}</UiButton>
                         </p>
                     </div>
+                    <!-- Do mesmo envio, os que já saíram da vez desta pessoa (assinados, recusados, anulados) -->
+                    <SetDocuments v-if="setDone.length" class="mt-3" :items="setDone" title="Do mesmo envio" />
                 </section>
             </div>
             <!-- O botão flutuante estendido do M3, embaixo à direita (08/12/2026; antes, uma seta que cobria o texto no celular) -->
@@ -962,8 +997,8 @@ const captureConfirm = computed(() => (initialsPending.value || (props.signAs &&
             <div v-for="(d, i) in documents" :key="d.id" class="mb-8">
                 <!-- Mais de um documento: o nome e a posição de cada um, para quem assina saber onde está. -->
                 <div v-if="documents.length > 1" class="mx-auto mb-2 flex items-baseline justify-between gap-3 px-4 text-sm" :style="alignStyle">
-                    <p class="min-w-0 truncate font-medium text-on-surface" v-tooltip.truncated="d.name">Documento {{ i + 1 }} de {{ documents.length }} · {{ d.name }}</p>
-                    <span class="shrink-0 text-xs text-on-surface-variant tabular-nums">{{ d.pages === 1 ? '1 página' : `${d.pages} páginas` }}</span>
+                    <p class="min-w-0 font-medium text-on-surface" :class="together ? 'break-words' : 'truncate'" v-tooltip.truncated="d.name">Documento {{ i + 1 }} de {{ documents.length }} · {{ d.name }}</p>
+                    <span class="shrink-0 text-xs text-on-surface-variant tabular-nums">{{ d.pages === 1 ? '1 página' : `${d.pages} páginas` }}<template v-if="together && d.envelope_id"> · <a :href="route('signing.download', [token, 'original', { documento: d.envelope_id }] as any)" class="ods-hit text-accent-600 hover:underline">Baixar<span class="sr-only"> {{ d.name }}</span></a></template></span>
                 </div>
                 <PdfDocument
                     :ref="(el) => (readers[d.id] = el as Reader | null)"
@@ -1067,7 +1102,7 @@ const captureConfirm = computed(() => (initialsPending.value || (props.signAs &&
                             </p>
                         </div>
                     </div>
-                    <UiButton variant="primary" size="lg" class="w-full shrink-0 sm:w-auto sm:min-w-40" :loading="signBusy" :disabled="mustAgree" @click="sign">{{ actionLabel }}</UiButton>
+                    <UiButton variant="primary" size="lg" class="w-full shrink-0 sm:w-auto sm:min-w-40" :loading="signBusy" :disabled="mustAgree" @click="sign">{{ signLabel }}</UiButton>
                 </div>
             </div>
         </main>
@@ -1082,7 +1117,8 @@ const captureConfirm = computed(() => (initialsPending.value || (props.signAs &&
             <!-- O termo rola dentro do quadro (a caixa de concordar fica sempre à vista); o esmaecido embaixo mostra que há mais -->
             <div class="mt-4 max-h-56 overflow-y-auto rounded-md border border-outline-variant bg-surface px-4 pt-4 text-sm text-on-surface-variant" tabindex="0" role="region" aria-label="Termo de uso de assinatura eletrônica">
                 <p class="mb-2 font-semibold text-on-surface">Termo de uso de assinatura eletrônica</p>
-                <p>Ao continuar, você concorda em receber e assinar este documento em formato eletrônico e admite como válida a assinatura eletrônica feita nesta plataforma, como meio de comprovar a autoria e a integridade do documento (art. 10, § 2º, da MP nº 2.200-2/2001).</p>
+                <p>Ao continuar, você concorda em receber e assinar {{ together ? `estes ${together} documentos` : 'este documento' }} em formato eletrônico e admite como válida a assinatura eletrônica feita nesta plataforma, como meio de comprovar a autoria e a integridade {{ together ? 'de cada documento' : 'do documento' }} (art. 10, § 2º, da MP nº 2.200-2/2001).</p>
+                <p v-if="together" class="mt-2">Os documentos são: {{ documents.map((d) => d.name).join(', ') }}. O aceite, a confirmação e o que você informar ou fotografar agora valem para cada um deles, e cada um terá o próprio arquivo assinado, com a própria trilha de assinaturas. Você pode recusar um ou mais e assinar os outros.</p>
                 <p class="mt-2">Registraremos seu e-mail ou celular, endereço IP, navegador, data e hora de cada ação e o resumo criptográfico (SHA-256) do documento, que constarão na trilha de assinaturas e no comprovante de conclusão.</p>
                 <p v-if="has('link')" class="mt-2">Este link é pessoal: o acesso por ele e a sua confirmação na tela registram a assinatura, que será incluída na trilha de assinaturas anexada ao fim do documento.</p>
                 <p v-if="has('signature')" class="mt-2">Você vai desenhar sua assinatura na tela; ela será incluída na trilha de assinaturas anexada ao fim do documento.</p>
@@ -1117,7 +1153,7 @@ const captureConfirm = computed(() => (initialsPending.value || (props.signAs &&
         <UiModal v-model:open="linkConfirmOpen" :title="linkConfirmTitle" size="sm">
             <p class="text-sm">
                 Ao confirmar, você {{ confirmVerb }} <b class="font-semibold">{{ envelope.subject }}</b> eletronicamente{{ signAs?.kind === 'sign' && signAs.label ? ` como ${signAs.label.toLowerCase()}` : '' }}, em nome de {{ recipient.name }}. O registro vai para a
-                trilha de assinaturas, no fim do documento.
+                trilha de assinaturas, no fim {{ together ? 'de cada documento' : 'do documento' }}.
             </p>
             <InitialsNote v-if="initialsPending && initials" class="mt-4" :text="initials.text" :fit="initials.fit" :pages="initials.pages" :date="initials.date" />
             <template #footer>
@@ -1192,12 +1228,16 @@ const captureConfirm = computed(() => (initialsPending.value || (props.signAs &&
 
         <!-- Recusar -->
         <UiModal v-model:open="declineOpen" title="Recusar assinatura" size="md">
-            <p class="text-sm text-on-surface-variant">O remetente e os demais destinatários serão avisados e o documento não poderá mais ser assinado.</p>
+            <p class="text-sm text-on-surface-variant">{{ together ? 'Escolha os documentos que você recusa. O remetente e os demais destinatários serão avisados, e eles não poderão mais ser assinados. Os outros continuam aqui para você assinar.' : 'O remetente e os demais destinatários serão avisados e o documento não poderá mais ser assinado.' }}</p>
+            <div v-if="together" class="mt-4 flex flex-col gap-3" role="group" aria-label="Documentos recusados">
+                <UiCheckbox v-for="d in documents" :key="d.id" v-model="declineForm.documents" :value="d.envelope_id">{{ d.name }}</UiCheckbox>
+            </div>
+            <p v-if="declineForm.errors.documents" class="ods-error">{{ declineForm.errors.documents }}</p>
             <div class="mt-4"><UiTextarea id="decline-reason" v-model="declineForm.reason" label="Motivo" required maxlength="500" :rows="3" :error="declineForm.errors.reason" help="O remetente recebe o motivo junto com o aviso da recusa." /></div>
             <template #footer>
                 <UiButton variant="ghost" @click="declineOpen = false">Cancelar</UiButton>
-                <UiTooltip :text="declineForm.reason.trim() ? null : 'Escreva o motivo para recusar.'">
-                    <UiButton variant="danger" class="max-sm:w-full" :loading="declineForm.processing" :disabled="!declineForm.reason.trim()" @click="decline">Recusar</UiButton>
+                <UiTooltip :text="declineHint">
+                    <UiButton variant="danger" class="max-sm:w-full" :loading="declineForm.processing" :disabled="!!declineHint" @click="decline">Recusar</UiButton>
                 </UiTooltip>
             </template>
         </UiModal>

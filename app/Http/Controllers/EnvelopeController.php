@@ -7,6 +7,7 @@ use App\Models\ActivityLog;
 use App\Models\Contact;
 use App\Models\Envelope;
 use App\Models\EnvelopeBatch;
+use App\Models\EnvelopeSet;
 use App\Models\Folder;
 use App\Models\IdentityDocument;
 use App\Models\Recipient;
@@ -16,6 +17,7 @@ use App\Services\AuditLogger;
 use App\Services\ContactBook;
 use App\Services\DraftVersion;
 use App\Services\EnvelopeService;
+use App\Services\EnvelopeSets;
 use App\Services\Identity\IdDocumentService;
 use App\Services\Pdf\PdfFont;
 use App\Services\Proofs\ProofManager;
@@ -102,6 +104,10 @@ class EnvelopeController extends Controller implements HasMiddleware
         if ($batch = (int) $request->input('lote')) {
             $q->where('batch_id', $batch);
         }
+        // Os do mesmo envio, com um PDF assinado para cada documento (EnvelopeSets).
+        if ($set = self::setOf($request)) {
+            $q->where('set_id', $set);
+        }
         if (($s = NameSearch::typed($request)) !== '') {
             $q->matching($s);
         }
@@ -135,6 +141,14 @@ class EnvelopeController extends Controller implements HasMiddleware
 
         // O id desempata: sem ele, o PostgreSQL repete e pula envelopes entre as páginas quando vários têm a mesma alteração.
         return $q->orderBy($sort, $dir)->orderBy('id', $dir);
+    }
+
+    /** O conjunto pedido no endereço (?conjunto=), só quando tem a forma de um: o PostgreSQL recusa outro texto na comparação. */
+    protected static function setOf(Request $request): ?string
+    {
+        $id = (string) $request->input('conjunto');
+
+        return Str::isUuid($id) ? $id : null;
     }
 
     /**
@@ -187,12 +201,15 @@ class EnvelopeController extends Controller implements HasMiddleware
                 'dir' => $request->input('dir', 'desc'),
                 'per_page' => $perPage,
                 'lote' => ($batch = (int) $request->input('lote')) ? $batch : null,
+                'conjunto' => self::setOf($request),
                 'category' => $request->input('category') ?: null,
             ],
             // Categorias já usadas nos envelopes que a pessoa vê (o filtro só aparece com alguma).
             'categories' => Envelope::envelopes()->visibleFor($u)->whereNotNull('category')->where('category', '!=', '')->distinct()->orderBy('category')->limit(50)->pluck('category'),
             // Nome do envio em massa filtrado (chip "Envio em massa" na lista), para quem pode abri-lo.
             'batch' => ($batch = (int) $request->input('lote')) ? EnvelopeBatch::query()->visibleFor($u)->whereKey($batch)->value('name') : null,
+            // Assunto do conjunto filtrado, para quem vê algum envelope dele.
+            'set' => ($set = self::setOf($request)) && Envelope::envelopes()->visibleFor($u)->where('set_id', $set)->exists() ? EnvelopeSet::whereKey($set)->value('subject') : null,
             'folders' => Folder::where('user_id', $u->id)->orderBy('name')->get(['id', 'name']),
         ]);
     }
@@ -350,6 +367,8 @@ class EnvelopeController extends Controller implements HasMiddleware
                 'remind' => $manage && ! $this->impersonating() && in_array($envelope->status, ['sent', 'delivered'], true),
             ],
             'waiting' => Presenter::waiting($envelope),
+            // Os outros documentos do mesmo envio, com a situação de cada um (vazio: enviado sozinho).
+            'setItems' => app(EnvelopeSets::class)->siblings($envelope, $u),
             'templatesEnabled' => feature('templates'),
         ]);
     }
@@ -409,12 +428,20 @@ class EnvelopeController extends Controller implements HasMiddleware
             // Envelopes que ainda dá para enviar neste mês (null = sem limite; a correção não conta de novo): o aviso
             // aparece só quando faltam poucos.
             'remaining' => $envelope->is_template || $envelope->status === 'correct' ? null : $this->service->remainingThisMonth($envelope->account),
+            // Um PDF assinado para cada documento (EnvelopeSets): só no rascunho e com a função disponível para quem envia.
+            'splitEnabled' => $this->splits($envelope),
+            'splitMax' => EnvelopeSet::MAX,
             // Preencher com IA: se aparece, se dá para ler agora (e o motivo), e a pergunta sem resposta, a leitura em curso ou a última.
             'ai' => $envelope->is_template || ! $envelope->isDraft() ? null : app(AiReadings::class)->state(auth()->user()) + ['extraction' => app(AiReadings::class)->present($envelope)],
             // Rascunho guardado sozinho: a versão que esta tela tem e o sinal de que ela veio do servidor agora, e não do histórico.
             'draft' => $version === null ? null : ['version' => $version, 'opened' => Str::random(12)],
             'categories' => ['Contrato de prestação de serviços', 'Contrato de trabalho', 'Acordo de confidencialidade (NDA)', 'Contrato de compra e venda', 'Locação', 'Procuração', 'Termo de adesão', 'Outro'],
         ]);
+    }
+
+    protected function splits(Envelope $envelope): bool
+    {
+        return ! $envelope->is_template && $envelope->isDraft() && app(EnvelopeSets::class)->available($envelope->sender ?? $envelope->account);
     }
 
     /**
@@ -466,6 +493,7 @@ class EnvelopeController extends Controller implements HasMiddleware
         if (array_key_exists('recipients', $data)) {
             $data['recipients'] = $this->allowedRecipients($envelope, $data['recipients']);
         }
+        $data = $this->allowedSplit($envelope, $data);
         // Envio da correção que o servidor recusa (forma de autenticação indisponível, celular faltando): nada fica gravado,
         // para a trilha não contar mudanças que ninguém recebeu nem repeti-las na nova tentativa.
         try {
@@ -500,12 +528,16 @@ class EnvelopeController extends Controller implements HasMiddleware
             // Agenda de contatos: liga cada destinatário ao contato (o escolhido ou o de mesmo nome) e, com "Adicionar aos
             // contatos", cadastra quem ainda não está. Só depois do envio, que já conferiu nomes, e-mails e celulares.
             app(ContactBook::class)->remember($envelope->fresh(), $request->user());
+            $count = $corrected || ! $envelope->fresh()->set_id ? 1 : Envelope::where('set_id', $envelope->fresh()->set_id)->count();
             // Quem envia e também assina na primeira vez (Sou o único signatário, Incluir-me): segue direto para assinar.
             $sent = $envelope->fresh();
             $mine = $corrected ? null : $sent->recipients()->where('email', $request->user()->email)->whereIn('status', ['sent', 'delivered'])
                 ->where('routing_order', $sent->current_routing_order)->first();
             if ($mine) {
-                return redirect()->route('signing.show', $mine->shareToken())->with('success', 'Envelope enviado. Agora é a sua vez de assinar.');
+                return redirect()->route('signing.show', $mine->shareToken())->with('success', $count > 1 ? "{$count} documentos enviados. Agora é a sua vez de assinar." : 'Envelope enviado. Agora é a sua vez de assinar.');
+            }
+            if ($count > 1) {
+                return redirect()->route('envelopes.index', ['conjunto' => $sent->set_id, 'date' => 'all'])->with('success', "{$count} envelopes enviados para assinatura, um para cada documento.");
             }
 
             return redirect()->route('envelopes.index', ['sender' => 'me'])->with('success', $corrected ? 'Correções enviadas aos destinatários.' : 'Envelope enviado para assinatura.');
@@ -550,6 +582,7 @@ class EnvelopeController extends Controller implements HasMiddleware
             'expire_after_days' => ['integer', 'min:1', 'max:365'],
             'expire_warn_days' => ['integer', 'min:0', 'max:60'],
             'allow_reassign' => ['boolean'],
+            'split_documents' => ['boolean'],
             'recipients' => ['array', 'max:50'],
             'recipients.*.id' => ['nullable', 'integer'],
             'recipients.*.type' => ['required', Rule::in(array_keys(Recipient::TYPES))],
@@ -580,6 +613,12 @@ class EnvelopeController extends Controller implements HasMiddleware
             'recipients.*.attachment_requests.*.help' => ['nullable', 'string', 'max:200'],
             'recipients.*.attachment_requests.*.required' => ['nullable', 'boolean'],
         ];
+    }
+
+    /** A opção Um PDF assinado para cada documento só fica ligada enquanto a tela a mostra: a conta que a perdeu envia como antes. */
+    protected function allowedSplit(Envelope $envelope, array $data): array
+    {
+        return $this->splits($envelope) ? $data : ['split_documents' => false] + $data;
     }
 
     /**
@@ -636,6 +675,7 @@ class EnvelopeController extends Controller implements HasMiddleware
         if (array_key_exists('recipients', $data)) {
             $data['recipients'] = $this->allowedRecipients($envelope, $data['recipients']);
         }
+        $data = $this->allowedSplit($envelope, $data);
 
         return DB::transaction(function () use ($envelope, $data, $from, $versions) {
             if ($envelope->is_template || $envelope->lockStatus() !== 'created') {
@@ -699,9 +739,15 @@ class EnvelopeController extends Controller implements HasMiddleware
     public function void(Request $request, Envelope $envelope)
     {
         $this->authorizeManage($envelope);
-        $data = $request->validate(['reason' => ['required', 'string', 'max:200']], ['reason.required' => 'Informe o motivo da anulação.']);
+        $data = $request->validate(['reason' => ['required', 'string', 'max:200'], 'whole_set' => ['nullable', 'boolean']], ['reason.required' => 'Informe o motivo da anulação.']);
 
         return $this->act(function () use ($envelope, $data) {
+            // Do mesmo envio, os que ainda estão em curso, com um aviso só por pessoa.
+            if (($data['whole_set'] ?? false) && $envelope->set_id) {
+                $count = app(EnvelopeSets::class)->void($envelope, $data['reason']);
+
+                return back()->with('success', $count === 1 ? "\"{$envelope->subject}\" foi anulado." : "{$count} envelopes foram anulados.");
+            }
             $this->service->void($envelope, $data['reason']);
 
             return back()->with('success', "\"{$envelope->subject}\" foi anulado.");

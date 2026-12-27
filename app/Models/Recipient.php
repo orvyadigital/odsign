@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasNumericKey;
+use App\Services\CompletionService;
 use App\Services\Notifier;
 use App\Services\Pdf\PdfFont;
 use App\Services\SigningService;
@@ -13,11 +14,13 @@ use App\Support\TaxId;
 use App\Support\Text;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
@@ -144,6 +147,41 @@ class Recipient extends Model
     public function envelope(): BelongsTo
     {
         return $this->belongsTo(Envelope::class);
+    }
+
+    /**
+     * Esta pessoa em cada envelope do conjunto, na ordem do envio, com ela mesma. Fora de um conjunto, ou trocada numa correção, só ela.
+     *
+     * @return Collection<int, Recipient>
+     */
+    public function inSet(): Collection
+    {
+        if (! $this->set_key) {
+            return new Collection([$this]);
+        }
+
+        // O próprio objeto, e não uma cópia: o que mudar nele aparece para quem chamou.
+        return self::ofSet($this->set_key)->map(fn (Recipient $r) => $r->id === $this->id && $this->envelope ? $this : $r);
+    }
+
+    /**
+     * A pessoa em cada envelope do conjunto, na ordem do envio.
+     *
+     * @return Collection<int, Recipient>
+     */
+    public static function ofSet(string $key): Collection
+    {
+        $all = static::where('set_key', $key)->with(['envelope' => fn ($q) => $q->withoutGlobalScopes()->with(['recipients', 'documents', 'sender', 'account', 'set'])])->get()
+            ->filter(fn (Recipient $r) => (bool) $r->envelope)
+            ->sortBy(fn (Recipient $r) => [$r->envelope->set_position ?? 0, $r->id]);
+
+        return new Collection($all->values()->all());
+    }
+
+    /** O que vale para a pessoa no conjunto todo (códigos já informados nesta sessão, tentativas): um por pessoa, e não por documento. */
+    public function sessionKey(): string
+    {
+        return (string) ($this->set_key ?: $this->id);
     }
 
     /** Contato da agenda da conta ligado ao destinatário em Preparar (App\Services\ContactBook). */
@@ -794,7 +832,17 @@ class Recipient extends Model
 
         return static::where('token_hash', $hash)->first()
             ?? static::where('previous_token_hash', $hash)->first()
-            ?? static::where('share_token_hash', $hash)->first();
+            ?? static::where('share_token_hash', $hash)->first()
+            ?? static::byInheritedLink($hash);
+    }
+
+    /** O link do convite era de um envelope que saiu do conjunto (EnvelopeSets::handOver): abre os que ficaram, a começar por um em curso. */
+    protected static function byInheritedLink(string $hash): ?self
+    {
+        $key = DB::table('envelope_set_links')->where('token_hash', $hash)->value('set_key');
+        $all = $key ? static::ofSet($key) : null;
+
+        return $all?->first(fn (Recipient $r) => $r->envelope->isInProgress()) ?? $all?->first();
     }
 
     /** Validade do link informado (o atual, o anterior guardado na conclusão ou o link para compartilhar). */
@@ -808,7 +856,12 @@ class Recipient extends Model
             return $this->share_token_expires_at;
         }
 
-        return hash_equals((string) $this->previous_token_hash, $hash) ? $this->previous_token_expires_at : $this->token_expires_at;
+        if (hash_equals((string) $this->previous_token_hash, $hash)) {
+            return $this->previous_token_expires_at;
+        }
+
+        // Herdado no conjunto: vale como o link deste envelope ou, se ele nunca teve um, os mesmos dias depois do fim.
+        return $this->token_expires_at ?? $this->share_token_expires_at ?? $this->envelope?->status_changed_at?->copy()->addDays(CompletionService::LINK_DAYS);
     }
 
     /** Link de assinatura para e-mails: pelo domínio curto ou, sem ele, sempre a partir do APP_URL (nunca do Host da requisição). */

@@ -7,8 +7,10 @@ use App\Models\Envelope;
 use App\Models\Field;
 use App\Models\IdentityDocument;
 use App\Models\Recipient;
+use App\Models\RecipientAttachment;
 use App\Services\Identity\IdDocumentService;
 use App\Services\Notifications\EnvelopeAlerts;
+use App\Services\Notifications\SetNotices;
 use App\Services\Pdf\PdfFont;
 use App\Services\Pdf\PdfService;
 use App\Services\Sms\SmsCodes;
@@ -23,6 +25,8 @@ use App\Support\Raster;
 use App\Support\ShortLink;
 use App\Support\TaxId;
 use App\Support\Tenant;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
@@ -51,7 +55,8 @@ class SigningService
         // Em curso, o link vale enquanto der para assinar: o prazo é o do envelope, e a página explica quando ele acaba. A
         // validade do próprio link conta depois de concluído (ou recusado e anulado), quando ele só serve para consultar.
         $envelope = $recipient->envelope;
-        if (! in_array($envelope->status, [...Envelope::IN_PROGRESS, 'expired'], true) && $recipient->tokenExpiresAt($token)?->isPast()) {
+        // No conjunto (EnvelopeSets), o link é o convite de todos: vale enquanto outro documento ainda esperar a pessoa.
+        if (! in_array($envelope->status, [...Envelope::IN_PROGRESS, 'expired'], true) && $recipient->tokenExpiresAt($token)?->isPast() && ! ($recipient->set_key && app(EnvelopeSets::class)->toSign($recipient)->isNotEmpty())) {
             abort(410, $envelope->status === 'completed'
                 ? 'Este link venceu. Peça uma cópia do documento assinado a '.($envelope->sender?->name ?: 'quem enviou').'.'
                 : 'Este link venceu. Se tiver dúvidas sobre o documento, fale com '.($envelope->sender?->name ?: 'quem enviou').'.');
@@ -105,6 +110,35 @@ class SigningService
             array_map(fn (array $a) => [$a['name'], $a['help'], $a['required']], SignerAttachments::requests($r)),
         ]));
     }
+
+    /**
+     * A versão do que a página mostra: a do documento ou, no conjunto, a de todos os que a pessoa vai assinar juntos.
+     *
+     * @param  Collection<int, Recipient>  $signing
+     */
+    public function versionOf(Collection $signing): string
+    {
+        return $signing->count() === 1 ? $this->version($signing->first()) : hash('sha256', $signing->map(fn (Recipient $r) => $r->id.' '.$this->version($r))->implode("\n"));
+    }
+
+    /**
+     * assertShown para o conjunto: um documento corrigido, recusado ou anulado depois que a página abriu muda a versão de todos.
+     *
+     * @param  Collection<int, Recipient>  $signing
+     *
+     * @throws ValidationException
+     */
+    public function assertAllShown(Collection $signing, ?string $seen): void
+    {
+        if ($signing->count() === 1 && ! $signing->first()->set_key) {
+            $this->assertShown($signing->first(), $seen);
+        } elseif ($signing->isNotEmpty() && ! $this->locked($signing->first()) && ($seen === null || ! hash_equals($this->versionOf($signing), $seen))) {
+            throw ValidationException::withMessages(['version' => self::OUTDATED_SET]);
+        }
+    }
+
+    /** O mesmo aviso, no conjunto: também quando um dos documentos saiu dele (anulado, por exemplo). */
+    public const OUTDATED_SET = 'Os documentos mudaram depois que você abriu esta página. Leia a versão atual antes de continuar.';
 
     /**
      * A pessoa só age sobre o que leu: a versão da tela ($seen) tem de ser a atual. Sem ela no pedido (página aberta antes de 22/12/2026),
@@ -180,7 +214,7 @@ class SigningService
         if (! $r->access_code) {
             return false;
         }
-        $unlocked = session("signing.code.{$r->id}");
+        $unlocked = session("signing.code.{$r->sessionKey()}");
 
         return ! is_string($unlocked) || ! hash_equals($this->accessCodeFingerprint($r), $unlocked);
     }
@@ -188,7 +222,7 @@ class SigningService
     /** Marca o código de acesso como informado nesta sessão (vale só enquanto o código não mudar). */
     public function unlockAccessCode(Recipient $r): void
     {
-        session(["signing.code.{$r->id}" => $this->accessCodeFingerprint($r)]);
+        session(["signing.code.{$r->sessionKey()}" => $this->accessCodeFingerprint($r)]);
     }
 
     protected function accessCodeFingerprint(Recipient $r): string
@@ -206,19 +240,19 @@ class SigningService
 
     protected function accessCodeKey(Recipient $r): string
     {
-        return "signing-access-code:{$r->id}";
+        return "signing-access-code:{$r->sessionKey()}";
     }
 
     /** Remetente exigiu código pelo WhatsApp e ele ainda não foi confirmado nesta sessão, neste celular. */
     public function needsWhatsApp(Recipient $r): bool
     {
-        return $r->whatsapp_auth && $r->phone && session("signing.whatsapp.{$r->id}") !== $r->phone;
+        return $r->whatsapp_auth && $r->phone && session("signing.whatsapp.{$r->sessionKey()}") !== $r->phone;
     }
 
     /** Remetente exigiu código por SMS e ele ainda não foi confirmado nesta sessão, neste celular. */
     public function needsSms(Recipient $r): bool
     {
-        return (bool) $r->sms_auth && $r->phone && session("signing.sms.{$r->id}") !== $r->phone;
+        return (bool) $r->sms_auth && $r->phone && session("signing.sms.{$r->sessionKey()}") !== $r->phone;
     }
 
     /** Documento ainda fechado: falta o código de acesso ou o código pelo celular (WhatsApp ou SMS). */
@@ -245,7 +279,7 @@ class SigningService
             return false;
         }
         RateLimiter::clear($this->accessCodeKey($r));
-        $this->audit->log($r->envelope, 'access_code_verified', "{$r->name} informou o código de acesso combinado com o remetente", $r);
+        $this->unlocks($r, 'access_code')->each(fn (Recipient $x) => $this->audit->log($x->envelope, 'access_code_verified', "{$x->name} informou o código de acesso combinado com o remetente", $x));
 
         return true;
     }
@@ -392,11 +426,11 @@ class SigningService
             'date' => ($r->initialed_at?->copy() ?? now())->timezone($tz)->format('d/m/Y')];
     }
 
-    /** @return array<int,string> campos obrigatórios pendentes */
-    public function missing(Recipient $r): array
+    /** @param  bool  $drawn  o desenho vem do primeiro documento do conjunto (shareProofs) @return array<int,string> campos obrigatórios pendentes */
+    public function missing(Recipient $r, bool $drawn = false): array
     {
         return $r->fields()->where('required', true)->where('read_only', false)
-            ->whereNotIn('type', Field::AUTO)->get()
+            ->whereNotIn('type', [...Field::AUTO, ...($drawn ? Field::DRAWN : [])])->get()
             ->filter(fn (Field $f) => ! $f->isFilled() && ! in_array($f->type, ['approve', 'decline'], true))
             ->map(fn (Field $f) => Field::TYPES[$f->type]['label'] ?? $f->type)->values()->all();
     }
@@ -407,9 +441,10 @@ class SigningService
      * ao celular; documento pessoal, a frente e o verso aceitos (pelo WhatsApp, só a frente); selfie com documento, a selfie aceita. Antes de tudo,
      * o CPF ou CNPJ, quando o remetente pediu. Assinatura pelo WhatsApp: $origin ['channel' => 'whatsapp', 'user_agent'
      * => ...] vem da confirmação no WhatsApp (WhatsAppSigning), sem IP da pessoa; pela página, vale como o link pessoal.
-     * $seen: a versão que a pessoa leu (version()).
+     * $seen: a versão que a pessoa leu (version()). No conjunto (finishAll), $together são os que ela assina de uma vez, e $confirmed, quem
+     * já confirmou o código neste mesmo ato: ele foi enviado e conferido uma vez só.
      */
-    public function finish(Recipient $r, ?string $code = null, bool $initials = false, ?array $origin = null, ?string $seen = null): void
+    public function finish(Recipient $r, ?string $code = null, bool $initials = false, ?array $origin = null, ?string $seen = null, ?Collection $together = null, ?Recipient $confirmed = null): void
     {
         $this->assertCanAct($r);
         $this->assertShown($r, $seen);
@@ -433,13 +468,13 @@ class SigningService
         if ($rubricate && ! $r->consent_at) {
             throw ValidationException::withMessages(['consent' => 'Aceite o termo de uso de assinatura eletrônica antes de assinar.']);
         }
-        $this->authenticate($r, $code, $origin);
+        $this->authenticate($r, $code, $origin, $confirmed);
         $e = $r->envelope;
         $tz = $e->sender?->timezone ?: Dates::tz();
 
         // A assinatura e o registro dela na trilha entram juntos, com o envelope travado: se alguém recusou, anulou ou abriu
         // a correção nesse meio-tempo, nada é gravado, e o segundo toque em Assinar não assina de novo.
-        $signed = DB::transaction(function () use ($r, $e, $tz, $rubricate, $origin, $seen) {
+        $signed = DB::transaction(function () use ($r, $e, $tz, $rubricate, $origin, $seen, $together) {
             $e->lockStatus();
             if (in_array(Recipient::whereKey($r->id)->value('status'), ['signed', 'completed'], true)) {
                 return false;
@@ -478,6 +513,12 @@ class SigningService
             }
             $how = $r->authLabel() ? ' ('.mb_strtolower($r->usedAuthLabel()).')' : '';
             $this->audit->log($e, 'signed', "{$r->name} {$r->signedSentence()}{$how}", $r, array_filter(['signature_type' => $r->signature_type, 'auth_method' => $r->authMethod(), 'auth_methods' => count($r->authMethods()) > 1 ? $r->authMethods() : null, 'sign_as' => $r->signAs() ?: null]));
+            if ($together) {
+                // O que ela confirmou, e não o que aconteceu com os outros: cada um é concluído por si, e a trilha dele diz se foi.
+                $names = $together->map(fn (Recipient $x) => "“{$x->envelope->subject}”")->values();
+                $list = Arr::join($names->count() > self::NAMED ? [...$names->take(self::NAMED), 'mais '.($names->count() - self::NAMED)] : $names->all(), ', ', ' e ');
+                $this->audit->log($e, 'signed_together', "{$r->name} confirmou de uma só vez, na mesma página, {$names->count()} documentos do mesmo envio: {$list}", $r, ['set' => $e->set_id, 'documents' => $names->count(), 'envelopes' => $together->pluck('envelope_id')->all()]);
+            }
 
             return true;
         });
@@ -492,6 +533,213 @@ class SigningService
         $this->envelopes->activateRoutingOrder($e->fresh());
         // Sino: "assinou" para o remetente enquanto falta alguém (concluído já avisou) e o "para você assinar" lido.
         app(EnvelopeAlerts::class)->signed($e, $r);
+    }
+
+    // ---------------------------------------------------------------- conjunto (EnvelopeSets)
+
+    /** Documentos citados pelo nome na linha da confirmação em conjunto. */
+    protected const NAMED = 5;
+
+    /**
+     * Os documentos que um código de abertura (`access_code`, `whatsapp_auth` ou `sms_auth`) libera de uma vez, para a trilha de cada um
+     * registrar a confirmação. O de outro código, de outro celular ou já encerrado fica de fora.
+     *
+     * @return Collection<int, Recipient>
+     */
+    public function unlocks(Recipient $r, string $ask): Collection
+    {
+        return $r->inSet()->filter(fn (Recipient $x) => $x->id === $r->id || ($x->{$ask} == $r->{$ask} && ($ask === 'access_code' || $x->phone === $r->phone)
+            && in_array($this->state($x), ['sign', 'signed', 'finalizing', 'completed'], true)))->values();
+    }
+
+    /**
+     * Abre todos os documentos que a página mostra: cada um registra a própria leitura, com um aviso só a quem enviou.
+     *
+     * @param  Collection<int, Recipient>  $signing
+     */
+    public function openAll(Collection $signing): void
+    {
+        app(SetNotices::class)->together(fn () => $signing->each(fn (Recipient $r) => $this->open($r)));
+    }
+
+    /** O aceite do termo vale para todos os documentos da página, e a trilha de cada um o registra. @param  Collection<int, Recipient>  $signing */
+    public function consentAll(Collection $signing, bool $ticked = false): void
+    {
+        $signing->each(fn (Recipient $r) => $this->consent($r, $ticked));
+    }
+
+    /**
+     * Assina todos os documentos da página com uma confirmação. Cada envelope é concluído na própria transação, com as provas dele: se um
+     * falhar, os outros valem, e a página mostra o que ficou. Devolve quantos ficaram por assinar.
+     *
+     * @param  Collection<int, Recipient>  $signing  o primeiro é o que tem os dados da pessoa (EnvelopeSets::toSign)
+     *
+     * @throws ValidationException nada foi assinado
+     */
+    public function finishAll(Collection $signing, ?string $code, bool $initials, ?string $seen): int
+    {
+        $lead = $signing->first();
+        if ($signing->count() === 1) {
+            $this->assertCanAct($lead);
+            $this->assertAllShown($signing, $seen);
+            $this->finish($lead, $code, $initials, seen: $this->version($lead));
+
+            return 0;
+        }
+        $this->assertCanAct($lead);
+        $this->assertAllShown($signing, $seen);
+        // A versão de cada um agora, que é a que a pessoa leu: finish() a confere de novo com o envelope travado.
+        $versions = $signing->mapWithKeys(fn (Recipient $r) => [$r->id => $this->version($r)]);
+        foreach ($signing as $r) {
+            if ($r->type !== 'viewer' && $missing = $this->missing($r, $r->id !== $lead->id && $lead->signature_path)) {
+                throw ValidationException::withMessages(['fields' => "Preencha os campos obrigatórios de “{$r->envelope->subject}”: ".implode(', ', array_unique($missing)).'.']);
+            }
+        }
+        // De todos: o que voltou de uma correção perdeu o aceite que tinha.
+        if ($lead->authMethods() && $signing->contains(fn (Recipient $r) => ! $r->consent_at)) {
+            throw ValidationException::withMessages(['consent' => 'Aceite o termo de uso de assinatura eletrônica antes de assinar.']);
+        }
+        $others = $signing->slice(1)->values();
+        // Antes do código e da primeira assinatura: o armazenamento fora do ar não deixa a pessoa com metade dos documentos assinada.
+        $others->each(fn (Recipient $r) => $this->shareProofs($lead, $r));
+
+        return app(SetNotices::class)->together(function () use ($lead, $others, $signing, $code, $initials, $versions) {
+            try {
+                $this->finish($lead, $code, $initials, seen: $versions[$lead->id], together: $signing);
+            } catch (\Throwable $e) {
+                // Gravada a assinatura, a falha é só do que vem depois dela, e a confirmação vale para os outros. $lead->status é o deste
+                // pedido: a assinatura gravada por outro, ao mesmo tempo, não confirma nada aqui.
+                if ($e instanceof ValidationException || $lead->status !== 'signed' || ! in_array($lead->fresh()?->status, ['signed', 'completed'], true)) {
+                    throw $e;
+                }
+                report($e);
+            }
+            $left = 0;
+            foreach ($others as $r) {
+                try {
+                    $this->finish($r, null, $initials, seen: $versions[$r->id], together: $signing, confirmed: $lead);
+                } catch (\Throwable $e) {
+                    // Gravada a assinatura, a falha é só do que vem depois dela (um aviso, por exemplo).
+                    $left += (int) ! in_array($r->fresh()?->status, ['signed', 'completed'], true);
+                    $e instanceof ValidationException || report($e);
+                }
+            }
+
+            return $left;
+        });
+    }
+
+    /**
+     * O que a pessoa informou uma vez vale para outro documento do mesmo ato: o CPF ou CNPJ, o desenho, as fotos e os documentos pedidos.
+     * Cada envelope guarda a própria cópia, com a data e o SHA-256 de quando foi feita, e a própria linha na trilha: a prova de um não
+     * depende do outro. Repetido (o código estava errado, por exemplo), só copia o que mudou.
+     */
+    protected function shareProofs(Recipient $from, Recipient $to): void
+    {
+        $folder = "envelopes/{$to->envelope->account_id}/{$to->envelope_id}";
+        $about = "para “{$from->envelope->subject}”, do mesmo envio";
+        $written = [];
+        $copy = function (string $path, string $name) use (&$written): string {
+            return $written[] = $this->storage->put($name, $this->storage->get($path));
+        };
+        try {
+            $photos = [];
+            $have = $to->identityDocuments()->get()->keyBy('side');
+            foreach ($from->identityDocuments()->get() as $photo) {
+                if ($have->get($photo->side)?->sha256 !== $photo->sha256) {
+                    $photos[] = [$photo, $copy($photo->path, "{$folder}/identity/{$to->id}-{$photo->side}-".Str::random(12).'.jpg.enc')];
+                }
+            }
+            $files = [];
+            $sent = $to->attachments()->get()->map(fn (RecipientAttachment $a) => $a->request_id.$a->sha256)->all();
+            $current = $from->attachments()->get();
+            foreach ($current as $file) {
+                if (! in_array($file->request_id.$file->sha256, $sent, true)) {
+                    $files[] = [$file, $copy($file->path, "{$folder}/attachments/{$to->id}-".Str::random(16).'.'.Str::after(basename($file->path), '.'))];
+                }
+            }
+            $drawing = null;
+            if ($from->signature_path && ($to->signature_path === null || $this->storage->get($to->signature_path) !== $this->storage->get($from->signature_path))) {
+                $base = "{$folder}/signatures/{$to->id}-".Str::random(8);
+                $drawing = [$copy($from->signature_path, "{$base}-signature.png"), $from->initials_path ? $copy($from->initials_path, "{$base}-initials.png") : null];
+            }
+
+            $old = $this->whileSigning($to, function () use ($from, $to, $about, $photos, $files, $current, $drawing) {
+                $old = [];
+                if ($from->tax_id && $to->tax_id !== $from->tax_id) {
+                    $to->update(['tax_id' => $from->tax_id]);
+                    $this->audit->log($to->envelope, 'tax_id_informed', "{$to->name} informou o ".TaxId::label($from->tax_id).' '.TaxId::mask($from->tax_id).' para assinar', $to, ['kind' => TaxId::kind($from->tax_id)]);
+                }
+                foreach ($photos as [$photo, $path]) {
+                    if ($before = $to->identityDocuments()->where('side', $photo->side)->first()) {
+                        $old[] = $before->path;
+                        $before->delete();
+                    }
+                    $new = $photo->replicate();
+                    $new->forceFill(['recipient_id' => $to->id, 'envelope_id' => $to->envelope_id, 'path' => $path, 'created_at' => $photo->created_at])->save();
+                    $what = ['front' => 'Frente do documento pessoal', 'back' => 'Verso do documento pessoal', 'selfie' => 'Selfie com o documento pessoal'][$photo->side] ?? 'Foto';
+                    $this->audit->log($to->envelope, 'identity_document_captured', "{$what} de {$to->name}, com a mesma foto enviada {$about} ({$photo->declaredLabel()})", $to, ['side' => $photo->side, 'document_type' => $photo->document_type, 'shared_from' => $from->envelope_id], $photo->sha256);
+                }
+                // O arquivo que a pessoa tirou depois da cópia também sai daqui.
+                foreach ($to->attachments()->get() as $gone) {
+                    if (! $current->contains(fn (RecipientAttachment $a) => $a->request_id === $gone->request_id && $a->sha256 === $gone->sha256)) {
+                        $old[] = $gone->path;
+                        $gone->delete();
+                    }
+                }
+                $names = collect(SignerAttachments::requests($to))->pluck('name', 'id');
+                foreach ($files as [$file, $path]) {
+                    $new = $file->replicate();
+                    $new->forceFill(['recipient_id' => $to->id, 'envelope_id' => $to->envelope_id, 'path' => $path, 'created_at' => $file->created_at])->save();
+                    $this->audit->log($to->envelope, 'attachment_uploaded', "{$to->name} enviou o documento pedido “".($names[$file->request_id] ?? 'documento')."” ({$file->name}, SHA-256 ".substr($file->sha256, 0, 16)."…), o mesmo enviado {$about}", $to, ['request_id' => $file->request_id, 'attachment_id' => $new->id]);
+                }
+                if ($drawing) {
+                    array_push($old, ...array_filter([$to->signature_path, $to->initials_path]));
+                    $to->update([
+                        'signature_type' => $from->signature_type,
+                        'signature_path' => $drawing[0],
+                        'initials_path' => $drawing[1],
+                        'signature_hash' => strtoupper(substr(hash('sha256', $to->id.'|'.$from->signature_hash.'|'.now()->timestamp), 0, 12)),
+                    ]);
+                    $to->fields()->whereIn('type', ['signature', 'initials'])->update(['value' => 'signed', 'filled_at' => now()]);
+                }
+
+                return $old;
+            });
+        } catch (\Throwable $e) {
+            foreach ($written as $path) {
+                $this->storage->delete($path);
+            }
+
+            throw $e;
+        }
+        foreach ($old as $path) {
+            rescue(fn () => $this->storage->delete($path));
+        }
+    }
+
+    /**
+     * Recusa os documentos escolhidos e deixa os outros para assinar. Se o que tem os dados da pessoa for recusado, eles passam antes ao
+     * próximo: ela não fotografa nem digita tudo de novo.
+     *
+     * @param  Collection<int, Recipient>  $signing
+     * @param  list<string>  $envelopes  os recusados, pelo ID do envelope
+     *
+     * @throws ValidationException
+     */
+    public function declineSome(Collection $signing, array $envelopes, string $reason): void
+    {
+        $refused = $signing->filter(fn (Recipient $r) => in_array($r->envelope_id, $envelopes, true))->values();
+        if ($refused->isEmpty()) {
+            throw ValidationException::withMessages(['documents' => 'Escolha pelo menos um documento para recusar.']);
+        }
+        $lead = $signing->first();
+        $next = $signing->reject(fn (Recipient $r) => in_array($r->envelope_id, $envelopes, true))->first();
+        if ($next && $next->id !== $lead->id) {
+            $this->assertCanAct($lead);
+            $this->shareProofs($lead, $next);
+        }
+        app(SetNotices::class)->together(fn () => $refused->each(fn (Recipient $r) => $this->decline($r, $reason)));
     }
 
     public function decline(Recipient $r, string $reason): void
@@ -526,6 +774,7 @@ class SigningService
         $this->webhooks->envelope($e, 'recipient.declined', $r);
         $this->webhooks->envelope($e, 'envelope.declined');
         app(EnvelopeAlerts::class)->declined($e, $r);
+        app(EnvelopeSets::class)->settled($e);
     }
 
     /**
@@ -533,9 +782,17 @@ class SigningService
      *
      * @throws ValidationException
      */
-    protected function authenticate(Recipient $r, ?string $code, ?array $origin = null): void
+    protected function authenticate(Recipient $r, ?string $code, ?array $origin = null, ?Recipient $confirmed = null): void
     {
         foreach ($r->authMethods() as $method) {
+            if ($confirmed && $method === $r->tokenMethod()) {
+                // O código foi conferido no primeiro documento do conjunto, neste mesmo pedido. finishAll só passa quem ela já confirmou.
+                $via = $confirmed->tokenVia() ?? $method;
+                $r->rememberCodeVia('token', $via === $method ? null : $via);
+                $this->audit->log($r->envelope, 'signature_token_verified', "Assinatura de {$r->name} confirmada com o código enviado ".self::tokenVia($via).' ['.$r->tokenDestinationMasked().'], o mesmo para todos os documentos assinados neste ato', $r, ['channel' => $via, 'shared_from' => $confirmed->envelope_id]);
+
+                continue;
+            }
             $this->authenticateOne($r, $method, $code, $origin);
         }
     }

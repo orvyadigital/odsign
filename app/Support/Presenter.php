@@ -41,6 +41,8 @@ class Presenter
             'sender_id' => $e->sender_id,
             'sender_avatar_url' => $e->sender?->avatarUrl(),
             'folder_id' => $e->folder_id,
+            // Um PDF assinado para cada documento: os do mesmo envio têm o mesmo set_id (EnvelopeSets).
+            'set_id' => $e->set_id,
             'updated_at' => self::date($e->updated_at),
             // O fim do dia do prazo: o envelope enviado até 22/12/2026 guarda a hora do envio, e os apps o davam por vencido nela.
             'expires_at' => self::date($e->deadline()),
@@ -93,6 +95,8 @@ class Presenter
             'expire_after_days' => $e->expire_after_days,
             'expire_warn_days' => $e->expire_warn_days,
             'allow_reassign' => $e->allow_reassign,
+            'split_documents' => (bool) $e->split_documents,
+            'set' => self::set($e),
             'category' => $e->category,
             'sender' => ['name' => $e->sender?->name, 'email' => $e->sender?->email],
             'folder' => $e->folder?->name,
@@ -114,6 +118,12 @@ class Presenter
             'recipients' => $e->recipients->map(fn (Recipient $r) => self::recipient($r))->values(),
             'fields' => $e->fields->map(fn (Field $f) => self::field($f))->values(),
         ];
+    }
+
+    /** O conjunto do envelope (EnvelopeSets): nulo quando ele foi enviado sozinho. @return array{id: string, subject: string, position: int, total: int}|null */
+    public static function set(Envelope $e): ?array
+    {
+        return $e->set_id && $e->set ? ['id' => $e->set_id, 'subject' => $e->set->subject, 'position' => (int) $e->set_position, 'total' => (int) $e->set->total] : null;
     }
 
     /** Modelo na API v1: o mesmo formato de envelope, com os papéis e o uso do modelo. */

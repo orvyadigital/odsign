@@ -219,11 +219,13 @@ public struct EnvelopeDraft: Hashable, Sendable {
     /// No Aceite via WhatsApp: "CPF e foto do documento" (o documento pessoal junto da assinatura pelo WhatsApp); senão,
     /// "Só o CPF".
     public var requiresDocumentPhoto: Bool
+    /// Um PDF assinado para cada documento, como a pessoa deixou o interruptor; só vale quando ele aparece (`splits`).
+    public var splitDocuments: Bool
 
     /// Forma de autenticação do Aceite via WhatsApp (fora do `AuthMethod`, que lista as formas do envio padrão).
     public static let whatsappSignMethod = "whatsapp_sign"
 
-    public init(subject: String = "", message: String = "", signingOrder: Bool = false, files: [UploadFile] = [], recipients: [DraftRecipient] = [], mode: SendMode = .standard, requiresDocumentPhoto: Bool = false) {
+    public init(subject: String = "", message: String = "", signingOrder: Bool = false, files: [UploadFile] = [], recipients: [DraftRecipient] = [], mode: SendMode = .standard, requiresDocumentPhoto: Bool = false, splitDocuments: Bool = false) {
         self.subject = subject
         self.message = message
         self.signingOrder = signingOrder
@@ -231,9 +233,24 @@ public struct EnvelopeDraft: Hashable, Sendable {
         self.recipients = recipients
         self.mode = mode
         self.requiresDocumentPhoto = requiresDocumentPhoto
+        self.splitDocuments = splitDocuments
     }
 
     public var isWhatsApp: Bool { mode == .whatsapp }
+
+    /// A opção Um PDF assinado para cada documento aparece: a conta tem, e há dois documentos ou mais (nunca no Aceite via WhatsApp).
+    public func canSplit(capabilities: Capabilities?) -> Bool {
+        !isWhatsApp && files.count > 1 && capabilities?.splitDocuments == true
+    }
+
+    /// Cada documento sai como um envelope.
+    public func splits(capabilities: Capabilities?) -> Bool {
+        splitDocuments && canSplit(capabilities: capabilities)
+    }
+
+    public func splitProblem(capabilities: Capabilities?) -> String? {
+        splits(capabilities: capabilities) && signingOrder ? "Esta opção não funciona com a ordem de assinatura. Desligue uma das duas." : nil
+    }
 
     /// As formas de autenticação de cada pessoa no Aceite via WhatsApp.
     public var whatsappAuthMethods: [String] {
@@ -296,6 +313,10 @@ public struct EnvelopeDraft: Hashable, Sendable {
             problems.append("Adicione pelo menos um documento.")
         }
         problems.append(contentsOf: fileProblems(capabilities))
+        if splitProblem(capabilities: capabilities) != nil {
+            // No aviso do topo, longe do interruptor, a opção vai pelo nome.
+            problems.append("Um PDF assinado para cada documento não funciona com a ordem de assinatura. Desligue uma das duas opções.")
+        }
         if subject.trimmingCharacters(in: .whitespaces).isEmpty {
             problems.append("Dê um assunto ao envelope.")
         } else if PlainText.count(subject) > PlainText.subject {
@@ -348,6 +369,9 @@ public struct EnvelopeDraft: Hashable, Sendable {
             form.add("message", text)
         }
         form.add("signing_order", signingOrder ? "1" : "0")
+        if splitDocuments && files.count > 1 {
+            form.add("split_documents", "1")
+        }
         form.add("send", "1")
         for (index, recipient) in recipients.enumerated() {
             let prefix = "recipients[\(index)]"

@@ -55,13 +55,13 @@ class EnvelopeNotification extends Mailable implements ShouldBeEncrypted
     /**
      * Aviso de um envelope a quem o recebe: conferido antes de sair (QueuedNotices) e contado ao remetente se não sair.
      *
-     * @var array{id: string, notice: string, action: string, envelope: string, recipient: int, at: int}|null
+     * @var array{id: string, notice: string, action: string, envelope: string, recipient: int, set?: string|null, at: int}|null
      */
     public ?array $about = null;
 
     public function about(string $notice, string $action, Envelope $e, Recipient $r): static
     {
-        $this->about = ['id' => (string) Str::ulid(), 'notice' => $notice, 'action' => $action, 'envelope' => (string) $e->id, 'recipient' => $r->id, 'at' => now()->timestamp];
+        $this->about = ['id' => (string) Str::ulid(), 'notice' => $notice, 'action' => $action, 'envelope' => (string) $e->id, 'recipient' => $r->id, 'set' => $r->set_key, 'at' => now()->timestamp];
 
         return $this;
     }
@@ -70,6 +70,7 @@ class EnvelopeNotification extends Mailable implements ShouldBeEncrypted
     public function send($mailer)
     {
         $to = (string) ($this->to[0]['address'] ?? '');
+        $this->about = $this->about ? app(QueuedNotices::class)->current($this->about) : null;
         $why = ($this->validUntil ?? null) && now()->timestamp > $this->validUntil ? 'o código ou o link venceu'
             : ($this->about ? app(QueuedNotices::class)->obsoleteMail($this->about, $to) : null);
         if ($why) {

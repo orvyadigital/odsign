@@ -151,6 +151,39 @@ final class DecodingTests: XCTestCase {
         XCTAssertEqual(detail.progress, 0)
     }
 
+    /// Um PDF assinado para cada documento: o envio traz o primeiro envelope, com todos os do conjunto.
+    func testEnvelopeSet() throws {
+        let detail = try decode(DataEnvelope<EnvelopeDetail>.self, "envelope-set").data
+        let set = try XCTUnwrap(detail.set)
+        XCTAssertEqual(set.subject, "Termos por setor")
+        XCTAssertEqual(set.position, 1)
+        XCTAssertEqual(set.total, 2)
+        XCTAssertEqual(set.envelopes.map(\.subject), ["Recursos Humanos", "Vendas"])
+        XCTAssertEqual(set.envelopes.map(\.statusLabel), ["Em curso", "Em curso"])
+        XCTAssertEqual(set.envelopes.first?.id, detail.id)
+        XCTAssertEqual(detail.sentTitle, "2 envelopes enviados")
+
+        let alone = try decode(DataEnvelope<EnvelopeDetail>.self, "envelope-detail").data
+        XCTAssertNil(alone.set)
+        XCTAssertEqual(alone.sentTitle, "Envelope enviado")
+    }
+
+    /// O servidor que ainda não manda as chaves da opção continua valendo.
+    func testServerWithoutSplitDocuments() throws {
+        XCTAssertEqual(try decode(DataEnvelope<Me>.self, "me").data.capabilities.splitDocuments, false)
+        let old = Data(#"{"auth_methods":[],"channels":[],"file_types":["pdf"],"max_files":10,"max_file_mb":25}"#.utf8)
+        XCTAssertNil(try JSONCoding.decoder().decode(Capabilities.self, from: old).splitDocuments)
+
+        let json = try JSONSerialization.jsonObject(with: fixture("envelope-detail"))
+        var object = try XCTUnwrap(json as? [String: Any])
+        var data = try XCTUnwrap(object["data"] as? [String: Any])
+        XCTAssertNotNil(data.removeValue(forKey: "set"))
+        object["data"] = data
+        let older = try JSONSerialization.data(withJSONObject: object)
+        let detail = try JSONCoding.decoder().decode(DataEnvelope<EnvelopeDetail>.self, from: older).data
+        XCTAssertNil(detail.set)
+    }
+
     func testNotificationsAuditAndSmallResponses() throws {
         let page = try decode(NotificationPage.self, "notifications")
         XCTAssertEqual(page.summary, NotificationSummary(unseen: 1, unread: 1))

@@ -118,14 +118,17 @@ public struct Capabilities: Codable, Hashable, Sendable {
     public let maxFileMb: Int
     /// Todos os documentos juntos, num envio só (nulo no servidor que ainda não informa: `totalMb`).
     public let maxTotalMb: Int?
+    /// Um PDF assinado para cada documento; ausente no servidor antigo, e a opção não aparece.
+    public let splitDocuments: Bool?
 
-    public init(authMethods: [CapabilityOption], channels: [CapabilityOption], fileTypes: [String], maxFiles: Int, maxFileMb: Int, maxTotalMb: Int? = nil) {
+    public init(authMethods: [CapabilityOption], channels: [CapabilityOption], fileTypes: [String], maxFiles: Int, maxFileMb: Int, maxTotalMb: Int? = nil, splitDocuments: Bool? = nil) {
         self.authMethods = authMethods
         self.channels = channels
         self.fileTypes = fileTypes
         self.maxFiles = maxFiles
         self.maxFileMb = maxFileMb
         self.maxTotalMb = maxTotalMb
+        self.splitDocuments = splitDocuments
     }
 
     public func option(method: AuthMethod) -> CapabilityOption? {

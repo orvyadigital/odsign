@@ -44,11 +44,26 @@ class EnvelopeAlerts
         });
     }
 
+    /** O aviso espera os outros do mesmo conjunto, para sair um só (SetNotices). */
+    protected function hold(string $method, string $who, Envelope $e, ?Recipient $r, mixed ...$args): bool
+    {
+        return app(SetNotices::class)->hold($this, $method, $who, $e, $r, $args);
+    }
+
+    /** O aviso do conjunto é um só: com a hora na chave, o de um segundo grupo de documentos não fica sem sair. */
+    protected static function key(string $what, Envelope $e): string
+    {
+        return $e->together ? "{$what}:set:{$e->set_id}:".hash('xxh64', implode(',', array_map(fn (array $m) => $m[0]->id, $e->together))) : "{$what}:{$e->id}";
+    }
+
     public function viewed(Envelope $e, Recipient $r): void
     {
+        if ($this->hold('viewed', $r->sessionKey(), $e, $r, $r)) {
+            return;
+        }
         NotificationCenter::safely(function () use ($e, $r) {
             if ($sender = $this->senderOtherThan($e, $r->email)) {
-                $this->center->send($sender, 'envelope.viewed', $this->base($e) + ['actor' => $this->name($r)], 'envelope', $e->id, "viewed:{$e->id}");
+                $this->center->send($sender, 'envelope.viewed', $this->base($e) + ['actor' => $this->name($r)], 'envelope', $e->id, self::key('viewed', $e));
             }
         });
     }
@@ -56,6 +71,14 @@ class EnvelopeAlerts
     /** A parte do destinatário terminou. Com o envelope concluído, o aviso de conclusão basta. */
     public function signed(Envelope $e, Recipient $r): void
     {
+        if ($this->hold('signed', $r->sessionKey(), $e, $r, $r)) {
+            return;
+        }
+        if ($e->together) {
+            NotificationCenter::safely(fn () => $this->signedTogether($e, $r));
+
+            return;
+        }
         NotificationCenter::safely(function () use ($e, $r) {
             $fresh = $e->fresh(['recipients', 'sender']);
             // A mesma pessoa em outra parte já convidada (parte e testemunha, por exemplo): o "para você assinar"
@@ -63,7 +86,7 @@ class EnvelopeAlerts
             $stillDue = $fresh?->recipients->contains(fn (Recipient $x) => $x->id !== $r->id && $x->needsAction() && ! $x->isDone()
                 && in_array($x->status, ['sent', 'delivered'], true) && Notifier::sameEmail($x->email, $r->email));
             if (! $stillDue) {
-                $this->resolveFor($e, $r->email);
+                $e->set_id ? $this->closeAction($e) : $this->resolveFor($e, $r->email);
             }
             // Concluído, ou todos já concluíram e o documento final está sendo gerado logo depois da resposta: o aviso é
             // o "concluído", não o "assinou".
@@ -80,22 +103,45 @@ class EnvelopeAlerts
         });
     }
 
+    /** A pessoa assinou vários documentos do conjunto de uma vez: um aviso, só com os que ainda esperam alguém. */
+    protected function signedTogether(Envelope $e, Recipient $r): void
+    {
+        $this->closeAction($e);
+        $waiting = collect($e->together)->map(fn (array $m) => [$m[0]->fresh(['recipients', 'sender']), $m[1]])
+            ->filter(fn (array $m) => $m[0] && $m[0]->status !== 'completed' && ! $m[0]->recipients->every(fn (Recipient $x) => ! $x->needsAction() || $x->isDone()))->values();
+        $sender = $waiting->isEmpty() ? null : $this->senderOtherThan($e, $r->email);
+        if ($sender) {
+            $notice = $waiting[0][0]->onBehalfOf($waiting->all());
+            $this->center->send($sender, 'envelope.signed', $this->base($notice) + [
+                'actor' => $this->name($r),
+                'viewer' => $r->type === 'viewer',
+                'pending' => $waiting->flatMap(fn (array $m) => $this->pending($m[0], $sender))->unique()->values()->all(),
+            ], 'envelope', $notice->id, self::key('signed', $notice));
+        }
+    }
+
     public function completed(Envelope $e): void
     {
+        if ($this->hold('completed', '', $e, null)) {
+            return;
+        }
         NotificationCenter::safely(function () use ($e) {
-            $this->center->resolve('envelope.action_required', 'envelope', $e->id);
+            $this->closeAction($e);
             if ($sender = $this->sender($e)) {
-                $this->center->send($sender, 'envelope.completed', $this->base($e) + ($e->hasSigners() ? [] : ['unsigned' => true]), 'envelope', $e->id, "completed:{$e->id}", once: true);
+                $this->center->send($sender, 'envelope.completed', $this->base($e) + ($e->hasSigners() ? [] : ['unsigned' => true]), 'envelope', $e->id, self::key('completed', $e), once: true);
             }
         });
     }
 
     public function declined(Envelope $e, Recipient $r): void
     {
+        if ($this->hold('declined', $r->sessionKey(), $e, $r, $r)) {
+            return;
+        }
         NotificationCenter::safely(function () use ($e, $r) {
-            $this->center->resolve('envelope.action_required', 'envelope', $e->id);
+            $this->closeAction($e);
             if ($sender = $this->senderOtherThan($e, $r->email)) {
-                $this->center->send($sender, 'envelope.declined', $this->base($e) + ['actor' => $this->name($r), 'reason' => $r->decline_reason], 'envelope', $e->id, "declined:{$e->id}", once: true);
+                $this->center->send($sender, 'envelope.declined', $this->base($e) + ['actor' => $this->name($r), 'reason' => $r->decline_reason], 'envelope', $e->id, self::key('declined', $e), once: true);
             }
         });
     }
@@ -103,21 +149,27 @@ class EnvelopeAlerts
     /** Junto com o aviso "expira em breve" aos destinatários (um por prazo). */
     public function expiring(Envelope $e): void
     {
+        if ($this->hold('expiring', '', $e, null)) {
+            return;
+        }
         NotificationCenter::safely(function () use ($e) {
             if (! $e->expires_at || ! ($sender = $this->sender($e))) {
                 return;
             }
             $date = Dates::local($e->expires_at)->toDateString();
-            $this->center->send($sender, 'envelope.expiring', $this->base($e) + ['expires_at' => $date, 'pending' => $this->pending($e, $sender)], 'envelope', $e->id, "expiring:{$e->id}:{$date}", once: true);
+            $this->center->send($sender, 'envelope.expiring', $this->base($e) + ['expires_at' => $date, 'pending' => $this->pending($e, $sender)], 'envelope', $e->id, self::key('expiring', $e).":{$date}", once: true);
         });
     }
 
     public function expired(Envelope $e): void
     {
+        if ($this->hold('expired', '', $e, null)) {
+            return;
+        }
         NotificationCenter::safely(function () use ($e) {
-            $this->center->resolve('envelope.action_required', 'envelope', $e->id);
+            $this->closeAction($e);
             if ($sender = $this->sender($e)) {
-                $this->center->send($sender, 'envelope.expired', $this->base($e) + ['pending' => $this->pending($e, $sender)], 'envelope', $e->id, "expired:{$e->id}", once: true);
+                $this->center->send($sender, 'envelope.expired', $this->base($e) + ['pending' => $this->pending($e, $sender)], 'envelope', $e->id, self::key('expired', $e), once: true);
             }
         });
     }
@@ -125,11 +177,14 @@ class EnvelopeAlerts
     /** Anulado: o "para você assinar" encerra; o remetente só recebe aviso quando quem anulou foi outra pessoa. */
     public function voided(Envelope $e, ?User $by): void
     {
+        if ($this->hold('voided', '', $e, null, $by)) {
+            return;
+        }
         NotificationCenter::safely(function () use ($e, $by) {
-            $this->center->resolve('envelope.action_required', 'envelope', $e->id);
+            $this->closeAction($e);
             $sender = $this->sender($e);
             if ($sender && $by && $by->id !== $sender->id) {
-                $this->center->send($sender, 'envelope.voided', $this->base($e) + ['actor' => $by->name, 'reason' => $e->void_reason], 'envelope', $e->id, "voided:{$e->id}", once: true);
+                $this->center->send($sender, 'envelope.voided', $this->base($e) + ['actor' => $by->name, 'reason' => $e->void_reason], 'envelope', $e->id, self::key('voided', $e), once: true);
             }
         });
     }
@@ -141,6 +196,9 @@ class EnvelopeAlerts
      */
     public function actionRequired(Envelope $e, Recipient $r, bool $corrected = false): void
     {
+        if ($this->hold('actionRequired', mb_strtolower((string) $r->email).'|'.$r->askedTo(), $e, $r, $r, $corrected)) {
+            return;
+        }
         NotificationCenter::safely(function () use ($e, $r, $corrected) {
             if ($e->is_template || ! $r->needsAction() || ! $r->email) {
                 return;
@@ -157,7 +215,7 @@ class EnvelopeAlerts
                     'corrected' => $corrected,
                     'message' => $e->message,
                     'expires_at' => $e->expires_at ? Dates::local($e->expires_at)->toDateString() : null,
-                ], 'envelope', $e->id, "action:{$e->id}");
+                ], 'envelope', $e->id, self::key('action', $e));
             }
         });
     }
@@ -308,9 +366,12 @@ class EnvelopeAlerts
             if (! $e || ! $r) {
                 return;
             }
+            $r->setRelation('envelope', $e);
             $problem = MailFailure::kind($ex);
             $why = [MailFailure::ADDRESS => 'o endereço foi recusado', MailFailure::UNCONFIRMED => 'sem confirmação do envio'][$problem] ?? 'o envio falhou';
-            app(AuditLogger::class)->system($e, 'delivery_failed', QueuedNotices::mailName($about['action'])." não entregue a {$r->name} [{$to}]: {$why}", $r);
+            foreach (str_ends_with((string) ($about['notice'] ?? ''), QueuedNotices::TOGETHER) ? $r->inSet() : [$r] as $one) {
+                app(AuditLogger::class)->system($one->envelope, 'delivery_failed', QueuedNotices::mailName($about['action'])." não entregue a {$one->name} [{$to}]: {$why}", $one);
+            }
             if ($this->missed($about['action'], $e->id, $r->id)[0]) {
                 $this->undelivered($e, $r, 'email', $about['action'], $problem, "delivery:email:{$about['id']}");
             }
@@ -327,7 +388,9 @@ class EnvelopeAlerts
     {
         $e = Envelope::withoutGlobalScopes()->with(['sender', 'account', 'recipients'])->find($envelopeId);
         $r = $e?->recipients->firstWhere('id', $recipientId);
-        $needed = $r && (in_array($action, QueuedNotices::ASKS, true) ? in_array($e->status, Envelope::SIGNABLE, true) && ! $r->isDone() : $e->status === 'completed');
+        // No conjunto, o convite vale enquanto a pessoa ainda precisar de algum dos documentos.
+        $due = fn (Recipient $x) => in_array($x->envelope?->status, Envelope::SIGNABLE, true) && ! $x->isDone();
+        $needed = $r && (in_array($action, QueuedNotices::ASKS, true) ? ($r->set_key ? $r->inSet()->contains($due) : $due($r->setRelation('envelope', $e))) : $e->status === 'completed');
 
         return $needed ? [$e, $r] : [null, null];
     }
@@ -357,6 +420,27 @@ class EnvelopeAlerts
             in_array($code, ['131049', '131050', 'Undelivered', 'Expired', 'Rejected'], true) => 'undelivered',
             default => 'service',
         };
+    }
+
+    /**
+     * O "documento para você assinar" deste envelope sai das não lidas. No conjunto, o aviso é um só, preso a um dos envelopes: sai
+     * para quem não tem mais nenhum documento dele esperando.
+     */
+    protected function closeAction(Envelope $e): void
+    {
+        if (! $e->set_id) {
+            $this->center->resolve('envelope.action_required', 'envelope', $e->id);
+
+            return;
+        }
+        $ids = Envelope::withoutGlobalScopes()->where('set_id', $e->set_id)->pluck('status', 'id');
+        $due = Recipient::whereIn('envelope_id', $ids->filter(fn (string $s) => in_array($s, Envelope::IN_PROGRESS, true))->keys())->whereIn('status', ['sent', 'delivered'])
+            ->where('type', '!=', 'cc')->whereNotNull('email')->pluck('email')->map(fn (string $m) => mb_strtolower(trim($m)))->all();
+        $open = UserNotification::where('type', 'envelope.action_required')->where('subject_type', 'envelope')->whereIn('subject_id', $ids->keys())->whereNull('read_at')->pluck('user_id')->unique();
+        $done = User::whereIn('id', $open)->get(['id', 'email'])->reject(fn (User $u) => in_array(mb_strtolower(trim($u->email)), $due, true))->pluck('id')->all();
+        foreach ($done ? $ids->keys() : [] as $id) {
+            $this->center->resolve('envelope.action_required', 'envelope', $id, $done);
+        }
     }
 
     /** "documento para você assinar" fora das não lidas para quem tem este e-mail na conta. */
@@ -393,7 +477,7 @@ class EnvelopeAlerts
     /** @return array<string, mixed> */
     protected function base(Envelope $e): array
     {
-        return ['envelope' => (string) $e->subject];
+        return $e->together ? ['envelope' => (string) $e->set?->subject, 'documents' => count($e->together), 'set' => $e->set_id] : ['envelope' => (string) $e->subject];
     }
 
     /** @return list<string> quem ainda precisa assinar ou visualizar ($you, o remetente, aparece como "você") */

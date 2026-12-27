@@ -116,10 +116,10 @@ class PrepareModel(whatsapp: Boolean = false) {
         ai.cancel()
         sending = true
         try {
-            created = app.api.createEnvelope(draft, sendKey.of(draft))
+            created = app.api.createEnvelope(draft, sendKey.of(draft), app.me?.capabilities)
             // Saiu: o que vem agora é só atualizar os contadores, e a tela já é a da confirmação.
             sending = false
-            if (app.newEnvelope?.model !== this) app.show("Envelope enviado.")
+            if (app.newEnvelope?.model !== this) created?.let { app.show("${it.sentTitle}.") }
             app.incrementSent()
             app.refreshSummary()
         } catch (failure: Exception) {

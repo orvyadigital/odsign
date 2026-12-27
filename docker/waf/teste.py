@@ -207,6 +207,7 @@ def pedidos():
         yield 'assinatura', f'em Configurações, {i + 1}', js('POST', '/configuracoes/assinatura', dados)
     for t in TEXTOS:
         yield 'motivo da recusa', rotulo(t), js('POST', f'{a}/recusar', {'reason': t})
+        yield 'motivo da recusa de alguns documentos', rotulo(t), js('POST', f'{a}/recusar', {'reason': t, 'documents': [E, E]})
         yield 'motivo da anulação', rotulo(t), js('POST', f'/envelopes/{E}/anular', {'reason': t})
         yield 'anulação pela API', rotulo(t), js('POST', f'/api/v1/envelopes/{E}/void', {'reason': t}, **api)
         yield 'anulação pelo app', rotulo(t), js('POST', f'/api/app/envelopes/{E}/void', {'reason': t}, **app)

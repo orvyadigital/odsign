@@ -33,6 +33,8 @@ selfie, em [auth-document.md](auth-document.md) e [auth-selfie.md](auth-selfie.m
   "enviado" é atômica e fica na mesma transação da gravação: o mesmo envelope sai uma vez só, sem trilha nem webhook
   `envelope.sent` em dobro (23/11/2026). O limite do mês é conferido de novo dentro dela, com a conta travada: dois envios
   ao mesmo tempo com um só no saldo não passam os dois. O mês é o civil de Brasília (`Dates::monthStart`, 22/12/2026).
+- **Um PDF assinado para cada documento** (27/12/2026): com a opção ligada, o envio cria um envelope por documento, com um só convite e
+  uma só assinatura por pessoa (`conjunto-de-envelopes.md`).
 - **Situações finais** (22/12/2026): concluído, recusado, anulado e expirado não mudam mais. Assinar, recusar, anular,
   corrigir, expirar e concluir travam a linha do envelope e releem a situação antes de gravar (`Envelope::lockStatus`): vale
   quem chegou primeiro, e o outro recebe a mensagem certa. A assinatura e o registro dela na trilha entram na mesma

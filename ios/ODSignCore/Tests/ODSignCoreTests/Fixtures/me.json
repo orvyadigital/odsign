@@ -94,7 +94,8 @@
             ],
             "max_files": 10,
             "max_file_mb": 25,
-            "max_total_mb": 30
+            "max_total_mb": 30,
+            "split_documents": false
         },
         "notifications": {
             "unseen": 0,

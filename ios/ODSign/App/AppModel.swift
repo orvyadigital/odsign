@@ -685,8 +685,8 @@ final class AppModel {
     /// esperam.
     func sendingFinished(_ model: NewEnvelopeModel) {
         guard waitingLink != nil || !waitingFiles.isEmpty else { return }
-        if model.created != nil {
-            show(message: "Envelope enviado.")
+        if let created = model.created {
+            show(message: "\(created.sentTitle).")
         }
         openWaiting()
     }

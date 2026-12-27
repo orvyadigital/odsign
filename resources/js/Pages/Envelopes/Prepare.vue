@@ -63,6 +63,9 @@ const props = defineProps<{
     documentsLocked: boolean;
     /** Envelopes que ainda dá para enviar neste mês (null = sem limite, modelo ou correção). */
     remaining?: number | null;
+    /** Um PDF assinado para cada documento: se a opção aparece e até quantos documentos ela leva. */
+    splitEnabled?: boolean;
+    splitMax?: number;
     /**
      * Preencher com IA (null no modelo e na correção): se aparece, se dá para ler agora (o motivo quando não dá), as leituras
      * que restam no mês e a pergunta sem resposta, a leitura em curso ou a última.
@@ -110,6 +113,20 @@ const admin = computed(() => page.props.auth.user?.role === 'admin');
 /** Aviso do limite do mês só quando faltam poucos envelopes (ou nenhum). */
 const quota = computed(() => (props.remaining === null || props.remaining === undefined || props.remaining > 3 ? null : props.remaining));
 const isTemplate = props.envelope.is_template;
+/** A opção Um PDF assinado para cada documento, só com dois documentos ou mais: cada um sai como um envelope, com um convite só. */
+const canSplit = computed(() => !!props.splitEnabled && !waMode && documents.value.length > 1);
+const splitting = computed(() => canSplit.value && form.split_documents);
+const splitProblem = computed(() => {
+    if (!splitting.value) return null;
+    if (documents.value.length > (props.splitMax ?? 20)) return `Com esta opção, o envio leva até ${props.splitMax ?? 20} documentos.`;
+    if (form.signing_order_enabled) return 'Esta opção não funciona com a ordem de assinatura. Desligue uma das duas.';
+    if (typeof props.remaining === 'number' && props.remaining < documents.value.length) return `O envio usa ${documents.value.length} envelopes, e ${props.remaining === 1 ? 'resta 1' : `restam ${props.remaining}`} neste mês.`;
+    return null;
+});
+const splitText = computed(() => {
+    const left = typeof props.remaining === 'number' ? ` Restam ${props.remaining} neste mês.` : '';
+    return splitting.value ? `Serão enviados ${documents.value.length} envelopes, com um só convite e uma só assinatura por pessoa.${left}` : 'Cada documento fica com o próprio arquivo assinado e a própria trilha. A pessoa recebe um só convite e assina uma vez.';
+});
 /** Envelope do Aceite via WhatsApp (item do menu lateral, 12/12/2026): cada pessoa começa nele e vale um documento só. */
 const waMode = !isTemplate && props.envelope.sign_mode === 'whatsapp';
 const documents = ref<DocumentInfo[]>([...props.envelope.documents]);
@@ -203,6 +220,7 @@ const form = reactive({
     expire_after_days: props.envelope.expire_after_days,
     expire_warn_days: props.envelope.expire_warn_days,
     allow_reassign: props.envelope.allow_reassign,
+    split_documents: !!props.envelope.split_documents,
     recipients: (props.envelope.recipients.length
         ? props.envelope.recipients.map((r): RecipientForm => ({
               id: r.id, key: `r${r.id}`, type: r.type, name: r.name ?? '', email: r.email ?? '', role_name: r.role_name ?? '', routing_order: r.routing_order,
@@ -614,17 +632,27 @@ async function upload(files: FileList | File[] | null) {
  * trilha. A conta é do servidor, um documento por vez; sem resposta, não há aviso.
  */
 const rooms = reactive<Record<number, ({ stamp: boolean; initials: number } | null)[]>>({});
-let measuring = false;
+let measuring: AbortController | null = null;
 async function measureRooms() {
     if (measuring || isTemplate) return;
-    measuring = true;
-    for (let d; (d = documents.value.find((x) => !(x.id in rooms))); ) {
-        rooms[d.id] = [];
-        await http<{ pages: (typeof rooms)[number] }>(route('documents.room', [props.envelope.id, d.id])).then((r) => (rooms[d!.id] = r.pages), () => undefined);
+    const { signal } = (measuring = new AbortController());
+    for (let d; !signal.aborted && (d = documents.value.find((x) => !(x.id in rooms))); ) {
+        const { id } = d;
+        rooms[id] = [];
+        await http<{ pages: (typeof rooms)[number] }>(route('documents.room', [props.envelope.id, id]), 'GET', undefined, { signal }).then(
+            (r) => (rooms[id] = r.pages),
+            () => signal.aborted && delete rooms[id],
+        );
     }
-    measuring = false;
+    if (!signal.aborted) measuring = null;
+}
+/** Ao enviar e ao sair: no envio com um PDF para cada documento, eles mudam de envelope, e a conta deste não vale mais. */
+function stopRooms() {
+    measuring?.abort();
+    measuring = null;
 }
 onMounted(measureRooms);
+onBeforeUnmount(stopRooms);
 function roomNotice(d: DocumentInfo): string | null {
     const people = form.recipients.filter((r) => signs(r) && r.initials).length;
     const without = (lacks: (p: { stamp: boolean; initials: number }) => boolean) => (rooms[d.id] ?? []).flatMap((p, i) => (p && lacks(p) ? [i + 1] : []));
@@ -703,6 +731,7 @@ function validate(): boolean {
         else if (signs(r) && hasAuth(r, 'whatsapp_sign') && waSignBlocked(r)) e[`${r.key}:auth`] = 'A assinatura pelo WhatsApp exige o WhatsApp como forma de envio.';
         if (signs(r) && r.sign_as.includes('other') && !r.sign_as_label.trim()) e[`${r.key}:sign_as`] = 'Escreva o papel desta pessoa.';
     });
+    if (splitProblem.value) e.split = splitProblem.value;
     if (!form.recipients.length) e.recipients = 'Adicione pelo menos um destinatário.';
     errors.value = e;
     return !Object.keys(e).length;
@@ -750,7 +779,7 @@ function payload(extra: Record<string, boolean>) {
 /** Erro em Preparar: abre a seção (e as "Mais opções") onde ele está e leva o cursor ao primeiro campo destacado. */
 async function focusFirstError() {
     const keys = Object.keys(errors.value);
-    if (keys.includes('documents')) sections.docs = true;
+    if (keys.includes('documents') || keys.includes('split')) sections.docs = true;
     if (keys.some((k) => k === 'recipients' || k.includes(':'))) sections.recipients = true;
     if (keys.includes('subject') || keys.includes('message')) sections.message = true;
     // Prazos de lembretes e expiração ficam na janela "Lembretes e expiração": ela abre com o campo destacado.
@@ -776,6 +805,7 @@ async function save(send: boolean, confirmed = false) {
     }
     confirmOpen.value = false;
     saving.value = true;
+    stopRooms();
     const from = await autosave.hold();
     router.put(route('envelopes.update', props.envelope.id), { ...payload(send ? { send: true } : { close: true }), ...from } as any, {
         onError: (errs) => {
@@ -785,11 +815,13 @@ async function save(send: boolean, confirmed = false) {
             }));
             toast(Object.values(errs)[0] as string, 'error');
             void focusFirstError();
+            void measureRooms();
         },
         // Nenhuma falha troca Preparar por outra tela: o que a pessoa digitou continua aqui.
         onHttpException: ({ status, data }) => {
             if (status === 401) sessionExpired();
             else toast((data as { props?: { message?: string } } | undefined)?.props?.message || httpProblem(status), 'error');
+            void measureRooms();
             return false;
         },
         onFinish: () => {
@@ -1162,6 +1194,10 @@ const autosave = useDraftSave<typeof form>({
                                 <input type="file" class="sr-only" :multiple="!waMode" :accept="accept" :disabled="uploading" @change="pick($event.target as HTMLInputElement)" />
                             </label>
                             <p v-if="errors.documents" class="ods-error">{{ errors.documents }}</p>
+                            <div v-if="canSplit" class="pt-2">
+                                <UiSwitch v-model="form.split_documents" label="Um PDF assinado para cada documento" :description="splitText" />
+                                <p v-if="splitProblem" class="ods-error sm:pl-16.5">{{ splitProblem }}</p>
+                            </div>
                         </div>
                     </UiCollapse>
                 </section>

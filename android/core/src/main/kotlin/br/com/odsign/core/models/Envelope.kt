@@ -62,9 +62,14 @@ data class EnvelopeDetail(
     val permissions: Permissions,
     /** Arquivos que podem ser baixados: "signed", "original" e "package". */
     val files: List<String>,
+    /** Um PDF assinado para cada documento: o envio de que este envelope faz parte; nulo no enviado sozinho e no servidor antigo. */
+    val set: EnvelopeSet? = null,
 ) {
     val envelopeStatus: EnvelopeStatus get() = EnvelopeStatus.from(status)
     val displaySubject: String get() = subject?.takeIf { it.isNotEmpty() } ?: "(sem assunto)"
+
+    /** O aviso do envio que acabou de sair: um envelope ou os do mesmo envio. */
+    val sentTitle: String get() = if (set != null && set.total > 1) "${set.total} envelopes enviados" else "Envelope enviado"
 
     /** O rascunho que a pessoa pode enviar continua no site, em Preparar; nulo nos demais envelopes. */
     fun draftAddress(web: String): String? = if (permissions.send) "$web/envelopes/$id/preparar" else null
@@ -79,6 +84,15 @@ data class EnvelopeDetail(
             val done = actionable.count { it.recipientStatus.isDone }
             return done.toDouble() / actionable.size * 100
         }
+}
+
+/** Os envelopes do mesmo envio, um por documento, com um só convite e uma só assinatura por pessoa. */
+@Serializable
+data class EnvelopeSet(val id: String, val subject: String? = null, val position: Int? = null, val total: Int = 0, val envelopes: List<SetEnvelope> = emptyList())
+
+@Serializable
+data class SetEnvelope(val id: String, val subject: String? = null, val position: Int? = null, val status: String, val statusLabel: String) {
+    val displaySubject: String get() = subject?.takeIf { it.isNotEmpty() } ?: "(sem assunto)"
 }
 
 @Serializable

@@ -66,8 +66,10 @@ public struct EnvelopeDetail: Codable, Hashable, Identifiable, Sendable {
     public let permissions: Permissions
     /// Arquivos que podem ser baixados: "signed", "original" e "package".
     public let files: [String]
+    /// Os envelopes do mesmo envio (um PDF assinado para cada documento); nulo no enviado sozinho e no servidor antigo.
+    public let set: EnvelopeSet?
 
-    public init(id: String, subject: String?, message: String?, status: String, statusLabel: String, signingOrderEnabled: Bool, currentRoutingOrder: Int?, expireEnabled: Bool?, category: String?, sender: Person?, voidReason: String?, finalSha256: String?, originalSha256: String?, hasFinal: Bool, proofs: Proofs?, createdAt: Date?, sentAt: Date?, completedAt: Date?, voidedAt: Date?, declinedAt: Date?, expiresAt: Date?, updatedAt: Date?, documents: [DocumentInfo], recipients: [Recipient], permissions: Permissions, files: [String]) {
+    public init(id: String, subject: String?, message: String?, status: String, statusLabel: String, signingOrderEnabled: Bool, currentRoutingOrder: Int?, expireEnabled: Bool?, category: String?, sender: Person?, voidReason: String?, finalSha256: String?, originalSha256: String?, hasFinal: Bool, proofs: Proofs?, createdAt: Date?, sentAt: Date?, completedAt: Date?, voidedAt: Date?, declinedAt: Date?, expiresAt: Date?, updatedAt: Date?, documents: [DocumentInfo], recipients: [Recipient], permissions: Permissions, files: [String], set: EnvelopeSet? = nil) {
         self.id = id
         self.subject = subject
         self.message = message
@@ -94,10 +96,17 @@ public struct EnvelopeDetail: Codable, Hashable, Identifiable, Sendable {
         self.recipients = recipients
         self.permissions = permissions
         self.files = files
+        self.set = set
     }
 
     public var envelopeStatus: EnvelopeStatus { EnvelopeStatus(rawValue: status) ?? .unknown }
     public var displaySubject: String { (subject?.isEmpty == false ? subject : nil) ?? "(sem assunto)" }
+
+    /// A confirmação do envio: um envelope ou, com um PDF assinado para cada documento, quantos saíram.
+    public var sentTitle: String {
+        guard let total = self.set?.total, total > 1 else { return "Envelope enviado" }
+        return "\(total) envelopes enviados"
+    }
 
     /// O rascunho que a pessoa pode enviar continua no site, em Preparar; nulo nos demais envelopes.
     public func draftAddress(web: String) -> String? {
@@ -112,6 +121,40 @@ public struct EnvelopeDetail: Codable, Hashable, Identifiable, Sendable {
         guard !actionable.isEmpty else { return 0 }
         let done = actionable.filter { $0.recipientStatus.isDone }.count
         return Double(done) / Double(actionable.count) * 100
+    }
+}
+
+/// O envio com um PDF assinado para cada documento: um envelope por documento, com um só convite e uma só assinatura por pessoa.
+public struct EnvelopeSet: Codable, Hashable, Identifiable, Sendable {
+    public let id: String
+    public let subject: String
+    public let position: Int
+    public let total: Int
+    /// Só os que a pessoa pode ver, na ordem dos documentos.
+    public let envelopes: [EnvelopeSetItem]
+
+    public init(id: String, subject: String, position: Int, total: Int, envelopes: [EnvelopeSetItem]) {
+        self.id = id
+        self.subject = subject
+        self.position = position
+        self.total = total
+        self.envelopes = envelopes
+    }
+}
+
+public struct EnvelopeSetItem: Codable, Hashable, Identifiable, Sendable {
+    public let id: String
+    public let subject: String
+    public let position: Int
+    public let status: String
+    public let statusLabel: String
+
+    public init(id: String, subject: String, position: Int, status: String, statusLabel: String) {
+        self.id = id
+        self.subject = subject
+        self.position = position
+        self.status = status
+        self.statusLabel = statusLabel
     }
 }
 

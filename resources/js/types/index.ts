@@ -59,6 +59,18 @@ export interface DocumentInfo {
     /** O PDF enviado já tinha assinatura digital, que não vale no documento assinado: quem enviou baixa o arquivo como veio. */
     digitally_signed: boolean;
     url: string;
+    /** Na página de assinatura: o envelope dele (cada documento do conjunto tem o seu). */
+    envelope_id?: string;
+}
+
+/** Situação de um documento do conjunto para quem assina (App\Services\SigningService::state). */
+export type SetItemState = 'sign' | 'signed' | 'finalizing' | 'completed' | 'declined' | 'voided' | 'expired' | 'waiting' | 'correcting';
+/** Um PDF assinado para cada documento: os documentos do mesmo envio na página de assinatura. */
+export interface SigningSet {
+    subject: string;
+    /** Quantos a pessoa lê e assina agora. */
+    signing: number;
+    items: { envelope_id: string; name: string; state: SetItemState; download_url: string | null; original_url: string | null }[];
 }
 
 export interface RecipientInfo {
@@ -213,6 +225,10 @@ export interface EnvelopeInfo {
     expire_after_days: number;
     expire_warn_days: number;
     allow_reassign: boolean;
+    /** Um PDF assinado para cada documento: cada um sai como um envelope. */
+    split_documents?: boolean;
+    /** O conjunto do envelope (enviado com outros documentos, cada um no próprio envelope). */
+    set?: { id: string; subject: string; position: number; total: number } | null;
     category: string | null;
     sender: { name: string | null; email: string | null };
     folder: string | null;

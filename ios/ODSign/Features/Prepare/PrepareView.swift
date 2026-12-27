@@ -106,13 +106,17 @@ final class NewEnvelopeModel {
             sending = false
             app.sendingFinished(self)
         }
+        // A opção que não aparece (sobrou um documento só ou a conta a perdeu) não vai no envio.
+        var envelope = draft
+        envelope.splitDocuments = draft.splits(capabilities: app.me?.capabilities)
         do {
-            created = try await app.api.createEnvelope(draft, key: sendKey.key(for: draft))
+            let sent = try await app.api.createEnvelope(envelope, key: sendKey.key(for: envelope))
+            created = sent
             // Saiu: o que vem agora é só atualizar os contadores, e a tela já é a da confirmação.
             sending = false
             // Preparar fechou no meio do envio: a pessoa fica sabendo como terminou.
             if app.newEnvelope?.model !== self {
-                app.show(message: "Envelope enviado.")
+                app.show(message: "\(sent.sentTitle).")
             }
             app.sentCount += 1
             await app.refreshSummary()
@@ -446,8 +450,28 @@ struct PrepareView: View {
                         }
                         .accessibilityIdentifier("add-document")
                     }
+                    if model.draft.canSplit(capabilities: app.me?.capabilities) {
+                        RowDivider(leading: 0)
+                        splitRow
+                    }
                 }
             }
+        }
+    }
+
+    /// Um PDF assinado para cada documento: o interruptor e, com a ordem de assinatura ligada, o aviso embaixo dele.
+    @ViewBuilder
+    private var splitRow: some View {
+        @Bindable var model = model
+        SwitchRow("Um PDF assinado para cada documento", detail: model.draft.splitDocuments ? "Serão enviados \(model.draft.files.count) envelopes, com um só convite e uma só assinatura por pessoa." : "Cada documento fica com o próprio arquivo assinado e a própria trilha. A pessoa recebe um só convite e assina uma vez.", symbol: "doc.on.doc", isOn: $model.draft.splitDocuments, identifier: "split-documents")
+        if let problem = model.draft.splitProblem(capabilities: app.me?.capabilities) {
+            Text(problem)
+                .font(.caption)
+                .foregroundStyle(Theme.danger)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, 56)
+                .padding(.trailing, 16)
+                .padding(.bottom, 12)
         }
     }
 
@@ -774,7 +798,7 @@ struct SentView: View {
                     .background(Circle().fill(Theme.successContainer))
                     .symbolEffect(.bounce, value: appeared)
                     .accessibilityHidden(true)
-                Text("Envelope enviado")
+                Text(detail.sentTitle)
                     .font(.title2)
                     .foregroundStyle(Theme.onSurface)
                     .accessibilityAddTraits(.isHeader)

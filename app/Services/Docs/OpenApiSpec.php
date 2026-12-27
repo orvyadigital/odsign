@@ -35,6 +35,8 @@ class OpenApiSpec
     /** Exemplo usado em todos os textos (UUID v7, como os do app). */
     public const SAMPLE_ID = '01a1cc92-f28f-73b8-8dcc-f15232d31a3f';
 
+    protected const SAMPLE_SET = '01a1cc92-f290-7a41-9d3e-6b0c5e2f8a17';
+
     public static function appUrl(): string
     {
         return rtrim((string) config('app.url'), '/');
@@ -189,6 +191,7 @@ class OpenApiSpec
                     'parameters' => [
                         ['name' => 'status', 'in' => 'query', 'description' => 'Uma ou mais situações separadas por vírgula (`'.implode('`, `', array_keys(Envelope::STATUS_LABELS)).'`). Situação desconhecida não dá erro: só não traz nada.', 'schema' => ['type' => 'string'], 'example' => 'sent,delivered'],
                         ['name' => 'from_date', 'in' => 'query', 'description' => 'Só envelopes alterados a partir desta data (`AAAA-MM-DD`) ou data e hora (ISO 8601, com o fuso). Sem o fuso, vale o UTC.', 'schema' => ['type' => 'string', 'format' => 'date'], 'example' => '2026-11-01'],
+                        ['name' => 'set_id', 'in' => 'query', 'description' => 'Só os envelopes do mesmo envio (criados com `split_documents=1`).', 'schema' => ['type' => 'string', 'format' => 'uuid'], 'example' => self::SAMPLE_SET],
                         ['name' => 'per_page', 'in' => 'query', 'description' => 'Itens por página, de 1 a 100 (valores fora da faixa são ajustados).', 'schema' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 25], 'example' => 25],
                         ['name' => 'page', 'in' => 'query', 'description' => 'Número da página, a partir de 1.', 'schema' => ['type' => 'integer', 'minimum' => 1, 'default' => 1], 'example' => 1],
                     ],
@@ -217,6 +220,15 @@ class OpenApiSpec
                         **CPF ou CNPJ.** Com `require_tax_id=1`, o signatário digita o CPF (ou o CNPJ, se assina por
                         uma empresa) antes de assinar; os dígitos verificadores são conferidos e o número sai em
                         `tax_id` e na trilha de assinaturas.
+
+                        **Um PDF assinado para cada documento.** Com `split_documents=1` e dois ou mais arquivos, o envio
+                        cria um envelope para cada documento, com as mesmas pessoas: cada um tem o próprio PDF assinado, a
+                        própria trilha e o próprio `final_sha256`. Quem assina recebe um só convite e confirma uma vez. A
+                        resposta traz o primeiro envelope e, em `set.envelopes`, todos os do envio; os eventos dos webhooks
+                        saem um por envelope, com o mesmo `set_id`. Cada documento conta como um envelope no limite do mês, e,
+                        sem saldo para todos, nenhum sai. Não funciona com `signing_order=1` e ordens diferentes, nem com
+                        `auth_method=whatsapp_sign`. Vale quando a conta tem o recurso (`capabilities.split_documents` em
+                        `GET /account`).
 
                         **Pendências no envio.** Se `send=1` e algo impedir o envio (signatário sem forma de
                         autenticação nem campo, código pelo celular sem `phone`, forma indisponível no plano, limite
@@ -541,6 +553,7 @@ class OpenApiSpec
                         'max_files' => ['type' => 'integer', 'description' => 'Arquivos por envelope.'],
                         'max_file_mb' => ['type' => 'integer', 'description' => 'Tamanho máximo de cada arquivo, em MB.'],
                         'max_total_mb' => ['type' => 'integer', 'description' => 'Tamanho máximo do pedido de criação inteiro, com todos os arquivos, em MB.'],
+                        'split_documents' => ['type' => 'boolean', 'description' => 'O envio aceita `split_documents=1` (um PDF assinado para cada documento).'],
                     ]],
                     'features' => ['type' => 'object', 'description' => 'Funcionalidades do plano que mudam o envio.', 'properties' => collect(AccountApiController::FEATURES)->mapWithKeys(fn ($k) => [$k => ['type' => 'boolean']])->all()],
                     'links' => ['type' => 'object', 'properties' => ['plan' => ['type' => 'string', 'format' => 'uri', 'description' => 'Plano e cobrança no app.'], 'connected_apps' => ['type' => 'string', 'format' => 'uri', 'description' => 'Aplicativos conectados, em Configurações › API e automações.']]],
@@ -585,6 +598,7 @@ class OpenApiSpec
                     'sender_id' => ['type' => ['integer', 'null']],
                     'sender_avatar_url' => ['type' => ['string', 'null']],
                     'folder_id' => ['type' => ['integer', 'null'], 'description' => 'Pasta do app (organização interna).'],
+                    'set_id' => ['type' => ['string', 'null'], 'format' => 'uuid', 'description' => 'O mesmo nos envelopes de um envio com `split_documents=1`; `null` nos demais.'],
                     'updated_at' => ['type' => 'string', 'format' => 'date-time'],
                     'expires_at' => $date('Quando expira, se a validade estiver ligada.'),
                     'deleted' => ['type' => 'boolean', 'description' => 'Sempre `false`: a exclusão é definitiva e o envelope excluído deixa de existir.'],
@@ -596,6 +610,23 @@ class OpenApiSpec
                 'properties' => [
                     'data' => ['type' => 'array', 'items' => ['$ref' => '#/components/schemas/EnvelopeSummary']],
                     'meta' => ['$ref' => '#/components/schemas/PageMeta'],
+                ],
+            ],
+            'EnvelopeSet' => [
+                'type' => 'object',
+                'description' => 'Envio com um PDF assinado para cada documento.',
+                'properties' => [
+                    'id' => ['type' => 'string', 'format' => 'uuid', 'description' => 'O `set_id` da listagem e dos webhooks.'],
+                    'subject' => ['type' => 'string', 'description' => 'Assunto do envio. O `subject` de cada envelope é o nome do documento dele.'],
+                    'position' => ['type' => 'integer', 'description' => 'Posição deste envelope, na ordem dos arquivos.'],
+                    'total' => ['type' => 'integer', 'description' => 'Documentos no envio.'],
+                    'envelopes' => ['type' => 'array', 'description' => 'Os envelopes do envio, na ordem dos arquivos (o excluído não aparece).', 'items' => ['type' => 'object', 'properties' => [
+                        'id' => ['type' => 'string', 'format' => 'uuid'],
+                        'subject' => ['type' => 'string'],
+                        'position' => ['type' => 'integer'],
+                        'status' => ['$ref' => '#/components/schemas/EnvelopeStatus'],
+                        'status_label' => ['type' => 'string'],
+                    ]]],
                 ],
             ],
             'PageMeta' => [
@@ -629,6 +660,8 @@ class OpenApiSpec
                     'expire_after_days' => ['type' => 'integer'],
                     'expire_warn_days' => ['type' => 'integer'],
                     'allow_reassign' => ['type' => 'boolean'],
+                    'split_documents' => ['type' => 'boolean', 'description' => 'No rascunho: ao enviar, cada documento vira um envelope. Depois do envio, `false` (veja `set`).'],
+                    'set' => ['oneOf' => [['$ref' => '#/components/schemas/EnvelopeSet'], ['type' => 'null']], 'description' => 'O envio de que o envelope faz parte, com `split_documents=1`; `null` nos demais.'],
                     'category' => ['type' => ['string', 'null']],
                     'sender' => ['type' => 'object', 'properties' => ['name' => ['type' => ['string', 'null']], 'email' => ['type' => ['string', 'null']]]],
                     'folder' => ['type' => ['string', 'null'], 'description' => 'Nome da pasta no app.'],
@@ -846,6 +879,7 @@ class OpenApiSpec
                     'subject' => ['type' => 'string', 'maxLength' => 100, 'description' => 'Assunto do envelope (vai no convite). Sem ele, o nome do primeiro documento, sem a extensão (como na tela Preparar).'],
                     'message' => ['type' => 'string', 'maxLength' => 10000, 'description' => 'Mensagem para todos os destinatários.'],
                     'signing_order' => ['type' => 'integer', 'enum' => [0, 1], 'default' => 0, 'description' => '`1` segue a ordem de `routing_order` (um de cada vez); `0` envia a todos ao mesmo tempo.'],
+                    'split_documents' => ['type' => 'integer', 'enum' => [0, 1], 'default' => 0, 'description' => '`1` gera um envelope, e um PDF assinado, para cada arquivo, com um só convite por pessoa.'],
                     'files[]' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 10, 'items' => ['type' => 'string', 'format' => 'binary'], 'description' => 'De 1 a 10 arquivos PDF, JPG, PNG, DOC ou DOCX, até 25 MB cada e **30 MB no pedido inteiro** (acima disso, `413`). Imagens viram páginas em PDF; DOC e DOCX são convertidos para PDF só quando a conversão está incluída no plano da conta (sem ela, 422).'],
                     'recipients' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 50, 'items' => ['$ref' => '#/components/schemas/RecipientInput'], 'description' => 'De 1 a 50 destinatários, como `recipients[0][name]`, `recipients[0][email]`...'],
                     'fields' => ['type' => 'array', 'maxItems' => EnvelopeApiController::MAX_FIELDS, 'items' => ['$ref' => '#/components/schemas/FieldInput'], 'description' => 'Campos posicionados (opcional com `auth_method`), como `fields[0][type]`... Campo que ninguém conseguiria preencher (página que o documento não tem, fora da folha) é recusado com `422`.'],
@@ -904,6 +938,7 @@ class OpenApiSpec
                             'sent_at' => ['type' => ['string', 'null'], 'format' => 'date-time'],
                             'completed_at' => ['type' => ['string', 'null'], 'format' => 'date-time'],
                             'final_sha256' => ['type' => ['string', 'null']],
+                            'set_id' => ['type' => 'string', 'format' => 'uuid', 'description' => 'Só nos envelopes de um envio com `split_documents=1`: o mesmo em todos os dele.'],
                         ],
                     ],
                     'recipient' => [
@@ -1029,6 +1064,7 @@ class OpenApiSpec
                 'max_files' => SendingCapabilities::MAX_FILES,
                 'max_file_mb' => SendingCapabilities::MAX_FILE_MB,
                 'max_total_mb' => SendingCapabilities::MAX_TOTAL_MB,
+                'split_documents' => false,
             ],
             'features' => ['signer_attachments' => true, 'docx_conversion' => true, 'reminders' => false, 'templates' => true, 'access_code' => false],
             'links' => ['plan' => self::appUrl().'/configuracoes/plano', 'connected_apps' => self::appUrl().'/configuracoes/api?tab=aplicativos'],
@@ -1059,6 +1095,8 @@ class OpenApiSpec
             'expire_after_days' => 120,
             'expire_warn_days' => 3,
             'allow_reassign' => false,
+            'split_documents' => false,
+            'set' => null,
             'category' => null,
             'sender' => ['name' => 'Ana Prado', 'email' => 'ana@suaempresa.com.br'],
             'folder' => null,
@@ -1166,6 +1204,7 @@ class OpenApiSpec
                 'sender_id' => 14,
                 'sender_avatar_url' => null,
                 'folder_id' => null,
+                'set_id' => null,
                 'updated_at' => '2026-11-11T13:40:02+00:00',
                 'expires_at' => '2027-03-12T02:59:59+00:00',
                 'deleted' => false,

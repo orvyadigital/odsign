@@ -3,14 +3,19 @@ import { ref, useId, watch } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import UiModal from './ui/UiModal.vue';
 import UiButton from './ui/UiButton.vue';
+import UiCheckbox from './ui/UiCheckbox.vue';
 import UiRadio from './ui/UiRadio.vue';
 import UiTextarea from './ui/UiTextarea.vue';
 import UiTooltip from './ui/UiTooltip.vue';
 
-const props = defineProps<{ envelopeId: string | null }>();
+const props = defineProps<{
+    envelopeId: string | null;
+    /** Do mesmo envio (um PDF assinado para cada documento), quantos outros ainda estão em curso. */
+    others?: number;
+}>();
 const open = defineModel<boolean>('open', { default: false });
 const preset = ref<string>('Uma ou mais partes recusaram os termos');
-const form = useForm({ reason: '' });
+const form = useForm({ reason: '', whole_set: false });
 const labelId = useId();
 const options = [
     { value: 'Uma ou mais partes recusaram os termos', label: 'Uma ou mais partes recusaram os termos' },
@@ -41,6 +46,7 @@ function submit() {
         <UiRadio v-model="preset" name="void-reason" :options="options" :aria-labelledby="labelId" />
         <UiTextarea v-if="preset === 'other'" v-model="form.reason" class="mt-3" :counter="200" maxlength="200" :rows="3" :error="form.errors.reason" placeholder="Descreva o motivo" aria-label="Outro motivo" />
         <p v-else-if="form.errors.reason" class="ods-error">{{ form.errors.reason }}</p>
+        <UiCheckbox v-if="others" v-model="form.whole_set" class="mt-4">Anular também {{ others === 1 ? 'o outro documento deste envio que está' : `os outros ${others} documentos deste envio que estão` }} em curso</UiCheckbox>
         <template #footer>
             <UiButton variant="ghost" @click="open = false">Cancelar</UiButton>
             <UiTooltip :text="preset === 'other' && !form.reason.trim() ? 'Descreva o motivo da anulação.' : null">

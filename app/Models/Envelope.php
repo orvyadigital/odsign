@@ -60,11 +60,45 @@ class Envelope extends Model
         'ai_extraction' => 'array',
         // Link público de teste (App\Services\SigningTestLinks): a página ganha o Começar de novo e nenhum aviso sai.
         'test_link' => 'boolean',
+        // Um PDF assinado para cada documento (App\Services\EnvelopeSets): a escolha de Preparar e, enviado, o lugar no conjunto.
+        'split_documents' => 'boolean',
+        'set_position' => 'integer',
+        'set_announced_at' => 'datetime',
     ];
+
+    /**
+     * Só nos avisos do conjunto (App\Services\Notifications\SetNotices): cada envelope que o aviso cobre, com a pessoa dele.
+     *
+     * @var list<array{0: Envelope, 1: Recipient|null}>
+     */
+    public array $together = [];
 
     public function sender(): BelongsTo
     {
         return $this->belongsTo(User::class, 'sender_id');
+    }
+
+    /** O conjunto de que ele faz parte (nulo: enviado sozinho). */
+    public function set(): BelongsTo
+    {
+        return $this->belongsTo(EnvelopeSet::class, 'set_id');
+    }
+
+    /**
+     * Uma cópia deste envelope para um aviso só sobre vários do conjunto, com o assunto do conjunto e a quantidade. Nunca é gravada.
+     *
+     * @param  list<array{0: Envelope, 1: Recipient|null}>  $members
+     */
+    public function onBehalfOf(array $members): static
+    {
+        if (count($members) < 2) {
+            return $this;
+        }
+        $notice = clone $this;
+        $notice->together = $members;
+        $notice->subject = EnvelopeSet::label((string) ($this->set?->subject ?: $this->subject), count($members));
+
+        return $notice;
     }
 
     /**

@@ -187,7 +187,17 @@ data class EnvelopeDraft(
     val recipients: List<DraftRecipient> = emptyList(),
     /** Aceite via WhatsApp (o item do menu, 16/12/2026): um documento, cada pessoa pelo WhatsApp, com a assinatura por lá. */
     val whatsapp: Boolean = false,
+    /** Um PDF assinado para cada documento: cada arquivo sai como um envelope. O que vale é [splits]. */
+    val splitDocuments: Boolean = false,
 ) {
+    /** A opção só aparece com dois documentos ou mais, fora do Aceite via WhatsApp e no servidor que a tem. */
+    fun canSplit(capabilities: Capabilities?): Boolean = capabilities?.splitDocuments == true && files.size > 1 && !whatsapp
+
+    fun splits(capabilities: Capabilities?): Boolean = splitDocuments && canSplit(capabilities)
+
+    fun splitProblem(capabilities: Capabilities?): String? =
+        if (signingOrder && splits(capabilities)) "Esta opção não funciona com a ordem de assinatura. Desligue uma das duas." else null
+
     /**
      * A IA pode ler os documentos: há algum, e todos passam nas conferências do servidor. O que não passa segue no aviso de Enviar, e a
      * pergunta espera a pessoa trocar o arquivo.
@@ -234,6 +244,7 @@ data class EnvelopeDraft(
     /** Problemas do envelope inteiro (vazio = pronto para enviar). */
     fun problems(capabilities: Capabilities?): List<String> {
         val problems = fileProblems(capabilities).toMutableList()
+        splitProblem(capabilities)?.let { problems += it }
         val trimmed = subject.trim()
         if (trimmed.isEmpty()) {
             problems += "Dê um assunto ao envelope."
@@ -251,8 +262,8 @@ data class EnvelopeDraft(
         return problems
     }
 
-    /** Formulário do POST /api/app/envelopes (o envio sai junto: send=1). */
-    fun multipartForm(boundary: String = "ODSign-${UUID.randomUUID()}"): MultipartForm {
+    /** Formulário do POST /api/app/envelopes (o envio sai junto: send=1); sem as [capabilities], cada envio é um envelope só. */
+    fun multipartForm(boundary: String = "ODSign-${UUID.randomUUID()}", capabilities: Capabilities? = null): MultipartForm {
         val form = MultipartForm(boundary)
         form.add("subject", subject.trim())
         val text = message.trim()
@@ -263,6 +274,9 @@ data class EnvelopeDraft(
         form.add("send", "1")
         if (whatsapp) {
             form.add("mode", "whatsapp")
+        }
+        if (splits(capabilities)) {
+            form.add("split_documents", "1")
         }
         recipients.forEachIndexed { index, recipient ->
             val prefix = "recipients[$index]"

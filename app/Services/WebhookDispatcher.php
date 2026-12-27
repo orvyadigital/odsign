@@ -53,6 +53,8 @@ class WebhookDispatcher
                 'sent_at' => $e->sent_at?->toIso8601String(),
                 'completed_at' => $e->completed_at?->toIso8601String(),
                 'final_sha256' => $e->final_sha256,
+                // Um PDF assinado para cada documento: os envelopes do mesmo envio têm o mesmo set_id.
+                ...($e->set_id ? ['set_id' => $e->set_id] : []),
             ],
             'recipient' => $r ? ['id' => $r->id, 'name' => $r->name, 'email' => $r->email, 'status' => $r->status, 'routing_order' => $r->routing_order] : null,
         ];

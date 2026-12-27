@@ -18,6 +18,7 @@ use App\Services\Notifications\AccountAlerts;
 use App\Services\Notifications\EnvelopeAlerts;
 use App\Services\Notifications\NotificationCatalog;
 use App\Services\Notifications\QueuedNotices;
+use App\Services\Notifications\SetNotices;
 use App\Services\Pdf\DocumentConverter;
 use App\Services\Pdf\PdfService;
 use App\Services\Proofs\ProofPackage;
@@ -408,6 +409,13 @@ class EnvelopeService
                             $field->update(['value' => filled($recipient->name) && TemplateVariables::ofPerson($field) ? null : $field->default_value, 'filled_at' => null]);
                         }
                     }
+                    if ($reset && $recipient->set_key) {
+                        // No conjunto, o link que saiu segue com os outros documentos; neste, ela recebe um convite só dele.
+                        if (app(EnvelopeSets::class)->handOver($recipient)) {
+                            $data = ['token_hash' => null, 'token_expires_at' => null] + $data;
+                        }
+                        $data['set_key'] = null;
+                    }
                     if ($reset || self::roleChanged($recipient, $data)) {
                         $data += $this->dropAgreement($recipient);
                     }
@@ -452,6 +460,7 @@ class EnvelopeService
             // Quem sai do envelope leva as fotos do documento pessoal e os documentos enviados: a exclusão em massa apagaria
             // só os registros (chave estrangeira), e os arquivos cifrados ficariam no armazenamento sem dono.
             foreach ((clone $removed)->get() as $gone) {
+                app(EnvelopeSets::class)->handOver($gone);
                 if ($gone->identityDocuments()->exists()) {
                     app(IdDocumentService::class)->forget($gone);
                 }
@@ -757,6 +766,12 @@ class EnvelopeService
         if (! in_array($envelope->status, ['created', 'correct'], true)) {
             throw ValidationException::withMessages(['envelope' => 'Este envelope já foi enviado.']);
         }
+        // Um PDF assinado para cada documento: um envelope por documento, com um convite só.
+        if ($envelope->isDraft() && $envelope->split_documents && $envelope->documents()->count() > 1) {
+            app(EnvelopeSets::class)->send($envelope);
+
+            return;
+        }
         if ($errors = $this->sendErrors($envelope)) {
             throw ValidationException::withMessages(['envelope' => $errors]);
         }
@@ -774,44 +789,55 @@ class EnvelopeService
         // Envio uma vez só: a troca da situação é atômica, então dois pedidos ao mesmo tempo (clique duplo, nova tentativa
         // da API) não registram o envio duas vezes na trilha nem disparam o webhook envelope.sent em dobro. Na mesma
         // transação da gravação: se ela falhar, o envelope continua como estava (nunca "enviado" sem convites).
-        DB::transaction(function () use ($envelope, $corrected, $original) {
-            // Uma hora só para o envio e para a cobrança dele: na virada do mês, os dois ficam no mesmo.
-            $sentAt = $envelope->sent_at ?? now();
-            if ($envelope->newQueryWithoutScopes()->whereKey($envelope->getKey())->where('status', $envelope->status)->update(['status' => 'sent']) !== 1) {
-                throw ValidationException::withMessages(['envelope' => 'Este envelope já foi enviado.']);
-            }
-            // Conferido de novo com a conta travada: dois envios ao mesmo tempo com um só no saldo não passam os dois.
-            if (! $corrected && $envelope->account) {
-                $this->lockAccount($envelope);
-                app(UsageBilling::class)->record($envelope, $this->assertMonthlyLimit($envelope), $sentAt);
-            }
-            $envelope->forceFill([
-                'status' => 'sent',
-                'sent_at' => $sentAt,
-                'status_changed_at' => now(),
-                // O dia do prazo vale inteiro (Envelope::deadline).
-                'expires_at' => $envelope->expire_enabled ? Dates::local(now()->addDays($envelope->expire_after_days))->endOfDay()->utc() : null,
-                // Novo prazo (envio ou reenvio corrigido): o aviso "expira em breve" vale para ele.
-                'expire_warned' => false,
-                'original_sha256' => $original,
-                // Sugestões da IA (Preencher com IA) só valem até o envio: nada do que ela leu fica guardado depois dele.
-                'ai_extraction' => null,
-            ])->save();
-        });
+        DB::transaction(fn () => $this->markSent($envelope, $original));
 
         if ($corrected) {
             RateLimiter::hit($corrections, 3600);
             rescue(fn () => app(ProofPackage::class)->forgetOldOriginals($envelope->fresh()));
         }
-        $this->audit->log($envelope, $corrected ? 'corrected' : 'sent', $corrected ? 'O envelope foi corrigido e reenviado' : 'O envelope foi enviado', null, ['expires_at' => $envelope->expires_at?->toIso8601String()], $envelope->original_sha256);
+        $this->announceSent($envelope, $corrected);
+        // Sino dos administradores: 80% e 100% dos envelopes do mês do plano (uma vez por mês).
+        app(AccountAlerts::class)->usage($envelope->account);
+    }
+
+    /** O envio (ou o reenvio corrigido) no banco, dentro da transação de quem chama, com o registro do uso. */
+    public function markSent(Envelope $envelope, string $original): void
+    {
+        $corrected = $envelope->status === 'correct';
+        // Uma hora só para o envio e para a cobrança dele: na virada do mês, os dois ficam no mesmo.
+        $sentAt = $envelope->sent_at ?? now();
+        if ($envelope->newQueryWithoutScopes()->whereKey($envelope->getKey())->where('status', $envelope->status)->update(['status' => 'sent']) !== 1) {
+            throw ValidationException::withMessages(['envelope' => 'Este envelope já foi enviado.']);
+        }
+        // Conferido de novo com a conta travada: dois envios ao mesmo tempo com um só no saldo não passam os dois.
+        if (! $corrected && $envelope->account) {
+            $this->lockAccount($envelope);
+            app(UsageBilling::class)->record($envelope, $this->assertMonthlyLimit($envelope), $sentAt);
+        }
+        $envelope->forceFill([
+            'status' => 'sent',
+            'sent_at' => $sentAt,
+            'status_changed_at' => now(),
+            // O dia do prazo vale inteiro (Envelope::deadline).
+            'expires_at' => $envelope->expire_enabled ? Dates::local(now()->addDays($envelope->expire_after_days))->endOfDay()->utc() : null,
+            // Novo prazo (envio ou reenvio corrigido): o aviso "expira em breve" vale para ele.
+            'expire_warned' => false,
+            'original_sha256' => $original,
+            // Sugestões da IA (Preencher com IA) só valem até o envio: nada do que ela leu fica guardado depois dele.
+            'ai_extraction' => null,
+        ])->save();
+    }
+
+    /** O que vem depois do envio gravado: a trilha, os webhooks, os convites e o funil. $how completa a frase da trilha. */
+    public function announceSent(Envelope $envelope, bool $corrected = false, string $how = ''): void
+    {
+        $this->audit->log($envelope, $corrected ? 'corrected' : 'sent', ($corrected ? 'O envelope foi corrigido e reenviado' : 'O envelope foi enviado').$how, null, ['expires_at' => $envelope->expires_at?->toIso8601String()], $envelope->original_sha256);
         $this->webhooks->envelope($envelope, 'envelope.sent');
         $this->activateRoutingOrder($envelope, corrected: $corrected);
         // Funil: o 1º envelope enviado a outra pessoa (a correção e o envio só para si não contam).
         if (! $corrected && $envelope->recipients->contains(fn (Recipient $r) => ! Notifier::sameEmail($r->email, $envelope->sender?->email))) {
             ConversionTracker::safely(fn (ConversionTracker $t) => $t->record($envelope->account, 'ativacao', 'primeiro'));
         }
-        // Sino dos administradores: 80% e 100% dos envelopes do mês do plano (uma vez por mês).
-        app(AccountAlerts::class)->usage($envelope->account);
     }
 
     /**
@@ -891,6 +917,23 @@ class EnvelopeService
         return $from?->isFuture() && ! $notices->lastFailed($r) ? "{$r->name} recebeu um aviso agora há pouco. Tente de novo a partir das ".Dates::local($from)->format('H:i').'.' : null;
     }
 
+    /**
+     * O convite ou o lembrete de novo. Num conjunto (EnvelopeSets), um aviso só para todos os documentos que esperam a pessoa, e a
+     * hora dele vale para todos: reenviar ou lembrar em outro documento do conjunto não manda uma segunda mensagem.
+     */
+    public function invitePerson(Envelope $envelope, Recipient $r, bool $reminder = false, bool $resent = false, bool $automatic = false): void
+    {
+        app(SetNotices::class)->together(function () use ($envelope, $r, $reminder, $resent, $automatic) {
+            foreach (app(EnvelopeSets::class)->waiting($r->setRelation('envelope', $envelope)) as $one) {
+                $token = $one->repeatToken();
+                if ($one->id !== $r->id) {
+                    $one->update(['sent_at' => now()]);
+                }
+                $this->notifier->invitation($one->envelope, $one, $token, reminder: $reminder, resent: $resent, automatic: $automatic);
+            }
+        });
+    }
+
     /** Reserva o aviso desta pessoa: dois pedidos ao mesmo tempo (duas abas, clique duplo na API) mandam um só. */
     protected function claimNotice(Recipient $r): bool
     {
@@ -938,7 +981,7 @@ class EnvelopeService
 
                 continue;
             }
-            $this->notifier->invitation($envelope, $r, $r->repeatToken(), resent: true);
+            $this->invitePerson($envelope, $r, resent: true);
             if ($obstacle) {
                 $held[$r->channel()][$obstacle][] = $r->name;
                 $queued += (int) ($obstacle === 'waiting');
@@ -994,7 +1037,7 @@ class EnvelopeService
             if (($why = $this->noticeBlocked($envelope, $recipient)) || (! $this->claimNotice($recipient) && $why = $this->noticeBlocked($envelope, $recipient))) {
                 throw ValidationException::withMessages(['envelope' => $why]);
             }
-            $this->notifier->invitation($envelope, $recipient, $recipient->repeatToken(), reminder: true);
+            $this->invitePerson($envelope, $recipient, reminder: true);
         }
         if (! $obstacle) {
             return null;
@@ -1084,6 +1127,7 @@ class EnvelopeService
         }
         $this->webhooks->envelope($envelope, 'envelope.voided');
         app(EnvelopeAlerts::class)->voided($envelope, auth()->user());
+        app(EnvelopeSets::class)->settled($envelope);
     }
 
     /**
@@ -1360,7 +1404,7 @@ class EnvelopeService
     }
 
     /** Trava a conta do envelope. Se o plano, a situação ou os ajustes dela mudaram desde que foi lida, vale o que está gravado agora. */
-    protected function lockAccount(Envelope $envelope): void
+    public function lockAccount(Envelope $envelope): void
     {
         $fresh = RowLock::on(Account::whereKey($envelope->account_id))->first();
         $rules = fn (?Account $a) => Arr::only($a?->getAttributes() ?? [], ['plan_id', 'status', 'custom_limits', 'settings']);
@@ -1390,7 +1434,7 @@ class EnvelopeService
     }
 
     /** Recusa o envio que passa do limite do mês. Devolve como se cobra este envelope: null, dentro do plano (UsageBilling::standing). */
-    protected function assertMonthlyLimit(Envelope $envelope): ?string
+    public function assertMonthlyLimit(Envelope $envelope): ?string
     {
         $account = $envelope->account;
         $limit = $account?->limit('max_envelopes_month');

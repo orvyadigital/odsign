@@ -40,13 +40,14 @@ decidiu em 23/12/2026.
 - **Funcionalidades:** todas ligadas, inclusive Indique e ganhe (`referral`), duas etapas pelo WhatsApp
   (`two_factor.whatsapp`) e Preencher com IA (`envelopes.ai_recipients`).
   Entrar com o celular (`login.phone`, `docs/modulos/login-telefone.md`) ligada em 24/12/2026, e a Assinatura pelo WhatsApp
-  (`whatsapp_signing`), de novo em 25/12/2026. A página Links curtos (`short_links`), ligada para todos em 26/12/2026 (item 11).
+  (`whatsapp_signing`), de novo em 25/12/2026. A página Links curtos (`short_links`), ligada para todos em 26/12/2026 (item 11), e Um PDF
+  assinado para cada documento (`envelope_sets`), em 27/12/2026 (item 12).
   Desligadas: Receber código por SMS pelo e-mail (`login.sms`), desde 25/12/2026, documentos pedidos a quem assina
   (`signer_attachments`), desde 24/12/2026, e a CLI (`superadmin.cli`), ligada por pessoa.
 - **Confirmação do celular:** opcional desde 25/12/2026, com o convite no Início (`docs/modulos/cadastro-publico.md`).
 - **Integrações:** ligadas o e-mail, o WhatsApp (Cloud API), a SMS Mais, o Asaas, o S3, o Google, a Apple, a FreeTSA, a DigiCert, o
   selo ICP-Brasil, a Anthropic, o Google Ads, o GitHub, os webhooks e, desde 26/12/2026, o Google Web Risk (item 11). Desligado: o
-  WhatsApp por QR Code. A linha `codex_personal_10` está desligada e não tem código nenhum (item 16).
+  WhatsApp por QR Code. A linha `codex_personal_10` está desligada e não tem código nenhum (item 17).
 - **WhatsApp:** a conexão em uso é a Cloud API da Meta, desde 25/12/2026, e o texto comum com a conversa aberta está ligado. A
   Assinatura pelo WhatsApp depende dela: com o QR Code (WAHA) em uso, o item **Aceite via WhatsApp** some do menu, e o envelope que
   já estava nesse modo recebe o convite com link (item 9).
@@ -92,6 +93,9 @@ decidiu em 23/12/2026.
    WhatsApp com o botão pelo `ods.li` (Criar recomendados, já com o interruptor ligado, e, aprovados, a troca em Mensagens); e o resto da 2.21
    (`legal/textos-2.21.md`), que depende da 2.20.
 
+12. **Um PDF assinado para cada documento** (`modulos/conjunto-de-envelopes.md`), ligado para todos em 27/12/2026, com o termo aprovado pelo
+   dono: falta percorrer um envio de verdade, por e-mail e pelo WhatsApp, e publicar as versões dos apps com a opção.
+
 ### Perguntas da revisão de 12/2026
 
 O dono aprovou todas em 23/12/2026, com a sugestão de cada uma (`docs/decisoes.md`). O que cabia no código já está feito. Dos documentos
@@ -117,15 +121,15 @@ no site, nas lojas e nos textos legais: o roteiro do servidor (fora do repositó
 
 ### No servidor e nos painéis
 
-12. **Fim do Firebase Authentication** (25/12/2026, `integracoes/firebase-auth.md`): as cópias dos usuários foram apagadas e os
+13. **Fim do Firebase Authentication** (25/12/2026, `integracoes/firebase-auth.md`): as cópias dos usuários foram apagadas e os
     provedores, desligados no console; o projeto fica, por causa do push do Android. Falta trocar a chave da conta de serviço e apagar
     a anterior no Google Cloud. Depois de 08/01/2027, tirar o `RetiredFirebaseSession`, o `firebase:purge` e as colunas; e, na próxima
     versão dos apps, a sessão do Firebase, as rotas `/api/app/auth/firebase/*` e as fixtures.
-13. **Códigos por SMS:** desde 25/12/2026, todo SMS sai só pela SMS Mais, sem provedor de reserva. Falta,
+14. **Códigos por SMS:** desde 25/12/2026, todo SMS sai só pela SMS Mais, sem provedor de reserva. Falta,
     com o dono: perguntar à SMS Mais o que mudou na conta em 03/12/2026, quando as confirmações passaram de segundos a minutos, em
     que rota ela está e se a Rota Premium pode ser ligada nos códigos, porque isso não se faz pela API nem pelo painel
     (`integracoes/sms.md`, Quanto o SMS demora); e medir com o `sms:test-code` em celulares das quatro operadoras.
-14. **WhatsApp:** rever os modelos recusados pela Meta e apagar o `confirmacao_cadastro`, sem uso desde 07/12/2026. Na mesma
+15. **WhatsApp:** rever os modelos recusados pela Meta e apagar o `confirmacao_cadastro`, sem uso desde 07/12/2026. Na mesma
     revisão, que pede nova aprovação: `odsign_convite` e `odsign_lembrete` com um texto que sirva a quem não assina; e criar e, depois
     de aprovados, escolher em Mensagens o `odsign_concluido_v2` e o `odsign_assinar_v3` (passo a passo em
     `integracoes/whatsapp.md`, Modelo de cada ação). Conexão pela tela da Meta:
@@ -134,27 +138,27 @@ no site, nas lojas e nos textos legais: o roteiro do servidor (fora do repositó
     **Marketing** (26/12/2026, `modulos/whatsapp-marketing.md`, Ordem para começar a enviar): ligado, com a Política 2.18.7
     em vigor, sem aviso aos administradores (`legal/textos-2.18.7.md`), e com os convites na tela desligados. Faltam a nova versão do
     `odsign_plano_uso` com o botão Não quero receber, aprovada pela Meta, o artigo da central sobre Meu perfil e a revisão do advogado.
-15. **IA:** rodar `php artisan ai:test-recipients` com documentos reais, se ainda não foi feito (`integracoes/anthropic.md`).
-16. **Integração sem código:** apagar a linha `codex_personal_10`, sobra das Revisões de IA encerradas em 01/12/2026.
-17. **Servidor de aplicação:** plano para o PHP-FPM no lugar do servidor embutido (`instalacao.md`), sempre sem o JIT.
-18. **Hospedagem compartilhada** (`HOSTING=shared`, `hostinger.md`): o código está pronto e testado, mas nenhuma instância foi
+16. **IA:** rodar `php artisan ai:test-recipients` com documentos reais, se ainda não foi feito (`integracoes/anthropic.md`).
+17. **Integração sem código:** apagar a linha `codex_personal_10`, sobra das Revisões de IA encerradas em 01/12/2026.
+18. **Servidor de aplicação:** plano para o PHP-FPM no lugar do servidor embutido (`instalacao.md`), sempre sem o JIT.
+19. **Hospedagem compartilhada** (`HOSTING=shared`, `hostinger.md`): o código está pronto e testado, mas nenhuma instância foi
     instalada. Decidir se continua.
 
 ### Apps do celular
 
-19. **Apps nas lojas** (24/12/2026), com o Preencher com IA, a entrada pelo celular e os blocos sem borda. **Android 1.6.0 (versão 10):**
+20. **Apps nas lojas** (24/12/2026), com o Preencher com IA, a entrada pelo celular e os blocos sem borda. **Android 1.6.0 (versão 10):**
     no Google Play desde 25/12/2026. **iPhone 1.7.0 (build 247):** na fila da revisão da Apple, no lugar da 1.6.0, que foi retirada;
     aprovada, sai sozinha para os clientes. A central de ajuda já fala da entrada pelo celular e do Preencher com IA nos apps, a partir
     dessas versões (25/12/2026): se o número da do iPhone mudar, corrigir os artigos. Falta testar o Preencher com IA com um documento
     real em produção. O Codemagic está parado, com a chave e o certificado revogados (`modulos/app-ios.md`, `modulos/app-android.md`).
-20. **Lojas:** levar ao App Store Connect e ao Play Console o que já está em `ios/metadata` e `android/metadata`: os passos da
+21. **Lojas:** levar ao App Store Connect e ao Play Console o que já está em `ios/metadata` e `android/metadata`: os passos da
     revisão, as declarações de dados (com o CPF ou CNPJ dos contatos) e, no iPhone, a URL de suporte, que passa da central de ajuda
     para o Fale conosco.
-21. **Falta nos apps:** no Superadmin, a tela das credenciais do push. Depois que as versões antigas saírem de uso, tirar `archive`/`unarchive` da API.
+22. **Falta nos apps:** no Superadmin, a tela das credenciais do push. Depois que as versões antigas saírem de uso, tirar `archive`/`unarchive` da API.
 
 ### Site e central de ajuda (fora deste repositório)
 
-22. No site, trocar "Assinatura manuscrita" e "token" por **Assinatura na tela** e **código** nas páginas que faltam (a de planos e a
+23. No site, trocar "Assinatura manuscrita" e "token" por **Assinatura na tela** e **código** nas páginas que faltam (a de planos e a
     central já estão certas); dizer que as duas etapas também são pelo WhatsApp; publicar o `security.txt`. Decidir se o app volta a
     apontar para a central (`DOCS_DOMAIN`, `site-e-ajuda.md`).
 
@@ -165,12 +169,12 @@ no site, nas lojas e nos textos legais: o roteiro do servidor (fora do repositó
 
 ### Produto e técnica
 
-23. **API v1:** chave de idempotência, ambiente de testes, escopos de contatos e webhooks, assinatura incorporada e tela de
+24. **API v1:** chave de idempotência, ambiente de testes, escopos de contatos e webhooks, assinatura incorporada e tela de
     cadastro de aplicativos no Superadmin (`integracoes/oauth.md`, `estrategia-concorrencia.md`).
-24. **Conta e segurança:** a conta criada pelo Orvya ainda não traz a versão dos Termos (o Orvya mostrar os Termos e mandar
+25. **Conta e segurança:** a conta criada pelo Orvya ainda não traz a versão dos Termos (o Orvya mostrar os Termos e mandar
     `terms_version`, `integracoes/oauth.md`); aviso de novo acesso e lista de
     sessões; CSP nas telas do app; rotação do segredo dos webhooks.
-25. **Dívida técnica:** dividir `Prepare.vue`, `Signing/Show.vue`, `EnvelopeService.php` e `WhatsAppService.php`; copiar para
+26. **Dívida técnica:** dividir `Prepare.vue`, `Signing/Show.vue`, `EnvelopeService.php` e `WhatsAppService.php`; copiar para
     dentro das migrations os valores que elas leem de classes do app; testes de navegador do cadastro.
-26. **Não existe ainda:** pacote de envelopes extras, delegar a assinatura, assinatura presencial guiada, comentários e outros
+27. **Não existe ainda:** pacote de envelopes extras, delegar a assinatura, assinatura presencial guiada, comentários e outros
     idiomas.

@@ -4,9 +4,12 @@ namespace App\Console\Commands;
 
 use App\Jobs\CompleteEnvelope;
 use App\Models\Envelope;
+use App\Services\CompletionService;
 use App\Services\EnvelopeService;
+use App\Services\EnvelopeSets;
 use App\Services\Notifications\EnvelopeAlerts;
 use App\Services\Notifications\QueuedNotices;
+use App\Services\Notifications\SetNotices;
 use App\Services\Notifier;
 use App\Services\Storage\DocumentStorageException;
 use App\Support\Dates;
@@ -33,10 +36,13 @@ class ProcessEnvelopeSchedules extends Command
     {
         [$this->notifier, $this->envelopes, $this->alerts] = [$notifier, $envelopes, $alerts];
         Tenant::clear();
+        $this->sets = [];
         Envelope::envelopes()->whereIn('status', Envelope::SIGNABLE)->with(['recipients', 'sender', 'account'])->chunkById(100, function ($envelopes) {
             foreach ($envelopes as $e) {
                 try {
-                    if ($step = $this->process($e)) {
+                    if ($e->set_id) {
+                        $this->processSet($e->set_id);
+                    } elseif ($step = $this->process($e)) {
                         $this->done[$step]++;
                     }
                 } catch (DocumentStorageException) {
@@ -49,11 +55,45 @@ class ProcessEnvelopeSchedules extends Command
             }
         });
 
+        $this->announceSets();
         $forgotten = $alerts->forgottenCorrections(); // só no sino do site, sem tocar no celular
 
         $this->info("Lembretes: {$this->done['reminded']} · Avisos: {$this->done['warned']} · Expirados: {$this->done['expired']} · Concluídos: {$this->done['completed']} · Correções paradas: {$forgotten}");
 
         return self::SUCCESS;
+    }
+
+    /** @var array<string, true> conjuntos já vistos nesta execução */
+    protected array $sets = [];
+
+    /** Os envelopes de um conjunto (EnvelopeSets) de uma vez: um lembrete, um aviso de prazo e um de expiração por pessoa. */
+    protected function processSet(string $setId): void
+    {
+        if (isset($this->sets[$setId])) {
+            return;
+        }
+        $this->sets[$setId] = true;
+        app(SetNotices::class)->together(function () use ($setId) {
+            foreach (Envelope::envelopes()->where('set_id', $setId)->whereIn('status', Envelope::SIGNABLE)->with(['recipients', 'sender', 'account', 'set'])->orderBy('set_position')->get() as $e) {
+                try {
+                    if ($step = $this->process($e)) {
+                        $this->done[$step]++;
+                    }
+                } catch (DocumentStorageException) {
+                } catch (\Throwable $ex) {
+                    report($ex);
+                }
+            }
+        });
+    }
+
+    /** O aviso de conclusão dos conjuntos em que alguém demora, ou o que se perdeu (CompletionService::announceSet). */
+    protected function announceSets(): void
+    {
+        $waiting = Envelope::withoutGlobalScopes()->whereNotNull('set_id')->where('status', 'completed')->whereNull('set_announced_at')->distinct()->pluck('set_id');
+        foreach ($waiting as $setId) {
+            rescue(fn () => app(CompletionService::class)->announceSet($setId));
+        }
     }
 
     /** O que o envelope precisa agora, uma coisa por execução. */
@@ -73,6 +113,7 @@ class ProcessEnvelopeSchedules extends Command
             }
             // Sem e-mail ao remetente: o aviso fica no sino dele.
             $this->alerts->expired($e);
+            app(EnvelopeSets::class)->settled($e);
 
             return 'expired';
         }

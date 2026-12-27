@@ -89,7 +89,7 @@ final class Trail
             $text = (string) preg_replace('/ assinou o envelope como (.+?)((?: \([^()]*\))?)$/u', ' assinou como $1 o envelope$2', $text);
         }
         if ($a->action === 'sent') {
-            $text = str_starts_with($text, 'Convite enviado a ') ? $text.self::invitation($a, $e) : 'O envelope foi enviado para assinatura'.self::deadline($a, $e);
+            $text = str_starts_with($text, 'Convite enviado a ') ? $text.self::invitation($a, $e) : 'O envelope foi enviado para assinatura'.self::alongside($text).self::deadline($a, $e);
         }
         if ($a->action === 'corrected') {
             $text .= self::deadline($a, $e);
@@ -131,6 +131,12 @@ final class Trail
         return ' para '.($was['type'] === 'viewer' ? 'visualizar' : (in_array($was['type'], Recipient::SIGNER_TYPES, true) ? 'assinar' : 'receber uma cópia'))
             .', via '.($was['channel'] === 'email' ? 'e-mail' : Recipient::CHANNELS[$was['channel']] ?? $was['channel'])
             .($auth !== '' ? '. Forma de autenticação: '.$auth : '');
+    }
+
+    /** ", junto com outros 9 documentos do envio “Termos”...": o envio com um PDF assinado para cada documento (EnvelopeSets). */
+    protected static function alongside(string $text): string
+    {
+        return preg_match('/, junto com (?:outro documento|outros \d+ documentos) do envio .+$/u', $text, $m) ? $m[0] : '';
     }
 
     /** ". Data limite para assinatura: 21/04/2027": o prazo daquele envio (a correção pode mudar o do envelope). */
@@ -450,7 +456,7 @@ final class Trail
 
     /** Ações feitas por quem recebeu o link (as demais, como avisos e cópias, são do sistema). */
     public const PARTICIPANT_ACTIONS = [
-        'opened', 'consented', 'signed', 'declined', 'downloaded', 'access_code_verified', 'access_code_failed',
+        'opened', 'consented', 'signed', 'signed_together', 'declined', 'downloaded', 'access_code_verified', 'access_code_failed',
         'whatsapp_verified', 'sms_verified', 'whatsapp_code_failed', 'sms_code_failed', 'whatsapp_code_sent', 'sms_code_sent',
         'email_code_sent', 'email_code_failed', 'identity_document_captured', 'signature_token_verified', 'tax_id_informed',
         'initialed', 'attachment_uploaded', 'attachment_removed',

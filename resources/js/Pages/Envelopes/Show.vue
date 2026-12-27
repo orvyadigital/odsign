@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { Head, router, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { WhatsApp as WhatsAppIcon, Copy, Download, Printer, FileText, MessageSquareText, Link2, Users, FileSignature, FilePlus2, Eye, BadgeCheck } from '@/icons';
 import { AUTH_ICONS } from '@/lib/authMethodIcons';
 import { bytes } from '@/lib/format';
@@ -54,6 +54,8 @@ const props = defineProps<{
     audit: Audit[];
     can: { manage: boolean; sign_now: boolean; cancel_correction?: boolean; remind?: boolean };
     templatesEnabled: boolean;
+    /** Os documentos do mesmo envio, cada um no próprio envelope (vazio: enviado sozinho). */
+    setItems: { id: string; subject: string; status: string; status_label: string }[];
     waiting?: { signed_count: number; total_count: number; waiting_names: string[] };
 }>();
 const page = usePage();
@@ -353,6 +355,19 @@ const recipientState = (r: EnvelopeInfo['recipients'][number]) => {
                             </li>
                         </ul>
                     </UiCard>
+                    <!-- Um PDF assinado para cada documento: os outros do mesmo envio, com a situação de cada um. -->
+                    <UiCard v-if="setItems.length > 1" title="Do mesmo envio" :padded="false">
+                        <ul class="divide-y divide-outline-variant">
+                            <li v-for="i in setItems" :key="i.id">
+                                <Link :href="route('envelopes.show', i.id)" class="ods-list-item" :aria-current="i.id === e.id ? 'page' : undefined">
+                                    <span class="ods-list-text">
+                                        <span class="block truncate" :class="{ 'font-medium': i.id === e.id }" v-tooltip.truncated="i.subject">{{ i.subject }}</span>
+                                        <span class="ods-list-detail">{{ i.status_label }}</span>
+                                    </span>
+                                </Link>
+                            </li>
+                        </ul>
+                    </UiCard>
                 </aside>
             </div>
         </div>
@@ -420,7 +435,7 @@ const recipientState = (r: EnvelopeInfo['recipients'][number]) => {
                 </li>
             </ul>
         </UiModal>
-        <VoidDialog v-model:open="voidOpen" :envelope-id="e.id" />
+        <VoidDialog v-model:open="voidOpen" :envelope-id="e.id" :others="setItems.filter((i) => i.id !== e.id && ['sent', 'delivered', 'correct'].includes(i.status)).length" />
         <CorrectDialog v-model:open="correctOpen" :envelope-id="e.id" />
         <MoveDialog v-model:open="moveOpen" :ids="[e.id]" />
         <ConfirmDialog v-model:request="confirmRequest" />

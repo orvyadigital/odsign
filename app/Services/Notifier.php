@@ -9,7 +9,9 @@ use App\Models\User;
 use App\Services\Mail\MailFailure;
 use App\Services\Mail\Unsubscribe;
 use App\Services\Notifications\NotificationCatalog;
+use App\Services\Notifications\NotificationCenter;
 use App\Services\Notifications\QueuedNotices;
+use App\Services\Notifications\SetNotices;
 use App\Services\Sms\SmsService;
 use App\Services\Storage\StorageError;
 use App\Services\Verification\VerificationCodes;
@@ -59,6 +61,12 @@ class Notifier
         return $domain ? (parse_url((string) config('app.url'), PHP_URL_SCHEME) ?: 'https').'://'.$domain : rtrim((string) config('app.url'), '/');
     }
 
+    /** O envelope no site; no aviso do conjunto, a lista com os documentos dele. */
+    public static function envelopeUrl(Envelope $e): string
+    {
+        return $e->together ? self::url('envelopes.index', ['conjunto' => $e->set_id, 'date' => 'all']) : self::url('envelopes.show', $e);
+    }
+
     /** Link de descadastro do aviso por e-mail a quem cuida do envelope (MailPublicController). */
     protected static function unsubscribe(User $u, string $type): ?string
     {
@@ -85,7 +93,7 @@ class Notifier
             return;
         }
         try {
-            Mail::to($to)->queue($mail);
+            NotificationCenter::apart(fn () => Mail::to($to)->queue($mail));
         } catch (\Throwable $e) {
             Log::warning('Falha ao enviar e-mail', ['to' => $to, 'subject' => $mail->mailSubject, 'error' => self::safeError($e)]);
         }
@@ -109,14 +117,37 @@ class Notifier
             ['label' => 'Documento', 'value' => $e->subject],
             ['label' => 'Status', 'value' => $status, 'tone' => $tone],
             ...$extra,
-            ['label' => 'ID do documento', 'value' => (string) $e->id, 'tone' => 'mono'],
+            // No aviso do conjunto, os documentos pelo nome: cada um tem o próprio ID.
+            $e->together
+                ? ['label' => 'Documentos', 'value' => implode(', ', array_map(fn (array $m) => $m[0]->subject, $e->together))]
+                : ['label' => 'ID do documento', 'value' => (string) $e->id, 'tone' => 'mono'],
         ];
+    }
+
+    /** O aviso espera os outros do mesmo conjunto (SetNotices). */
+    protected function hold(string $method, string $who, Envelope $e, ?Recipient $r, mixed ...$args): bool
+    {
+        return app(SetNotices::class)->hold($this, $method, $who, $e, $r, $args);
+    }
+
+    /** O contato de quem recebe, para juntar os avisos do conjunto que vão para a mesma pessoa. */
+    protected static function contact(?Recipient $r): string
+    {
+        return $r ? mb_strtolower((string) ($r->email ?: $r->phone)) : 'remetente';
+    }
+
+    /** "um documento" ou, no aviso do conjunto, "10 documentos". */
+    protected static function howMany(Envelope $e): string
+    {
+        return $e->together ? count($e->together).' documentos' : 'um documento';
     }
 
     /** Até quando o link do documento concluído funciona, para a pessoa guardar a cópia dela a tempo. */
     protected static function linkUntil(?Recipient $r): array
     {
-        return $r?->token_expires_at ? [['label' => 'Baixe até', 'value' => Dates::date($r->token_expires_at)]] : [];
+        $until = $r?->set_key ? $r->share_token_expires_at : $r?->token_expires_at;
+
+        return $until ? [['label' => 'Baixe até', 'value' => Dates::date($until)]] : [];
     }
 
     /** "dd/mm/aaaa às HH:mm" no fuso de exibição. */
@@ -164,6 +195,10 @@ class Notifier
             $resent => QueuedNotices::RESENT,
             default => QueuedNotices::INVITE,
         };
+        if ($this->hold('invitation', "{$notice}:".(int) $corrected.":{$r->sessionKey()}", $e, $r, $r, $token, $reminder, $corrected, $resent, $automatic)) {
+            return;
+        }
+        $notice .= $e->together ? QueuedNotices::TOGETHER : '';
         if ($e->test_link) {
             $this->trail($e, $r, $notice); // link de teste (SigningTestLinks): nenhum aviso, só a trilha
 
@@ -181,9 +216,9 @@ class Notifier
         $this->send($r->email, (new EnvelopeNotification(
             $prefix.$e->subject,
             match (true) {
-                $reminder => 'Um documento '.self::awaits($verb),
-                $corrected => "{$sender->name} corrigiu um documento para você {$verb}",
-                default => "{$sender->name} enviou um documento para você {$verb}",
+                $reminder => $e->together ? self::howMany($e).' '.str_replace('aguarda ', 'aguardam ', self::awaits($verb)) : 'Um documento '.self::awaits($verb),
+                $corrected => "{$sender->name} corrigiu ".self::howMany($e)." para você {$verb}",
+                default => "{$sender->name} enviou ".self::howMany($e)." para você {$verb}",
             },
             [($corrected ? "{$sender->name} corrigiu “{$e->subject}”" : "{$sender->name} enviou “{$e->subject}”")." para você {$verb}."],
             self::button($verb, now: $reminder),
@@ -194,6 +229,7 @@ class Notifier
             lead: match (true) {
                 $reminder => "{$sender->name} ainda aguarda você {$verb} “{$e->subject}”.",
                 $corrected => 'O remetente corrigiu o envelope. Revise a versão atualizada pelo botão abaixo.',
+                (bool) $e->together => $verb === 'assinar' ? 'Revise os documentos e assine todos de uma vez, sem precisar criar uma conta.' : 'Abra os documentos pelo botão abaixo, sem precisar criar uma conta.',
                 default => $verb === 'assinar' ? 'Revise o documento e assine em poucos minutos, sem precisar criar uma conta.' : 'Abra o documento pelo botão abaixo, sem precisar criar uma conta.',
             },
             fromName: $sender->name,
@@ -210,7 +246,10 @@ class Notifier
     protected function trail(Envelope $e, Recipient $r, string $notice): void
     {
         if ($r->email) {
-            app(QueuedNotices::class)->log($e, $r, $notice);
+            // O aviso do conjunto entra na trilha de cada envelope: a prova de cada documento se lê sozinha.
+            foreach ($e->together ?: [[$e, $r]] as [$one, $who]) {
+                app(QueuedNotices::class)->log($one, $who, $notice);
+            }
         }
     }
 
@@ -226,12 +265,12 @@ class Notifier
             return;
         }
         try {
-            match (true) {
+            NotificationCenter::apart(fn () => match (true) {
                 $channel === 'sms' => app(SmsService::class)->notifyRecipient($action, $e, $r, $token, $notice),
                 // Assinatura pelo WhatsApp: o pedido com o PDF e os botões, no lugar do convite e do lembrete com link.
                 $channel === 'whatsapp' && $token && $r->hasAuth('whatsapp_sign') && in_array($action, ['signing_invite', 'signing_reminder'], true) => app(WhatsAppSigning::class)->request($e, $r, $token, $notice),
                 default => app(WhatsAppService::class)->notifyRecipient($action, $e, $r, $token, $notice),
-            };
+            });
         } catch (\Throwable $ex) {
             Log::warning('Falha ao preparar aviso pelo celular', ['action' => $action, 'recipient' => $r->id, 'error' => $ex->getMessage()]);
         }
@@ -242,19 +281,26 @@ class Notifier
     {
         // Quem assinou pelo WhatsApp recebe o PDF assinado na conversa (mesmo com e-mail); sem a ação, o aviso com link.
         try {
-            if (app(WhatsAppSigning::class)->completed($e, $r)) {
+            $sent = false;
+            NotificationCenter::apart(function () use ($e, $r, &$sent) {
+                $sent = app(WhatsAppSigning::class)->completed($e, $r);
+            });
+            if ($sent) {
                 return;
             }
         } catch (\Throwable $ex) {
             Log::warning('Falha ao preparar o documento assinado pelo WhatsApp', ['recipient' => $r->id, 'error' => $ex->getMessage()]);
         }
         if (! $r->email) {
-            $this->mobile('envelope_completed', $e, $r, $token, QueuedNotices::COMPLETED);
+            $this->mobile('envelope_completed', $e, $r, $token, QueuedNotices::COMPLETED.($e->together ? QueuedNotices::TOGETHER : ''));
         }
     }
 
     public function completed(Envelope $e, ?Recipient $r, ?string $url, ?string $token = null): void
     {
+        if ($this->hold('completed', self::contact($r), $e, $r, $r, $url, $token)) {
+            return;
+        }
         if ($e->test_link) {
             return; // link de teste (SigningTestLinks): nenhum aviso
         }
@@ -263,23 +309,24 @@ class Notifier
         if (! $r && (! $watcher || ! NotificationCatalog::emailEnabled($watcher, 'envelope.completed'))) {
             return;
         }
+        $url = $r ? $url : self::envelopeUrl($e);
         $mail = new EnvelopeNotification(
             'Concluído: '.$e->subject,
-            $r ? 'O documento foi concluído' : 'Seu documento foi concluído',
+            $e->together ? self::howMany($e).' foram concluídos' : ($r ? 'O documento foi concluído' : 'Seu documento foi concluído'),
             $e->hasSigners()
-                ? ["Todas as partes concluíram a assinatura de “{$e->subject}”.", 'Baixe o documento assinado, com a trilha de assinaturas, pelo botão acima.']
+                ? ["Todas as partes concluíram a assinatura de “{$e->subject}”.", $e->together ? 'Baixe cada documento assinado, com a própria trilha de assinaturas, pelo botão acima.' : 'Baixe o documento assinado, com a trilha de assinaturas, pelo botão acima.']
                 : ["“{$e->subject}” foi enviado e está disponível para todos.", 'Baixe o documento pelo botão acima.'],
-            'Ver documento concluído',
+            $e->together ? 'Ver documentos concluídos' : 'Ver documento concluído',
             $url,
             $r ? self::DO_NOT_FORWARD : null,
             icon: 'concluido',
-            lead: $e->hasSigners() ? 'Todas as partes assinaram. A versão final do documento já está disponível.' : 'A versão final do documento já está disponível.',
+            lead: $e->together ? 'Todas as partes assinaram. As versões finais já estão disponíveis, uma para cada documento.' : ($e->hasSigners() ? 'Todas as partes assinaram. A versão final do documento já está disponível.' : 'A versão final do documento já está disponível.'),
             fromName: $r ? $e->sender->name : null,
             fromEmail: $r ? $e->sender->email : null,
             details: self::details($e, 'Concluído', 'success', [['label' => 'Concluído em', 'value' => self::when($e->completed_at)], ...self::linkUntil($r)]),
             unsubscribeUrl: $watcher ? self::unsubscribe($watcher, 'envelope.completed') : null,
         );
-        $this->send($r ? $r->email : $watcher->email, $r ? $mail->about(QueuedNotices::COMPLETED, 'envelope_completed', $e, $r) : $mail);
+        $this->send($r ? $r->email : $watcher->email, $r ? $mail->about(QueuedNotices::COMPLETED.($e->together ? QueuedNotices::TOGETHER : ''), 'envelope_completed', $e, $r) : $mail);
         if ($r) {
             $this->mobileCompleted($e, $r, $token);
             $this->trail($e, $r, QueuedNotices::COMPLETED);
@@ -288,24 +335,27 @@ class Notifier
 
     public function carbonCopy(Envelope $e, Recipient $r, string $url, ?string $token = null): void
     {
+        if ($this->hold('carbonCopy', self::contact($r), $e, $r, $r, $url, $token)) {
+            return;
+        }
         if ($e->test_link) {
             return; // link de teste (SigningTestLinks): nenhum aviso
         }
         $this->send($r->email, (new EnvelopeNotification(
             'Cópia: '.$e->subject,
-            'Você recebeu uma cópia',
+            $e->together ? 'Você recebeu cópias de '.self::howMany($e) : 'Você recebeu uma cópia',
             [$e->hasSigners()
                 ? "{$e->sender->name} incluiu você como destinatário de cópia de “{$e->subject}”, já assinado por todas as partes."
                 : "{$e->sender->name} enviou a você uma cópia de “{$e->subject}”."],
-            'Ver documento concluído',
+            $e->together ? 'Ver documentos concluídos' : 'Ver documento concluído',
             $url,
             self::DO_NOT_FORWARD,
             icon: 'concluido',
-            lead: 'O documento foi concluído e a versão final já está disponível.',
+            lead: $e->together ? 'Os documentos foram concluídos, e as versões finais já estão disponíveis.' : 'O documento foi concluído e a versão final já está disponível.',
             fromName: $e->sender->name,
             fromEmail: $e->sender->email,
             details: self::details($e, 'Concluído', 'success', [['label' => 'Concluído em', 'value' => self::when($e->completed_at)], ...self::linkUntil($r)]),
-        ))->about(QueuedNotices::COMPLETED, 'envelope_completed', $e, $r));
+        ))->about(QueuedNotices::COMPLETED.($e->together ? QueuedNotices::TOGETHER : ''), 'envelope_completed', $e, $r));
         $this->mobileCompleted($e, $r, $token);
         $this->trail($e, $r, QueuedNotices::COMPLETED);
     }
@@ -313,6 +363,9 @@ class Notifier
     /** Sem $to: aviso a quem cuida do envelope (com o e-mail de quem recusou e link do envelope). Com $to: aos demais destinatários. */
     public function declined(Envelope $e, Recipient $by, ?Recipient $to = null): void
     {
+        if ($this->hold('declined', self::contact($to).'|'.$by->sessionKey(), $e, $by, $by, $to)) {
+            return;
+        }
         if ($e->test_link) {
             return; // link de teste (SigningTestLinks): nenhum aviso
         }
@@ -323,12 +376,12 @@ class Notifier
         // O e-mail de quem recusou só vai para quem cuida do envelope: os demais destinatários não precisam dele.
         $this->send($to ? $to->email : $watcher->email, new EnvelopeNotification(
             "{$by->name} recusou: {$e->subject}",
-            "{$by->name} recusou a assinatura",
+            $e->together ? "{$by->name} recusou ".self::howMany($e) : "{$by->name} recusou a assinatura",
             ["{$by->name} recusou-se a assinar “{$e->subject}”."],
             $to ? null : 'Ver detalhes',
-            $to ? null : self::url('envelopes.show', $e),
+            $to ? null : self::envelopeUrl($e),
             icon: 'recusado',
-            lead: 'Com a recusa, o documento foi encerrado e não pode mais ser assinado.',
+            lead: $e->together ? 'Com a recusa, estes documentos foram encerrados e não podem mais ser assinados.' : 'Com a recusa, o documento foi encerrado e não pode mais ser assinado.',
             fromName: $by->name,
             fromEmail: $to ? null : $by->email,
             fromLabel: 'Recusado por',
@@ -340,15 +393,18 @@ class Notifier
 
     public function voided(Envelope $e, Recipient $r): void
     {
+        if ($this->hold('voided', self::contact($r), $e, $r, $r)) {
+            return;
+        }
         if ($e->test_link) {
             return; // link de teste (SigningTestLinks): nenhum aviso
         }
         $this->send($r->email, new EnvelopeNotification(
             'Anulado: '.$e->subject,
-            'O documento foi anulado',
+            $e->together ? self::howMany($e).' foram anulados' : 'O documento foi anulado',
             ["{$e->sender->name} anulou “{$e->subject}”. Não é mais preciso assinar."],
             icon: 'cancelado',
-            lead: 'O link de assinatura não está mais disponível.',
+            lead: $e->together ? 'Eles não podem mais ser assinados.' : 'O link de assinatura não está mais disponível.',
             fromName: $e->sender->name,
             fromEmail: $e->sender->email,
             messages: self::message('Motivo da anulação', $e->void_reason ?: 'Não informado'),
@@ -358,6 +414,9 @@ class Notifier
 
     public function viewedBySender(Envelope $e, Recipient $r): void
     {
+        if ($this->hold('viewedBySender', $r->sessionKey(), $e, $r, $r)) {
+            return;
+        }
         if ($e->test_link) {
             return; // link de teste (SigningTestLinks): nenhum aviso
         }
@@ -368,10 +427,10 @@ class Notifier
         }
         $this->send($watcher->email, new EnvelopeNotification(
             "{$r->name} visualizou: {$e->subject}",
-            "{$r->name} visualizou o documento",
+            $e->together ? "{$r->name} visualizou ".self::howMany($e) : "{$r->name} visualizou o documento",
             ["{$r->name} abriu “{$e->subject}” pela primeira vez."],
             'Ver detalhes',
-            self::url('envelopes.show', $e),
+            self::envelopeUrl($e),
             icon: 'assinar',
             lead: 'Acompanhe o andamento das assinaturas pela plataforma.',
             fromName: $r->name,
@@ -384,13 +443,17 @@ class Notifier
 
     public function expiring(Envelope $e, Recipient $r, string $token): void
     {
+        if ($this->hold('expiring', $r->sessionKey(), $e, $r, $r, $token)) {
+            return;
+        }
+        $notice = QueuedNotices::EXPIRING.($e->together ? QueuedNotices::TOGETHER : '');
         if ($e->test_link) {
             return; // link de teste (SigningTestLinks): nenhum aviso
         }
         $verb = $r->askedTo();
         $this->send($r->email, (new EnvelopeNotification(
             'Expira em breve: '.$e->subject,
-            'O documento expira em breve',
+            $e->together ? self::howMany($e).' expiram em breve' : 'O documento expira em breve',
             ["{$e->sender->name} aguarda você {$verb} “{$e->subject}”."],
             self::button($verb, now: true),
             $r->signingUrl($token),
@@ -400,9 +463,9 @@ class Notifier
             fromName: $e->sender->name,
             fromEmail: $e->sender->email,
             details: self::details($e, self::awaits($verb, 'Aguardando'), null, [...self::recipientName($e, $r), ['label' => 'Expira em', 'value' => Dates::date($e->expires_at)]]),
-        ))->about(QueuedNotices::EXPIRING, 'signing_reminder', $e, $r));
+        ))->about($notice, 'signing_reminder', $e, $r));
         // Pelo celular vai como lembrete, que também diz o prazo.
-        $this->mobile('signing_reminder', $e, $r, $token, QueuedNotices::EXPIRING);
+        $this->mobile('signing_reminder', $e, $r, $token, $notice);
     }
 
     /**

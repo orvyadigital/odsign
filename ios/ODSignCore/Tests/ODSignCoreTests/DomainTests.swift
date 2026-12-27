@@ -209,6 +209,36 @@ final class DomainTests: XCTestCase {
         XCTAssertTrue(more.contains { $0.hasPrefix("foto.heic: formato não aceito") })
     }
 
+    func testSplitDocumentsRules() {
+        func caps(_ split: Bool?) -> Capabilities {
+            let base = SampleData.me.capabilities
+            return Capabilities(authMethods: base.authMethods, channels: base.channels, fileTypes: base.fileTypes, maxFiles: base.maxFiles, maxFileMb: base.maxFileMb, maxTotalMb: base.maxTotalMb, splitDocuments: split)
+        }
+        let file = UploadFile(filename: "termo.pdf", mimeType: "application/pdf", data: SampleData.pdf)
+        var draft = EnvelopeDraft(subject: "Termos", files: [file], recipients: [DraftRecipient(name: "Ana", email: "ana@x.com.br")])
+        XCTAssertFalse(draft.splitDocuments, "desligada por padrão")
+        XCTAssertFalse(draft.canSplit(capabilities: caps(true)), "um documento só")
+        draft.files.append(UploadFile(filename: "outro.pdf", mimeType: "application/pdf", data: SampleData.pdf))
+        XCTAssertTrue(draft.canSplit(capabilities: caps(true)))
+        XCTAssertFalse(draft.canSplit(capabilities: caps(false)))
+        XCTAssertFalse(draft.canSplit(capabilities: caps(nil)), "servidor antigo")
+        XCTAssertFalse(draft.canSplit(capabilities: nil))
+        XCTAssertFalse(draft.splits(capabilities: caps(true)))
+
+        draft.signingOrder = true
+        XCTAssertNil(draft.splitProblem(capabilities: caps(true)), "desligada, a ordem vale")
+        draft.splitDocuments = true
+        XCTAssertTrue(draft.splits(capabilities: caps(true)))
+        XCTAssertEqual(draft.splitProblem(capabilities: caps(true)), "Esta opção não funciona com a ordem de assinatura. Desligue uma das duas.")
+        XCTAssertEqual(draft.problems(capabilities: caps(true)).count, 1)
+        XCTAssertEqual(draft.problems(capabilities: caps(false)), [], "a opção que não aparece não impede o envio")
+        draft.signingOrder = false
+        XCTAssertEqual(draft.problems(capabilities: caps(true)), [])
+
+        draft.mode = .whatsapp
+        XCTAssertFalse(draft.canSplit(capabilities: caps(true)))
+    }
+
     func testDocumentsTogetherHaveALimit() {
         let caps = SampleData.me.capabilities
         let file = { (mb: Int) in UploadFile(filename: "contrato.pdf", mimeType: "application/pdf", data: Data(count: mb * 1024 * 1024)) }

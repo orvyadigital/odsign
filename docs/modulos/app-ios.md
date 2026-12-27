@@ -140,6 +140,9 @@ As regras ficam nos dois núcleos (`ios/ODSignCore` e `android/core`), com os me
   `AiFillModel` do envelope em montagem (`isAsking`), que espera a última foto, o fim de outra leitura e o que estiver por cima da
   tela. Descartar o envelope ou enviar com a IA lendo para a leitura. No iPhone, `-ODSignAi` e `-ODSignFile` (com `-ODSignMock`)
   abrem o app já na pergunta.
+- **Um PDF assinado para cada documento** (27/12/2026, [`conjunto-de-envelopes.md`](conjunto-de-envelopes.md)): com 2 documentos ou mais e
+  `capabilities.split_documents`, um interruptor no cartão Documentos de Preparar, que não funciona com a ordem de assinatura. O envio leva
+  `split_documents=1`, a confirmação diz quantos envelopes saíram, e o envelope mostra **Do mesmo envio**. Anular vale só para o envelope aberto.
 - **Papel de quem assina** (24/12/2026): Assina como, no destinatário, com os nomes de `me.sign_roles`; testemunha liga o Pedir CPF/CNPJ.
 - **Usar modelo:** cada pessoa vai com o `id` do papel que ocupa. No modelo só com o documento, sem papéis, a tela pergunta quem
   recebe (de 1 a 50 pessoas, com o Adicionar destinatário), e essas vão sem `id`.

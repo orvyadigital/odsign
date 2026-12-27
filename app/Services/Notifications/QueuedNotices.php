@@ -52,6 +52,9 @@ class QueuedNotices
 
     public const COMPLETED = 'completed';
 
+    /** No fim de um dos tipos acima: o aviso vale por todos os envelopes do conjunto que esperam a mesma pessoa (SetNotices). */
+    public const TOGETHER = '+conjunto';
+
     /** Na trilha, cada aviso: a ação, o que aconteceu ("... a Fulano [contato]") e o nome na linha do celular. */
     protected const TRAIL = [
         self::INVITE => ['sent', 'Convite enviado', 'Convite'],
@@ -73,6 +76,27 @@ class QueuedNotices
 
     public function __construct(protected AuditLogger $audit) {}
 
+    /** O tipo do aviso, sem a marca do conjunto. */
+    public static function kind(?string $notice): ?string
+    {
+        return $notice === null ? null : str_replace(self::TOGETHER, '', $notice);
+    }
+
+    protected static function covers(?string $notice): bool
+    {
+        return $notice !== null && str_ends_with($notice, self::TOGETHER);
+    }
+
+    /**
+     * Quem o aviso cobre: a pessoa em cada envelope do conjunto ou, no aviso comum, só ela.
+     *
+     * @return list<array{0: Envelope, 1: Recipient}>
+     */
+    protected function covered(Envelope $e, Recipient $r, ?string $notice): array
+    {
+        return self::covers($notice) ? $r->inSet()->map(fn (Recipient $x) => [$x->id === $r->id ? $e : $x->envelope, $x])->values()->all() : [[$e, $r]];
+    }
+
     // ---------------------------------------------------------------- antes de entrar na fila
 
     /**
@@ -87,7 +111,7 @@ class QueuedNotices
             return true;
         }
         $waiting = $this->waiting($model, $r);
-        if ($action === 'signing_reminder' || $notice === self::RESENT) {
+        if ($action === 'signing_reminder' || self::kind($notice) === self::RESENT) {
             return ! $waiting->exists();
         }
         $waiting->update(['status' => 'canceled', 'error' => 'Um convite mais novo para a mesma pessoa saiu no lugar.']);
@@ -127,7 +151,7 @@ class QueuedNotices
     public function lastFailed(Recipient $r, ?CarbonInterface $since = null): bool
     {
         $model = self::MOBILE[$r->channel()] ?? null;
-        $mobile = $model ? $model::where('envelope_id', $r->envelope_id)->where('recipient_id', $r->id)->whereIn('action', self::ASKS)->latest('id')->first() : null;
+        $mobile = $model ? $model::whereIn('recipient_id', self::ids($r))->whereIn('action', self::ASKS)->latest('id')->first() : null;
         // O e-mail recusado entra na trilha depois do registro do envio.
         $mail = $r->email ? AuditEvent::where('envelope_id', $r->envelope_id)->where('recipient_id', $r->id)->whereIn('action', ['sent', 'resent', 'reminder_sent', 'delivery_failed'])->latest('id')->first() : null;
         $recent = fn (?CarbonInterface $at) => ! $since || $at?->gte($since);
@@ -144,9 +168,15 @@ class QueuedNotices
     {
         // Um dia é o máximo que um aviso espera pelo número (os de um envio em massa, duas semanas): registro mais velho perdeu o
         // job e não segura os seguintes.
-        return $model::where('envelope_id', $r->envelope_id)->where('recipient_id', $r->id)->where('status', 'queued')->whereIn('action', self::ASKS)
+        return $model::whereIn('recipient_id', self::ids($r))->where('status', 'queued')->whereIn('action', self::ASKS)
             ->where(fn ($q) => $q->where('created_at', '>=', now()->subHours(25))
                 ->when($model === WhatsappMessage::class, fn ($q) => $q->orWhere(fn ($b) => $b->where('bulk', true)->where('created_at', '>=', now()->subHours(SendWhatsAppQrMessage::BULK_WAIT_HOURS + 1)))));
+    }
+
+    /** No conjunto, o aviso vai preso a um dos envelopes e vale por todos. @return list<int> */
+    protected static function ids(Recipient $r): array
+    {
+        return $r->set_key ? Recipient::where('set_key', $r->set_key)->pluck('id')->all() : [$r->id];
     }
 
     // ---------------------------------------------------------------- antes de sair
@@ -181,7 +211,21 @@ class QueuedNotices
         if (! $asks) {
             return $e->status === 'completed' ? null : 'o envelope não está concluído';
         }
+        // O convite do conjunto vale enquanto um dos documentos ainda esperar a pessoa.
+        $why = null;
+        foreach ($this->covered($e, $r, $notice) as [$one, $who]) {
+            if (! $reason = $this->settledFor($who->setRelation('envelope', $one), $to, self::kind($notice))) {
+                return null;
+            }
+            $why ??= $reason;
+        }
 
+        return $why;
+    }
+
+    /** Por que o convite ou o lembrete desta pessoa não vale mais (null: vale). */
+    protected function settledFor(Recipient $r, string $to, ?string $notice): ?string
+    {
         return match ($state = app(SigningService::class)->state($r)) {
             'sign', 'correcting' => match (true) {
                 $r->status === 'created' || ! $this->sameContact($r, $to) => 'a pessoa ou o contato dela mudou na correção',
@@ -192,6 +236,26 @@ class QueuedNotices
             'waiting' => 'ainda não é a vez da pessoa',
             default => 'o envelope foi '.['voided' => 'anulado', 'declined' => 'recusado', 'expired' => 'encerrado pelo prazo'][$state],
         };
+    }
+
+    /**
+     * O aviso do conjunto cujo envelope saiu dele enquanto o e-mail esperava na fila (EnvelopeSets::handOver) segue valendo pelos outros.
+     *
+     * @template T of array{notice: string, envelope: string, recipient: int, set?: string|null}
+     *
+     * @param  T  $about
+     * @return T
+     */
+    public function current(array $about): array
+    {
+        $key = self::covers($about['notice']) ? $about['set'] ?? null : null;
+        if (! $key || Recipient::whereKey($about['recipient'])->where('set_key', $key)->exists()) {
+            return $about;
+        }
+        $all = Recipient::ofSet($key);
+        $heir = $all->first(fn (Recipient $r) => $r->envelope->isInProgress()) ?? $all->first();
+
+        return $heir ? array_replace($about, ['envelope' => $heir->envelope_id, 'recipient' => $heir->id]) : $about;
     }
 
     /**
@@ -208,7 +272,7 @@ class QueuedNotices
         $at = Carbon::createFromTimestamp($about['at']);
 
         return match (true) {
-            $about['notice'] === self::SCHEDULED && $at->lt(now()->subHours(self::REMINDER_HOURS)) => 'o lembrete ficou velho na fila',
+            self::kind($about['notice']) === self::SCHEDULED && $at->lt(now()->subHours(self::REMINDER_HOURS)) => 'o lembrete ficou velho na fila',
             in_array($about['action'], self::ASKS, true) && Recipient::whereKey($about['recipient'])->where('sent_at', '>', $at->copy()->addSeconds(2))->exists() => 'um convite mais novo saiu no lugar',
             default => null,
         };
@@ -222,8 +286,10 @@ class QueuedNotices
     public function notSent(array $about, string $to, string $why): void
     {
         [$e, $r] = $this->find($about['envelope'], $about['recipient']);
-        if ($e && $r && self::TRAIL[$about['notice']][0]) {
-            $this->audit->system($e, 'not_sent', self::mailName($about['action'])." a {$r->name} [{$to}] não saiu: {$why}", $r);
+        if ($e && $r && self::TRAIL[self::kind($about['notice'])][0]) {
+            foreach ($this->covered($e, $r, $about['notice']) as [$one, $who]) {
+                $this->audit->system($one, 'not_sent', self::mailName($about['action'])." a {$who->name} [{$to}] não saiu: {$why}", $who);
+            }
         }
     }
 
@@ -250,6 +316,7 @@ class QueuedNotices
     {
         // Da fila sem um dos tipos daqui, o aviso é da versão anterior, que registrava o envio ao pôr na fila. O pedido com o PDF
         // leva o nome ("Convite"): dele só faltava o registro do WhatsApp.
+        [$whole, $notice] = [$notice, self::kind($notice)];
         $old = ! $confirmed && ! isset(self::TRAIL[(string) $notice]);
         $named = $old && $notice !== null;
         $notice = isset(self::TRAIL[(string) $notice]) ? $notice : match (true) {
@@ -268,11 +335,17 @@ class QueuedNotices
         if ($old && AuditEvent::where('envelope_id', $e->id)->where('recipient_id', $r->id)->whereIn('action', ['whatsapp_sent', 'sms_sent', 'copy_sent'])->where('created_at', '>=', $m->created_at)->exists()) {
             return;
         }
-        // Quem também tem e-mail já teve o aviso registrado com ele.
-        if (! $r->email && ! $named) {
-            $this->log($e, $r, $notice, system: true);
+        foreach ($this->covered($e, $r, $whole) as [$one, $who]) {
+            // Já assinado ou encerrado: este aviso não é mais dele.
+            if ($who->id !== $r->id && ($notice === self::COMPLETED ? $one->status !== 'completed' : $who->isDone() || ! in_array($one->status, Envelope::IN_PROGRESS, true))) {
+                continue;
+            }
+            // Quem também tem e-mail já teve o aviso registrado com ele.
+            if (! $who->email && ! $named) {
+                $this->log($one, $who, $notice, system: true);
+            }
+            $this->logMobile($one, $who, $m, self::TRAIL[$notice][2]);
         }
-        $this->logMobile($e, $r, $m, self::TRAIL[$notice][2]);
     }
 
     /** Um aviso acabou de sair para este contato: o automático que vier logo atrás, da mesma fila parada, não sai. */
@@ -289,6 +362,7 @@ class QueuedNotices
     /** O aviso à pessoa na trilha ("Convite enviado a Fulano [contato]"): por e-mail, para quem tem, ou pelo celular. */
     public function log(Envelope $e, Recipient $r, string $notice, bool $system = false): void
     {
+        $notice = self::kind($notice);
         [$action, $what] = self::TRAIL[$notice];
         if ($action) {
             $text = $what ? "{$what} a {$r->name} [{$r->contactLabel()}]" : "{$r->name} recebeu o documento concluído por ".($r->email ? 'e-mail' : $r->channelLabel());

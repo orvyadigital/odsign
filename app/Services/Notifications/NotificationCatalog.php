@@ -281,6 +281,12 @@ class NotificationCatalog
     {
         $doc = '“'.self::clip((string) ($v['envelope'] ?? '') ?: 'Sem assunto', 90).'”';
         $envelopeUrl = $subjectId ? self::path('envelopes.show', $subjectId) : null;
+        // Um aviso só para vários documentos do mesmo conjunto (EnvelopeSets): a quantidade no texto e a lista deles no link.
+        $set = (int) ($v['documents'] ?? 0);
+        if ($set > 1) {
+            $doc .= " ({$set} documentos)";
+            $envelopeUrl = ! empty($v['set']) ? self::path('envelopes.index', ['conjunto' => $v['set'], 'date' => 'all']) : $envelopeUrl;
+        }
         $actors = array_values(array_filter((array) ($v['actors'] ?? (isset($v['actor']) ? [$v['actor']] : []))));
         $many = count($actors) > 1;
         $who = self::people(array_reverse($actors));
@@ -309,11 +315,12 @@ class NotificationCatalog
                 'body' => self::waiting((array) ($v['pending'] ?? [])),
                 'url' => $envelopeUrl,
             ],
-            'envelope.completed' => ['title' => "{$doc} foi concluído", 'body' => empty($v['unsigned']) ? 'Todos assinaram. O documento assinado já pode ser baixado.' : 'O documento já pode ser baixado.', 'url' => $envelopeUrl],
+            'envelope.completed' => $set > 1 ? ['title' => "{$doc}: todos concluídos", 'body' => 'Os documentos assinados já podem ser baixados, um PDF para cada um.', 'url' => $envelopeUrl]
+                : ['title' => "{$doc} foi concluído", 'body' => empty($v['unsigned']) ? 'Todos assinaram. O documento assinado já pode ser baixado.' : 'O documento já pode ser baixado.', 'url' => $envelopeUrl],
             'envelope.declined' => [
                 'actor' => $v['actor'] ?? null,
                 'title' => ($v['actor'] ?? 'Um destinatário')." recusou {$doc}",
-                'body' => 'Motivo: '.self::sentence(self::clip((string) ($v['reason'] ?? '') ?: 'não informado', 160)).' O envelope foi encerrado.',
+                'body' => 'Motivo: '.self::sentence(self::clip((string) ($v['reason'] ?? '') ?: 'não informado', 160)).($set > 1 ? ' Estes envelopes foram encerrados.' : ' O envelope foi encerrado.'),
                 'url' => $envelopeUrl,
             ],
             'envelope.expiring' => [

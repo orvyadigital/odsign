@@ -1,5 +1,6 @@
 package br.com.odsign.app
 
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -8,6 +9,13 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import br.com.odsign.core.api.NetworkException
 import br.com.odsign.core.auth.DeepLink
+import br.com.odsign.core.mock.SampleData
+import br.com.odsign.core.models.DataEnvelope
+import br.com.odsign.core.models.EnvelopeDetail
+import br.com.odsign.core.models.EnvelopeSet
+import br.com.odsign.core.models.JsonCoding
+import br.com.odsign.core.models.Me
+import br.com.odsign.core.models.SetEnvelope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -80,6 +88,52 @@ class PrepareScreenTest : ScreenTest() {
             assertTrue("$fields", "recipients[0][auth_methods][1]=document" in fields)
         }
         assertTrue("o segundo envio é outro envelope", sent[1].contains("recipients[0][name]=Bruno Lima"))
+    }
+
+    /** Um PDF assinado para cada documento: aparece com o segundo documento, avisa da ordem, e cada envelope do envio abre do outro. */
+    @Test
+    fun oneSignedPdfForEachDocument() {
+        fun <T> answer(serializer: kotlinx.serialization.KSerializer<T>, value: T) =
+            TestServer.json(JsonCoding.json.encodeToString(DataEnvelope.serializer(serializer), DataEnvelope(value)))
+        val ids = listOf(TestServer.envelopeId(1), TestServer.envelopeId(2))
+        val names = listOf("RH", "Vendas")
+        val sample = SampleData.detail(SampleData.seeds[1].id)!!
+        val rows = ids.mapIndexed { i, id -> SetEnvelope(id, names[i], i + 1, "sent", "Em curso") }
+        val details = ids.mapIndexed { i, id -> sample.copy(id = id, subject = names[i], set = EnvelopeSet("conjunto", "Termos", i + 1, 2, rows)) }
+        val server = TestServer()
+        server.answer = { request, route ->
+            when {
+                route == "me" -> answer(Me.serializer(), SampleData.me.copy(capabilities = SampleData.me.capabilities.copy(splitDocuments = true)))
+                request.method == "POST" && route == "envelopes" -> answer(EnvelopeDetail.serializer(), details[0])
+                else -> details.firstOrNull { route == "envelopes/${it.id}" }?.let { answer(EnvelopeDetail.serializer(), it) }
+            }
+        }
+        val app = launch(server)
+        waitFor("Visão geral")
+        compose.runOnIdle { app.startNewEnvelope(pdf("RH.pdf")) }
+        addRecipient("Ana Souza", email = "ana@x.test")
+        assertFalse("com um documento só, a opção não aparece", hasTag("split-documents"))
+        compose.runOnIdle { app.newEnvelope!!.model.add(pdf("Vendas.pdf")) }
+        waitFor("Cada documento fica com o próprio arquivo assinado")
+        compose.onNodeWithTag("split-documents").performScrollTo().performClick()
+        waitFor("Serão enviados 2 envelopes, com um só convite e uma só assinatura por pessoa.")
+
+        val problem = "Esta opção não funciona com a ordem de assinatura"
+        compose.onNodeWithText("Seguir a ordem da lista").performScrollTo().performClick()
+        waitFor(problem)
+        compose.onNodeWithText("Seguir a ordem da lista").performScrollTo().performClick()
+        waitUntil { !has(problem) }
+
+        tap("send-envelope")
+        waitFor("2 envelopes enviados")
+        assertTrue("split_documents=1" in formFields(server.body("POST envelopes")))
+
+        tap("open-sent")
+        waitFor("Do mesmo envio")
+        compose.onNodeWithTag("same-sending-${ids[1]}").performScrollTo().performClick()
+        waitUntil { app.stack.lastOrNull() == Route.Envelope(ids[1]) }
+        waitForTag("same-sending-${ids[0]}")
+        compose.onNodeWithTag("same-sending-${ids[0]}").assertHasClickAction()
     }
 
     private fun prepareAndSend(server: TestServer, latency: Long): AppModel {

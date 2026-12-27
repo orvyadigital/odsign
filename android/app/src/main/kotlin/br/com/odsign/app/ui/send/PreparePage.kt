@@ -247,6 +247,21 @@ fun PreparePage(app: AppModel, request: NewEnvelopeRequest, onClose: () -> Unit)
                                 val types = (capabilities?.fileTypes ?: listOf("pdf", "jpg", "jpeg", "png")).filter { it != "jpeg" }.map { it.uppercase() }
                                 Text("${types.joinToString(", ")}, até ${capabilities?.maxFileMb ?: 25} MB cada e ${capabilities?.maxTotalMb ?: 30} MB no total.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
                             }
+                            if (model.draft.canSplit(capabilities)) {
+                                ListDivider()
+                                SwitchRow(
+                                    "Um PDF assinado para cada documento", model.draft.splitDocuments, { split -> model.edit { it.copy(splitDocuments = split) } }, icon = "Copy",
+                                    supporting = if (model.draft.splitDocuments) {
+                                        "Serão enviados ${model.draft.files.size} envelopes, com um só convite e uma só assinatura por pessoa."
+                                    } else {
+                                        "Cada documento fica com o próprio arquivo assinado e a própria trilha. A pessoa recebe um só convite e assina uma vez."
+                                    },
+                                    testTag = "split-documents",
+                                )
+                                model.draft.splitProblem(capabilities)?.let {
+                                    Text(it, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), style = MaterialTheme.typography.bodySmall, color = c.danger)
+                                }
+                            }
                         }
 
                         // Destinatários: um cartão só com a lista (08/12/2026), o Adicionar e a ordem.
@@ -440,7 +455,7 @@ private fun SentView(detail: EnvelopeDetail, onOpen: () -> Unit, onNew: () -> Un
     ) {
         Spacer(Modifier.weight(1f))
         br.com.odsign.app.ui.components.IconCircle("CircleCheck", size = 72.dp, iconSize = 40.dp, background = c.successContainer, tint = c.successInk)
-        Text("Envelope enviado", style = MaterialTheme.typography.headlineSmall, color = c.onSurface)
+        Text(detail.sentTitle, style = MaterialTheme.typography.headlineSmall, color = c.onSurface)
         val text = if (detail.recipients.size == 1) {
             "${detail.recipients[0].displayName} vai receber o convite para ${if (detail.recipients[0].kind == RecipientKind.CC) "a cópia" else "assinar"}."
         } else {

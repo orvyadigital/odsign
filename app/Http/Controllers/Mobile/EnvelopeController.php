@@ -10,6 +10,7 @@ use App\Models\Recipient;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\EnvelopeService;
+use App\Services\EnvelopeSets;
 use App\Services\Mobile\MobileEnvelopes;
 use App\Services\Proofs\ProofPackage;
 use App\Services\SendingCapabilities;
@@ -70,7 +71,7 @@ class EnvelopeController extends Controller
 
     /**
      * Novo envelope pelo app (multipart): subject, message, files[], recipients[i][name|email|phone|channel|auth_method|
-     * require_tax_id|sign_as[]|sign_as_label|type|routing_order], signing_order; send=true envia em seguida (se o envio falhar, nada fica salvo).
+     * require_tax_id|sign_as[]|sign_as_label|type|routing_order], signing_order, split_documents; send=true envia em seguida (se o envio falhar, nada fica salvo).
      */
     public function store(Request $request): JsonResponse
     {
@@ -81,6 +82,8 @@ class EnvelopeController extends Controller
             'subject' => ['required', 'string', 'max:100'],
             'message' => ['nullable', 'string', 'max:10000'],
             'signing_order' => ['nullable', 'boolean'],
+            // Um PDF assinado para cada documento (capabilities.split_documents): cada arquivo vira um envelope.
+            'split_documents' => ['nullable', 'boolean'],
             'files' => ['required', 'array', 'min:1', 'max:'.SendingCapabilities::MAX_FILES],
             'files.*' => DocumentUploads::rules($types),
             'recipients' => ['required', 'array', 'min:1', 'max:50'],
@@ -132,7 +135,7 @@ class EnvelopeController extends Controller
             $e->forceFill(['sign_mode' => 'whatsapp'])->save();
         }
         try {
-            $e->update(['subject' => $data['subject'], 'message' => $data['message'] ?? null]);
+            $e->update(['subject' => $data['subject'], 'message' => $data['message'] ?? null, 'split_documents' => $request->boolean('split_documents')]);
             foreach ($request->file('files') as $file) {
                 $this->service->addDocument($e, $file);
             }
@@ -279,6 +282,7 @@ class EnvelopeController extends Controller
     {
         $data = Presenter::envelope($envelope);
         unset($data['fields']);
+        $data['set'] = app(EnvelopeSets::class)->present($envelope, $user);
         // O endereço do site exige a sessão do navegador: o app baixa pela própria rota.
         $data['documents'] = collect($data['documents'])->map(fn ($d) => array_merge($d, ['url' => null]))->values();
         $manage = self::canManage($user, $envelope);

@@ -2,7 +2,9 @@
 
 namespace App\Support;
 
+use App\Models\Envelope;
 use App\Services\Help\HelpCenter;
+use Illuminate\Support\Str;
 
 /**
  * Regras do app do celular (docs/modulos/app-ios.md) que valem para a API do app e para o push.
@@ -60,6 +62,11 @@ class MobileApp
     /** Id do envelope no endereço do aviso (/envelopes/{id}), para o app abrir a tela dele. */
     public static function envelopeIdFromUrl(?string $url): ?string
     {
+        // Aviso de um conjunto (EnvelopeSets): no site, a lista dos documentos do envio; no app, o primeiro deles.
+        if (is_string($url) && preg_match('~^/envelopes\?conjunto=([0-9a-fA-F-]{36})(?:&|$)~', $url, $m) && Str::isUuid($m[1])) {
+            return Envelope::withoutGlobalScopes()->where('set_id', $m[1])->orderBy('set_position')->value('id');
+        }
+
         return is_string($url) && preg_match('~^/envelopes/([0-9a-fA-F-]{36})(?:[/?#]|$)~', $url, $m) ? strtolower($m[1]) : null;
     }
 

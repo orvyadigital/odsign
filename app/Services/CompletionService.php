@@ -4,10 +4,12 @@ namespace App\Services;
 
 use App\Jobs\AnnounceCompletion;
 use App\Models\Envelope;
+use App\Models\EnvelopeSet;
 use App\Models\Recipient;
 use App\Services\Marketing\ConversionTracker;
 use App\Services\Notifications\EnvelopeAlerts;
 use App\Services\Notifications\PlatformAlerts;
+use App\Services\Notifications\SetNotices;
 use App\Services\Pdf\PdfService;
 use App\Services\Proofs\CompletionCertificate;
 use App\Services\Proofs\ProofException;
@@ -17,6 +19,7 @@ use App\Services\Proofs\SealService;
 use App\Services\Storage\DocumentStorage;
 use App\Support\Cnpj;
 use App\Support\Dates;
+use App\Support\RowLock;
 use App\Support\Trail;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Cache;
@@ -172,28 +175,78 @@ class CompletionService
     public function announce(Envelope $envelope): void
     {
         $envelope->loadMissing(['recipients', 'sender', 'account']);
+        $until = $this->extendLinks($envelope);
+        foreach ($envelope->recipients->where('type', 'cc') as $r) {
+            $r->update(['status' => 'completed', 'sent_at' => now()]);
+        }
+        // No conjunto, um aviso só para todos os documentos (announceSet); os webhooks seguem um por envelope.
+        $envelope->set_id ? $this->announceSet($envelope->set_id) : $this->tell($envelope, $until);
+        $this->webhooks->envelope($envelope, 'envelope.completed');
+        // Funil: o 1º envelope concluído da conta (os seguintes não mudam a linha).
+        if (! $envelope->is_template && $envelope->account) {
+            ConversionTracker::safely(fn (ConversionTracker $t) => $t->record($envelope->account, 'conclusao_1', 'primeiro', null, $envelope->completed_at));
+        }
+    }
+
+    /** Horas que um documento já concluído do conjunto espera pelos outros antes de sair o aviso só com os que terminaram. */
+    public const SET_WAIT_HOURS = 24;
+
+    /**
+     * O aviso de conclusão de um conjunto (EnvelopeSets): um por pessoa, quando nenhum envelope dele está mais em curso ou, com alguém
+     * demorando, um dia depois do primeiro que terminou. Pedido a cada envelope que termina e pela rotina de hora em hora; o que já foi
+     * avisado não repete. Tudo numa transação: a fila é do mesmo banco, então ou a marca e os avisos ficam, ou nada fica e a rotina refaz.
+     */
+    public function announceSet(string $setId): void
+    {
+        DB::transaction(function () use ($setId) {
+            if (! RowLock::on(EnvelopeSet::withoutGlobalScopes()->whereKey($setId))->value('id')) {
+                return;
+            }
+            $all = fn () => Envelope::withoutGlobalScopes()->where('set_id', $setId);
+            $ready = $all()->where('status', 'completed')->whereNull('set_announced_at')->with(['recipients', 'sender', 'account', 'set'])->orderBy('set_position')->get();
+            if ($ready->isEmpty() || ($all()->whereIn('status', Envelope::IN_PROGRESS)->exists() && $ready->min('completed_at')->gt(now()->subHours(self::SET_WAIT_HOURS)))) {
+                return;
+            }
+            $all()->whereIn('id', $ready->modelKeys())->toBase()->update(['set_announced_at' => now()]);
+            app(SetNotices::class)->together(function () use ($ready) {
+                foreach ($ready as $envelope) {
+                    $this->tell($envelope, $this->extendLinks($envelope));
+                }
+            });
+        });
+    }
+
+    /**
+     * Os links sem validade (envelope sem prazo) e os que venceram entre a assinatura e a conclusão, o do convite e o copiado por quem
+     * enviou, passam a valer pelos dias do documento concluído, agora só para baixá-lo. De todos: quem enviou e também assina e quem
+     * divide o contato com outra pessoa não recebem um link novo.
+     */
+    protected function extendLinks(Envelope $envelope): CarbonInterface
+    {
+        $until = Dates::local($envelope->completed_at->copy()->addDays(self::LINK_DAYS))->endOfDay()->utc();
+        foreach (['token', 'share_token'] as $link) {
+            Recipient::where('envelope_id', $envelope->id)->whereNotNull("{$link}_hash")->where(fn ($q) => $q->whereNull("{$link}_expires_at")->orWhere("{$link}_expires_at", '<', now()))
+                ->update(["{$link}_expires_at" => $until]);
+        }
+
+        return $until;
+    }
+
+    /** Os avisos a quem assinou, às cópias e a quem enviou. */
+    protected function tell(Envelope $envelope, CarbonInterface $until): void
+    {
         $told = $envelope->auditEvents()->where('action', 'copy_sent')->pluck('recipient_id')->filter()->all();
         // Além da trilha, uma marca por pessoa: o aviso pelo celular só entra na trilha quando sai, e o de quem enviou, nunca.
         $once = function (string|int $who, \Closure $tell) use ($envelope): void {
             if (! Cache::has($mark = "completion-told:{$envelope->id}:{$who}")) {
                 $tell();
-                Cache::put($mark, true, now()->addDay());
+                // No conjunto, quem não repete é a marca gravada junto com os avisos (announceSet).
+                $envelope->set_id || Cache::put($mark, true, now()->addDay());
             }
         };
-        $until = Dates::local($envelope->completed_at->copy()->addDays(self::LINK_DAYS))->endOfDay()->utc();
-        // Os links sem validade (envelope sem prazo) e os que venceram entre a assinatura e a conclusão, o do convite e o copiado por
-        // quem enviou, passam a valer pelos mesmos dias, agora só para baixar o documento. De todos: quem enviou e também assina e
-        // quem divide o contato com outra pessoa não recebem um link novo abaixo.
-        foreach (['token', 'share_token'] as $link) {
-            Recipient::where('envelope_id', $envelope->id)->whereNotNull("{$link}_hash")->where(fn ($q) => $q->whereNull("{$link}_expires_at")->orWhere("{$link}_expires_at", '<', now()))
-                ->update(["{$link}_expires_at" => $until]);
-        }
         // Um aviso por e-mail ou celular: o remetente que também assina recebe só o dele, e destinatários repetidos, uma vez.
         $notified = [$envelope->watcher()?->email];
         foreach ($envelope->recipients as $r) {
-            if ($r->type === 'cc') {
-                $r->update(['status' => 'completed', 'sent_at' => now()]);
-            }
             // Forma de envio WhatsApp ou SMS (só celular): a cópia vai pelo celular, uma vez por número.
             $key = $r->email ?: ($r->phone ? 'tel:'.$r->phone : null);
             if (! $key || collect($notified)->contains(fn ($seen) => $seen === $key || Notifier::sameEmail($seen, $r->email))) {
@@ -204,20 +257,17 @@ class CompletionService
                 continue;
             }
             $once($r->id, function () use ($envelope, $r, $until) {
-                // O link atual continua valendo: quem acabou de assinar segue na mesma página até ver o documento concluído.
-                $token = $r->issueToken($until, keepCurrent: true);
+                // O link atual continua valendo: quem acabou de assinar segue na mesma página até ver o documento concluído. No
+                // conjunto, vai o link para compartilhar: o do convite é de um dos envelopes e segue abrindo todos.
+                $token = $envelope->set_id ? $r->setRelation('envelope', $envelope)->shareToken() : $r->issueToken($until, keepCurrent: true);
+                $envelope->set_id && $r->update(['share_token_expires_at' => $until]);
                 $url = $r->signingUrl($token);
                 $r->type === 'cc' ? $this->notifier->carbonCopy($envelope, $r, $url, $token) : $this->notifier->completed($envelope, $r, $url, $token);
             });
         }
 
         $once('sender', fn () => $this->notifier->completed($envelope, null, Notifier::url('envelopes.show', $envelope)));
-        $this->webhooks->envelope($envelope, 'envelope.completed');
         // Sino: "concluído" para o remetente; os avisos "para você assinar" deste envelope saem das não lidas.
         app(EnvelopeAlerts::class)->completed($envelope);
-        // Funil: o 1º envelope concluído da conta (os seguintes não mudam a linha).
-        if (! $envelope->is_template && $envelope->account) {
-            ConversionTracker::safely(fn (ConversionTracker $t) => $t->record($envelope->account, 'conclusao_1', 'primeiro', null, $envelope->completed_at));
-        }
     }
 }

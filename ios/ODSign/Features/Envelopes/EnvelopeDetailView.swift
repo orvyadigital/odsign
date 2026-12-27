@@ -42,7 +42,7 @@ final class EnvelopeDetailModel {
 
 /// Envelope (como o `Show.vue`): o assunto como título, com o chip da situação e a linha de quem enviou; a ação
 /// principal no topo (Assinar, Reenviar ou Baixar) e o ⋮ com Histórico e Anular; os avisos de anulado, recusado e
-/// expirado; os cartões Documentos (prévia), Destinatários, Mensagem, Documentos assinados e Provas.
+/// expirado; os cartões Documentos (prévia), Do mesmo envio, Destinatários, Mensagem, Documentos assinados e Provas.
 struct EnvelopeDetailView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.requestReview) private var requestReview
@@ -108,6 +108,7 @@ struct EnvelopeDetailView: View {
                 primaryAction(detail)
                 notices(detail)
                 documents(detail)
+                sameSending(detail)
                 recipients(detail)
                 if let message = detail.message, !message.isEmpty {
                     ContentCard("Mensagem") {
@@ -321,6 +322,32 @@ struct EnvelopeDetailView: View {
                     }
                     .buttonStyle(RowButtonStyle())
                     .accessibilityLabel("Ver \(document.name)")
+                }
+            }
+        }
+    }
+
+    /// Um PDF assinado para cada documento: os envelopes do mesmo envio, com a situação de cada um; o toque abre o envelope.
+    @ViewBuilder
+    private func sameSending(_ detail: EnvelopeDetail) -> some View {
+        if let items = detail.set?.envelopes, items.count > 1 {
+            ContentCard("Do mesmo envio", padded: false) {
+                VStack(spacing: 0) {
+                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                        if index > 0 {
+                            RowDivider(leading: 68)
+                        }
+                        let isOpen = item.id == detail.id
+                        Button {
+                            app.push(.envelope(item.id))
+                        } label: {
+                            FileRow(name: item.subject, info: item.statusLabel, symbol: "doc.text", trailing: isOpen ? "checkmark" : "chevron.forward")
+                        }
+                        .buttonStyle(RowButtonStyle())
+                        .disabled(isOpen)
+                        .accessibilityAddTraits(isOpen ? .isSelected : [])
+                        .accessibilityIdentifier("same-sending-\(item.position)")
+                    }
                 }
             }
         }

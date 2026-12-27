@@ -9,6 +9,7 @@ use App\Models\Field;
 use App\Models\Recipient;
 use App\Services\AuditLogger;
 use App\Services\EnvelopeService;
+use App\Services\EnvelopeSets;
 use App\Services\Proofs\ProofPackage;
 use App\Services\SendingCapabilities;
 use App\Services\SignerAttachments;
@@ -46,9 +47,15 @@ class EnvelopeApiController extends Controller
         abort_unless($e->sender_id === auth()->id() || auth()->user()->isAdmin(), 403, 'Este token não tem acesso a este envelope: só o remetente e os administradores da conta o gerenciam.');
     }
 
+    /** O envelope como na referência da API, com os outros do mesmo envio quando ele faz parte de um conjunto. */
+    protected function present(Envelope $e): array
+    {
+        return array_replace(Presenter::envelope($e), ['set' => app(EnvelopeSets::class)->present($e, auth()->user())]);
+    }
+
     public function index(Request $request)
     {
-        $request->validate(['status' => ['nullable', 'string'], 'from_date' => ['nullable', 'date']]);
+        $request->validate(['status' => ['nullable', 'string'], 'from_date' => ['nullable', 'date'], 'set_id' => ['nullable', 'uuid']]);
         $q = Envelope::envelopes()->with(['recipients', 'sender'])->orderByDesc('updated_at')->orderByDesc('id');
         if (! $request->user()->isAdmin()) {
             $q->where('sender_id', $request->user()->id);
@@ -59,6 +66,9 @@ class EnvelopeApiController extends Controller
         if ($from = $request->input('from_date')) {
             // Convertida aqui: o banco não lê todos os formatos aceitos e ignoraria o fuso informado. Sem fuso, vale UTC.
             $q->where('updated_at', '>=', Carbon::parse($from)->utc());
+        }
+        if ($set = $request->input('set_id')) {
+            $q->where('set_id', $set);
         }
         $page = $q->paginate(min(100, max(1, (int) $request->input('per_page', 25))));
 
@@ -72,7 +82,7 @@ class EnvelopeApiController extends Controller
     {
         $this->own($envelope);
 
-        return response()->json(['data' => Presenter::envelope($envelope)]);
+        return response()->json(['data' => $this->present($envelope)]);
     }
 
     /**
@@ -99,6 +109,8 @@ class EnvelopeApiController extends Controller
             'subject' => ['nullable', 'string', 'max:100'],
             'message' => ['nullable', 'string', 'max:10000'],
             'signing_order' => ['boolean'],
+            // Um PDF assinado para cada documento: ao enviar, cada arquivo vira um envelope (EnvelopeSets).
+            'split_documents' => ['boolean'],
             'files' => ['required', 'array', 'min:1', 'max:'.SendingCapabilities::MAX_FILES],
             'files.*' => DocumentUploads::rules($types),
             'recipients' => ['required', 'array', 'min:1', 'max:50'],
@@ -149,7 +161,7 @@ class EnvelopeApiController extends Controller
         $e = $this->service->createDraft($request->user());
         try {
             // Sem subject, o addDocument dá ao envelope o nome do primeiro documento, sem a extensão.
-            $e->update(['subject' => $data['subject'] ?? null, 'message' => $data['message'] ?? null]);
+            $e->update(['subject' => $data['subject'] ?? null, 'message' => $data['message'] ?? null, 'split_documents' => $request->boolean('split_documents')]);
             $docs = collect($request->file('files'))->map(fn ($f) => $this->service->addDocument($e, $f))->values();
             $this->service->syncRecipients($e, collect($data['recipients'])->values()->map(fn ($r, $i) => ['type' => $r['type'] ?? 'signer', 'name' => $r['name'], 'email' => $r['email'] ?? null, 'routing_order' => $r['routing_order'] ?? $i + 1, 'phone' => $r['phone'] ?? null, 'whatsapp_auth' => (bool) ($r['whatsapp_auth'] ?? false), 'sms_auth' => (bool) ($r['sms_auth'] ?? false)]
                 + (isset($r['channel']) ? ['channel' => $r['channel']] : []) + (isset($r['auth_methods']) ? ['auth_methods' => $r['auth_methods']] : (isset($r['auth_method']) ? ['auth_method' => $r['auth_method']] : [])) + (isset($r['require_tax_id']) ? ['require_tax_id' => $r['require_tax_id']] : [])
@@ -171,7 +183,7 @@ class EnvelopeApiController extends Controller
             throw $ex;
         }
 
-        return response()->json(['data' => Presenter::envelope($e->fresh())], 201);
+        return response()->json(['data' => $this->present($e->fresh())], 201);
     }
 
     /**
@@ -220,7 +232,7 @@ class EnvelopeApiController extends Controller
         abort_unless($request->user()->can('send'), 403, 'O seu perfil não tem permissão para enviar envelopes.');
         $this->service->send($envelope);
 
-        return response()->json(['data' => Presenter::envelope($envelope->fresh())]);
+        return response()->json(['data' => $this->present($envelope->fresh())]);
     }
 
     public function resend(Envelope $envelope)
@@ -236,7 +248,7 @@ class EnvelopeApiController extends Controller
         $data = $request->validate(['reason' => ['required', 'string', 'max:200']]);
         $this->service->void($envelope, $data['reason']);
 
-        return response()->json(['data' => Presenter::envelope($envelope->fresh())]);
+        return response()->json(['data' => $this->present($envelope->fresh())]);
     }
 
     public function audit(Envelope $envelope)

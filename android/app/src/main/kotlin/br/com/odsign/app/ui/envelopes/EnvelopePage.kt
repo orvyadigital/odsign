@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -226,6 +227,7 @@ fun EnvelopePage(app: AppModel, id: String) {
                     }
                     Notices(detail)
                     Documents(detail, model.busy) { preview(it) }
+                    SameSending(detail) { app.push(Route.Envelope(it)) }
                     Recipients(detail)
                     detail.message?.takeIf { it.isNotEmpty() }?.let { message ->
                         ContentCard(title = "Mensagem") {
@@ -370,6 +372,29 @@ private fun Documents(detail: EnvelopeDetail, busy: String?, onPreview: (Documen
                 onClick = { onPreview(document) },
                 modifier = Modifier.semantics { contentDescription = "Ver ${document.name}" },
                 testTag = "document-${document.id}",
+            )
+        }
+    }
+}
+
+/** Um PDF assinado para cada documento: os envelopes do mesmo envio, com a situação de cada um; o que está aberto não leva a lugar nenhum. */
+@Composable
+private fun SameSending(detail: EnvelopeDetail, onOpen: (String) -> Unit) {
+    val envelopes = detail.set?.envelopes.orEmpty()
+    if (envelopes.size < 2) return
+    val c = Ods.colors
+    ContentCard(title = "Do mesmo envio") {
+        envelopes.forEachIndexed { index, envelope ->
+            val current = envelope.id == detail.id
+            if (index > 0) ListDivider(inset = 56.dp)
+            ListRow(
+                envelope.displaySubject,
+                supporting = envelope.statusLabel,
+                icon = "FileText", iconTint = c.accent,
+                trailing = if (current) null else ({ Icon("ChevronRight", size = 20.dp, tint = c.onSurfaceVariant) }),
+                onClick = if (current) null else ({ onOpen(envelope.id) }),
+                modifier = if (current) Modifier.semantics { selected = true } else Modifier,
+                testTag = "same-sending-${envelope.id}",
             )
         }
     }

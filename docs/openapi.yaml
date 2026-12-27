@@ -150,6 +150,7 @@ paths:
                     max_files: 10
                     max_file_mb: 25
                     max_total_mb: 30
+                    split_documents: false
                   features:
                     signer_attachments: true
                     docx_conversion: true
@@ -196,6 +197,13 @@ paths:
             type: "string"
             format: "date"
           example: "2026-11-01"
+        - name: "set_id"
+          in: "query"
+          description: "Só os envelopes do mesmo envio (criados com `split_documents=1`)."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01a1cc92-f290-7a41-9d3e-6b0c5e2f8a17"
         - name: "per_page"
           in: "query"
           description: "Itens por página, de 1 a 100 (valores fora da faixa são ajustados)."
@@ -238,6 +246,7 @@ paths:
                     sender_id: 14
                     sender_avatar_url: null
                     folder_id: null
+                    set_id: null
                     updated_at: "2026-11-11T13:40:02+00:00"
                     expires_at: "2027-03-12T02:59:59+00:00"
                     deleted: false
@@ -279,6 +288,15 @@ paths:
         **CPF ou CNPJ.** Com `require_tax_id=1`, o signatário digita o CPF (ou o CNPJ, se assina por
         uma empresa) antes de assinar; os dígitos verificadores são conferidos e o número sai em
         `tax_id` e na trilha de assinaturas.
+
+        **Um PDF assinado para cada documento.** Com `split_documents=1` e dois ou mais arquivos, o envio
+        cria um envelope para cada documento, com as mesmas pessoas: cada um tem o próprio PDF assinado, a
+        própria trilha e o próprio `final_sha256`. Quem assina recebe um só convite e confirma uma vez. A
+        resposta traz o primeiro envelope e, em `set.envelopes`, todos os do envio; os eventos dos webhooks
+        saem um por envelope, com o mesmo `set_id`. Cada documento conta como um envelope no limite do mês, e,
+        sem saldo para todos, nenhum sai. Não funciona com `signing_order=1` e ordens diferentes, nem com
+        `auth_method=whatsapp_sign`. Vale quando a conta tem o recurso (`capabilities.split_documents` em
+        `GET /account`).
 
         **Pendências no envio.** Se `send=1` e algo impedir o envio (signatário sem forma de
         autenticação nem campo, código pelo celular sem `phone`, forma indisponível no plano, limite
@@ -335,6 +353,8 @@ paths:
                   expire_after_days: 120
                   expire_warn_days: 3
                   allow_reassign: false
+                  split_documents: false
+                  set: null
                   category: null
                   sender:
                     name: "Ana Prado"
@@ -499,6 +519,8 @@ paths:
                   expire_after_days: 120
                   expire_warn_days: 3
                   allow_reassign: false
+                  split_documents: false
+                  set: null
                   category: null
                   sender:
                     name: "Ana Prado"
@@ -641,6 +663,8 @@ paths:
                   expire_after_days: 120
                   expire_warn_days: 3
                   allow_reassign: false
+                  split_documents: false
+                  set: null
                   category: null
                   sender:
                     name: "Ana Prado"
@@ -853,6 +877,8 @@ paths:
                   expire_after_days: 120
                   expire_warn_days: 3
                   allow_reassign: false
+                  split_documents: false
+                  set: null
                   category: null
                   sender:
                     name: "Ana Prado"
@@ -1253,6 +1279,8 @@ paths:
                   expire_after_days: 120
                   expire_warn_days: 3
                   allow_reassign: false
+                  split_documents: false
+                  set: null
                   category: null
                   sender:
                     name: "Ana Prado"
@@ -1459,6 +1487,8 @@ paths:
                   expire_after_days: 120
                   expire_warn_days: 3
                   allow_reassign: false
+                  split_documents: false
+                  set: null
                   category: null
                   sender:
                     name: "Ana Prado"
@@ -2293,6 +2323,9 @@ components:
             max_total_mb:
               type: "integer"
               description: "Tamanho máximo do pedido de criação inteiro, com todos os arquivos, em MB."
+            split_documents:
+              type: "boolean"
+              description: "O envio aceita `split_documents=1` (um PDF assinado para cada documento)."
         features:
           type: "object"
           description: "Funcionalidades do plano que mudam o envio."
@@ -2479,6 +2512,12 @@ components:
             - "integer"
             - "null"
           description: "Pasta do app (organização interna)."
+        set_id:
+          type:
+            - "string"
+            - "null"
+          format: "uuid"
+          description: "O mesmo nos envelopes de um envio com `split_documents=1`; `null` nos demais."
         updated_at:
           type: "string"
           format: "date-time"
@@ -2503,6 +2542,40 @@ components:
             "$ref": "#/components/schemas/EnvelopeSummary"
         meta:
           "$ref": "#/components/schemas/PageMeta"
+    EnvelopeSet:
+      type: "object"
+      description: "Envio com um PDF assinado para cada documento."
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+          description: "O `set_id` da listagem e dos webhooks."
+        subject:
+          type: "string"
+          description: "Assunto do envio. O `subject` de cada envelope é o nome do documento dele."
+        position:
+          type: "integer"
+          description: "Posição deste envelope, na ordem dos arquivos."
+        total:
+          type: "integer"
+          description: "Documentos no envio."
+        envelopes:
+          type: "array"
+          description: "Os envelopes do envio, na ordem dos arquivos (o excluído não aparece)."
+          items:
+            type: "object"
+            properties:
+              id:
+                type: "string"
+                format: "uuid"
+              subject:
+                type: "string"
+              position:
+                type: "integer"
+              status:
+                "$ref": "#/components/schemas/EnvelopeStatus"
+              status_label:
+                type: "string"
     PageMeta:
       type: "object"
       properties:
@@ -2582,6 +2655,14 @@ components:
           type: "integer"
         allow_reassign:
           type: "boolean"
+        split_documents:
+          type: "boolean"
+          description: "No rascunho: ao enviar, cada documento vira um envelope. Depois do envio, `false` (veja `set`)."
+        set:
+          oneOf:
+            - "$ref": "#/components/schemas/EnvelopeSet"
+            - type: "null"
+          description: "O envio de que o envelope faz parte, com `split_documents=1`; `null` nos demais."
         category:
           type:
             - "string"
@@ -3218,6 +3299,7 @@ components:
             - "consented"
             - "viewed"
             - "signed"
+            - "signed_together"
             - "completed"
             - "declined"
             - "voided"
@@ -3318,6 +3400,13 @@ components:
             - 1
           default: 0
           description: "`1` segue a ordem de `routing_order` (um de cada vez); `0` envia a todos ao mesmo tempo."
+        split_documents:
+          type: "integer"
+          enum:
+            - 0
+            - 1
+          default: 0
+          description: "`1` gera um envelope, e um PDF assinado, para cada arquivo, com um só convite por pessoa."
         "files[]":
           type: "array"
           minItems: 1
@@ -3530,6 +3619,10 @@ components:
               type:
                 - "string"
                 - "null"
+            set_id:
+              type: "string"
+              format: "uuid"
+              description: "Só nos envelopes de um envio com `split_documents=1`: o mesmo em todos os dele."
         recipient:
           type:
             - "object"

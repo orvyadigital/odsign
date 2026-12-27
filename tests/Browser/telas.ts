@@ -14,9 +14,22 @@ export interface Owner {
 }
 /** Usuário novo, com a conta dele; com `account: null`, um Superadmin sem conta. */
 export const newOwner = (data: { name?: string; account?: string | null; folders?: number; features?: string[] } = {}) => run<Owner>('pessoa', data);
+interface EnvelopeData {
+    subject?: string;
+    people?: { name?: string; email?: string }[];
+    /** Nomes dos documentos (padrão: um só, "contrato"). */
+    documents?: string[];
+    attrs?: object;
+    send?: boolean;
+}
 /** Rascunho da pessoa ou, com `send`, envelope já enviado; devolve o endereço dele. */
-export async function newEnvelope(owner: Owner, data: { subject?: string; people?: { name?: string; email?: string }[]; attrs?: object; send?: boolean } = {}): Promise<string> {
+export async function newEnvelope(owner: Owner, data: EnvelopeData = {}): Promise<string> {
     return `/envelopes/${(await run<{ id: string }>('envelope', { email: owner.email, ...data })).id}`;
+}
+/** Um envelope para cada documento, já enviados num convite só; devolve o link de cada pessoa. */
+export async function sendSet(owner: Owner, documents: string[], data: EnvelopeData = {}): Promise<string[]> {
+    const { tokens } = await run<{ tokens: string[] }>('envelope', { email: owner.email, ...data, documents, attrs: { split_documents: true }, send: true });
+    return tokens.map((token) => `/assinar/${token}`);
 }
 
 /** Um formulário do app, sem passar pela tela dele. */

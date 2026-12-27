@@ -19,6 +19,7 @@ use App\Services\Git\GitRepository;
 use App\Services\IntegrationConfigurator;
 use App\Services\Mail\HostingerMailClient;
 use App\Services\Mail\HostingerTransport;
+use App\Services\Notifications\SetNotices;
 use App\Support\Network;
 use App\Support\Phone;
 use Illuminate\Auth\Access\Response as Access;
@@ -42,6 +43,8 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(FeatureManager::class);
+        // Os avisos de um conjunto esperam o fim da ação: todos os serviços falam com a mesma instância.
+        $this->app->scoped(SetNotices::class);
         $this->app->bind(GitRepository::class, fn () => GitRepository::fromIntegration());
         // Sem este binding o container montaria AsaasClient sem chave (BillingService injetado nunca falaria com o Asaas).
         $this->app->bind(AsaasClient::class, fn () => AsaasClient::fromConfig());

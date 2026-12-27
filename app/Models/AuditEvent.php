@@ -18,6 +18,7 @@ class AuditEvent extends Model
         'consented' => 'Consentimento aceito',
         'viewed' => 'Visualizado',
         'signed' => 'Assinado',
+        'signed_together' => 'Assinado em conjunto',
         'completed' => 'Concluído',
         'declined' => 'Recusado',
         'voided' => 'Anulado',

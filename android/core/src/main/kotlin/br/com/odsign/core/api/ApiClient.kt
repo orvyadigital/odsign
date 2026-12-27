@@ -9,6 +9,7 @@ import br.com.odsign.core.models.AuditEvent
 import br.com.odsign.core.models.AuthOptions
 import br.com.odsign.core.models.AuthResponse
 import br.com.odsign.core.models.AuthResult
+import br.com.odsign.core.models.Capabilities
 import br.com.odsign.core.models.CodeSent
 import br.com.odsign.core.models.Contact
 import br.com.odsign.core.models.ContactBody
@@ -212,8 +213,8 @@ class ApiClient(
     suspend fun envelope(id: String): EnvelopeDetail = send("GET", "envelopes/$id", serializer = dataOf(EnvelopeDetail.serializer())).data
 
     /** Cria e envia o envelope; com a [key] da tentativa anterior ([SendKey]), o servidor pode reconhecer o mesmo envio. */
-    suspend fun createEnvelope(draft: EnvelopeDraft, key: String? = null): EnvelopeDetail {
-        val form = draft.multipartForm()
+    suspend fun createEnvelope(draft: EnvelopeDraft, key: String? = null, capabilities: Capabilities? = null): EnvelopeDetail {
+        val form = draft.multipartForm(capabilities = capabilities)
         return send(
             "POST", "envelopes", body = form.finished(), contentType = form.contentType, headers = sendKey(key), timeoutMillis = SENDING_TIMEOUT,
             serializer = dataOf(EnvelopeDetail.serializer()),

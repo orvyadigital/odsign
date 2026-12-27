@@ -43,12 +43,13 @@ function offline(e: unknown): never {
 /** A página aberta pode acompanhar os pedidos dela: cabeçalhos a mais e o que fazer com uma recusa (useSigningVersion). */
 export const pageRequests: { headers?: () => Record<string, string>; refused?: (error: HttpError) => void } = {};
 
-/** Com `keepalive`, o pedido segue mesmo que a página feche em seguida. */
-export async function http<T = unknown>(url: string, method = 'GET', body?: unknown, { keepalive = false } = {}): Promise<T> {
+/** Com `keepalive`, o pedido segue mesmo que a página feche em seguida; `signal` o interrompe. */
+export async function http<T = unknown>(url: string, method = 'GET', body?: unknown, { keepalive = false, signal }: { keepalive?: boolean; signal?: AbortSignal } = {}): Promise<T> {
     const isForm = body instanceof FormData;
     const res = await fetch(url, {
         method,
         keepalive,
+        signal,
         credentials: 'same-origin',
         headers: {
             Accept: 'application/json',

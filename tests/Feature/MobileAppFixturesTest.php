@@ -15,6 +15,7 @@ use App\Services\Ai\DocumentReader;
 use App\Services\Auth\PhoneLogin;
 use App\Services\Auth\Totp;
 use App\Services\EnvelopeService;
+use App\Services\EnvelopeSets;
 use App\Services\FeatureManager;
 use App\Services\IntegrationConfigurator;
 use App\Services\Mobile\AppVersions;
@@ -127,6 +128,21 @@ class MobileAppFixturesTest extends TestCase
         if (getenv('MOBILE_FIXTURES_OUT')) {
             $this->assertCount(18, $this->written);
         }
+    }
+
+    /** Um PDF assinado para cada documento: o envio devolve o primeiro envelope, com todos os do conjunto. */
+    public function test_envelope_set(): void
+    {
+        Feature::where('key', EnvelopeSets::FEATURE)->update(['default_enabled' => true]);
+        app(FeatureManager::class)->flush();
+        $user = User::factory()->create(['name' => 'Carla Dias', 'email' => 'carla@empresa.test']);
+        [, $plain] = ApiToken::issue($user, 'App do celular (iPhone)', 'device');
+        $created = $this->withToken($plain)->post('/api/app/envelopes', [
+            'subject' => 'Termos por setor', 'split_documents' => '1', 'files' => [$this->fixturePdf('Recursos Humanos.pdf'), $this->fixturePdf('Vendas.pdf')],
+            'recipients' => [['name' => 'Bruno Lima', 'email' => 'bruno@empresa.test', 'channel' => 'email', 'auth_method' => 'link']],
+        ], ['Accept' => 'application/json']);
+        $set = $this->save('envelope-set', $created->assertCreated())['data']['set'];
+        $this->assertSame(['Recursos Humanos', 'Vendas'], array_column($set['envelopes'], 'subject'));
     }
 
     /** Relatórios de quem ainda não enviou nada: a taxa de conclusão e o tempo médio vêm nulos. */

@@ -80,7 +80,7 @@ class SendWhatsAppQrMessage implements ShouldBeEncrypted, ShouldQueue
         // A fila síncrona (testes) não tem como esperar.
         $waits = $this->job && ! $this->job instanceof SyncJob;
         // Lembrete automático e aviso de prazo que esperaram a vez até a noite: saem de manhã (Dates::daytime).
-        if ($waits && in_array($notice, [QueuedNotices::SCHEDULED, QueuedNotices::EXPIRING], true) && ! Dates::isDaytime(now())) {
+        if ($waits && in_array(QueuedNotices::kind($notice), [QueuedNotices::SCHEDULED, QueuedNotices::EXPIRING], true) && ! Dates::isDaytime(now())) {
             $this->release((int) ceil(now()->diffInSeconds(Dates::daytime(now()))) + random_int(0, 60));
 
             return;

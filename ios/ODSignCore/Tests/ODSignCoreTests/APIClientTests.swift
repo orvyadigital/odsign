@@ -186,6 +186,23 @@ final class APIClientTests: XCTestCase {
         XCTAssertTrue(body.hasSuffix("--B--\r\n"))
     }
 
+    /// `split_documents` só vai com a opção ligada e dois documentos ou mais.
+    func testMultipartFormWithASignedPdfForEachDocument() {
+        let file = { (name: String) in UploadFile(filename: name, mimeType: "application/pdf", data: Data("PDF".utf8)) }
+        func body(_ draft: EnvelopeDraft) -> String {
+            String(decoding: draft.multipartForm(boundary: "B").finished(), as: UTF8.self)
+        }
+        var draft = EnvelopeDraft(subject: "Termos", files: [file("a.pdf"), file("b.pdf")], recipients: [DraftRecipient(name: "Ana", email: "ana@x.com.br")])
+        XCTAssertFalse(body(draft).contains("split_documents"))
+        draft.splitDocuments = true
+        XCTAssertTrue(body(draft).contains("name=\"split_documents\"\r\n\r\n1\r\n"))
+        draft.files.removeLast()
+        XCTAssertFalse(body(draft).contains("split_documents"), "com um documento só, é o envio de sempre")
+        draft.files.append(file("b.pdf"))
+        draft.mode = .whatsapp
+        XCTAssertFalse(body(draft).contains("split_documents"), "no Aceite via WhatsApp, não existe")
+    }
+
     func testWhatsAppAcceptanceForm() {
         var draft = EnvelopeDraft(subject: "Termo", mode: .whatsapp, requiresDocumentPhoto: true)
         draft.files = [UploadFile(filename: "termo.pdf", mimeType: "application/pdf", data: Data("PDF".utf8))]

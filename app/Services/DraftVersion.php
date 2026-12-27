@@ -16,7 +16,7 @@ class DraftVersion
     public const RULES = ['tab' => ['required', 'string', 'max:40'], 'seq' => ['required', 'integer', 'min:1'], 'base' => ['required', 'string', 'max:40']];
 
     protected const FIELDS = ['subject', 'message', 'category', 'signing_order_enabled', 'reminder_enabled', 'reminder_delay_days',
-        'reminder_frequency_days', 'expire_enabled', 'expire_after_days', 'expire_warn_days', 'allow_reassign'];
+        'reminder_frequency_days', 'expire_enabled', 'expire_after_days', 'expire_warn_days', 'allow_reassign', 'split_documents'];
 
     /** Muda quando muda qualquer coisa que Preparar grava, menos os documentos, que já são gravados na hora. */
     public function of(Envelope $envelope): string

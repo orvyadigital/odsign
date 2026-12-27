@@ -33,9 +33,11 @@ import type { EnvelopeRow, Paginated } from '@/types';
 
 const props = defineProps<{
     envelopes: Paginated<EnvelopeRow>;
-    filters: { folder: string; q: string; status: string[]; date: string; from?: string | null; to?: string | null; sender: string; sort: string; dir: string; per_page: number; lote?: number | null; category?: string | null };
+    filters: { folder: string; q: string; status: string[]; date: string; from?: string | null; to?: string | null; sender: string; sort: string; dir: string; per_page: number; lote?: number | null; conjunto?: string | null; category?: string | null };
     /** Nome do envio em massa filtrado (null sem o filtro). */
     batch?: string | null;
+    /** Assunto do envio com um PDF assinado para cada documento, quando a lista mostra só os dele. */
+    set?: string | null;
     folders: { id: number; name: string }[];
     /** Categorias já usadas na conta (o filtro só aparece com alguma). */
     categories?: string[];
@@ -90,7 +92,7 @@ function apply(patch: Record<string, unknown>, criteria = appliedCriteria()) {
     const { period, sender, q, category, status } = criteria;
     const params = {
         folder: props.filters.folder, sort: props.filters.sort, dir: props.filters.dir, per_page: props.filters.per_page,
-        ...(props.filters.lote ? { lote: props.filters.lote } : {}), ...(q.trim() ? { q: q.trim() } : {}), ...(category ? { category } : {}),
+        ...(props.filters.lote ? { lote: props.filters.lote } : {}), ...(props.filters.conjunto ? { conjunto: props.filters.conjunto } : {}), ...(q.trim() ? { q: q.trim() } : {}), ...(category ? { category } : {}),
         ...(status.length ? { status } : {}), ...(sender ? { sender } : {}), ...(period.date ? { date: period.date } : {}),
         ...(period.date === 'custom' ? { from: period.from, to: period.to } : {}), ...patch,
     };
@@ -156,16 +158,16 @@ function bulkDelete() {
 }
 const exportUrl = computed(() => route('envelopes.export', { ...props.filters }));
 /** Limpar mantém a aba e a ordenação, inclusive quando a lista está vazia. */
-const clearable = computed(() => !!(props.filters.status.length || props.filters.q || props.filters.category || props.filters.lote || query.value.has('date') || query.value.has('sender')));
+const clearable = computed(() => !!(props.filters.status.length || props.filters.q || props.filters.category || props.filters.lote || props.filters.conjunto || query.value.has('date') || query.value.has('sender')));
 function clearFilters() {
     draft.value = { q: '', status: [], category: '', sender: '', period: { date: '', from: '', to: '' } };
-    apply({ lote: null }, draft.value);
+    apply({ lote: null, conjunto: null }, draft.value);
 }
 /**
  * Filtro escolhido pela pessoa: o remetente e o "qualquer data" dos números do Início só repetem a situação, e a lista vazia
  * por eles diz o que a situação é, em vez de pedir outro termo (24/12/2026).
  */
-const narrowed = computed(() => !!(props.filters.status.length || props.filters.q || props.filters.category || props.filters.lote || (query.value.has('date') && props.filters.date !== 'all') || (query.value.has('sender') && props.filters.sender !== 'me')));
+const narrowed = computed(() => !!(props.filters.status.length || props.filters.q || props.filters.category || props.filters.lote || props.filters.conjunto || (query.value.has('date') && props.filters.date !== 'all') || (query.value.has('sender') && props.filters.sender !== 'me')));
 /** Lista vazia: com filtros, o caminho é limpá-los; sem filtros, o texto e o botão de cada aba. */
 const empty = computed(() => {
     if (narrowed.value) return { title: 'Nenhum resultado', description: 'Tente outro termo ou limpe os filtros.', send: false };
@@ -222,6 +224,7 @@ const showSender = computed(() => user.value.role !== 'sender');
                         <UiButton variant="secondary" @click="openAdvanced"><Settings2 :size="18" />Mais filtros<span v-if="advancedCount"> ({{ advancedCount }})</span></UiButton>
                     </div>
                     <UiChip v-if="filters.lote" removable @click="router.visit(route('batches.show', filters.lote))" @remove="apply({ lote: null })">Envio em massa: {{ batch ?? `#${filters.lote}` }}</UiChip>
+                    <UiChip v-if="filters.conjunto" removable @remove="apply({ conjunto: null })">Do mesmo envio{{ set ? `: ${set}` : '' }}</UiChip>
                 </UiFilterBar>
 
                 <UiBulkBar v-if="bulkEnabled && selected.length" :label="selectedText" @clear="selected = []">

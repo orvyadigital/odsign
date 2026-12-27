@@ -32,6 +32,9 @@ class Field extends Model
     /** Tipos preenchidos automaticamente na conclusão. */
     public const AUTO = ['date_signed', 'name', 'email'];
 
+    /** Tipos preenchidos pelo desenho da assinatura. */
+    public const DRAWN = ['signature', 'initials'];
+
     protected $guarded = ['id'];
 
     protected $casts = [

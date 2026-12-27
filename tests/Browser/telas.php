@@ -5,16 +5,18 @@
  *
  *   php tests/Browser/telas.php pessoa '<json>'     usuário novo, com a conta dele; devolve o id e o e-mail (e o código das
  *                                                  duas etapas do Superadmin) em JSON
- *   php tests/Browser/telas.php envelope '<json>'   rascunho dele ou, com "send": true, envelope enviado; devolve o id em JSON
+ *   php tests/Browser/telas.php envelope '<json>'   rascunho dele ou, com "send": true, envelope enviado; devolve o id e os links em JSON
  *
  * O JSON da pessoa: {"name": "...", "account": "nome da conta", "folders": 60, "features": ["referral"]}; com "account":
- * null, um Superadmin sem conta. O do envelope: {"email": "de quem envia", "subject": "...", "people": [...], "attrs": {...}, "send": true}.
+ * null, um Superadmin sem conta. O do envelope: {"email": "de quem envia", "subject": "...", "people": [...], "attrs": {...}, "send": true}, e
+ * "documents": ["RH", "Vendas"] para mais de um documento (com "attrs": {"split_documents": true}, um envelope para cada um).
  */
 
 use App\Models\Account;
 use App\Models\FeatureOverride;
 use App\Models\Folder;
 use App\Models\Plan;
+use App\Models\Recipient;
 use App\Models\User;
 use App\Services\Auth\Totp;
 use App\Services\EnvelopeService;
@@ -63,7 +65,9 @@ switch ($argv[1] ?? '') {
         Tenant::set($sender->account_id);
         $service = app(EnvelopeService::class);
         $envelope = $service->createDraft($sender);
-        $service->addDocument($envelope, new UploadedFile(base_path('tests/Fixtures/contrato-teste.pdf'), 'contrato.pdf', 'application/pdf', null, true));
+        foreach ($o['documents'] ?? ['contrato'] as $name) {
+            $service->addDocument($envelope, new UploadedFile(base_path('tests/Fixtures/contrato-teste.pdf'), "{$name}.pdf", 'application/pdf', null, true));
+        }
         $envelope->update(['subject' => $o['subject'] ?? 'Contrato de teste'] + ($o['attrs'] ?? []));
         $service->syncRecipients($envelope, array_map(fn (array $p, int $i) => $p + [
             'type' => 'signer', 'name' => 'Pessoa '.($i + 1), 'email' => 'pessoa'.($i + 1).'@example.com', 'routing_order' => 1, 'channel' => 'email', 'auth_method' => 'link', 'require_tax_id' => false, 'save_contact' => false,
@@ -71,7 +75,7 @@ switch ($argv[1] ?? '') {
         if ($o['send'] ?? false) {
             $service->send($envelope->fresh());
         }
-        echo json_encode(['id' => $envelope->id]);
+        echo json_encode(['id' => $envelope->id, 'tokens' => Recipient::where('envelope_id', $envelope->id)->orderBy('id')->get()->map(fn (Recipient $r) => $r->token_hash ? $r->shareToken() : null)->all()]);
         break;
 
     default:

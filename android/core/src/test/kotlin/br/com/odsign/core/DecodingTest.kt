@@ -102,6 +102,7 @@ class DecodingTest {
         assertEquals(AuthMethod.entries.map { it.raw }.toSet() + "whatsapp_sign", me.capabilities.authMethods.map { it.key }.toSet())
         assertEquals(25, me.capabilities.maxFileMb)
         assertEquals(30, me.capabilities.maxTotalMb)
+        assertFalse(me.capabilities.splitDocuments)
         // Plano e cobrança só como o endereço do site para o administrador (16/12/2026); fora dele, nada de plano.
         assertFalse("o app não fala de plano", fixture("me").lowercase().replace("/configuracoes/plano", "").contains("plano"))
         assertTrue(me.links.privacy.endsWith("/privacidade"))
@@ -128,6 +129,31 @@ class DecodingTest {
         // Uso do mês (02/12/2026), sem plano nem preço.
         assertEquals(40, home.usage?.limit)
         assertEquals(false, home.usage?.full)
+    }
+
+    /** Um PDF assinado para cada documento: os envelopes do mesmo envio; sem a chave (servidor antigo) ou nula, nenhum. */
+    @Test
+    fun envelopeOfASet() {
+        val detail = decodeApi<DataEnvelope<EnvelopeDetail>>(fixture("envelope-set")).data
+        val set = detail.set!!
+        assertEquals("Termos por setor", set.subject)
+        assertEquals(1, set.position)
+        assertEquals(2, set.total)
+        assertEquals(listOf("Recursos Humanos", "Vendas"), set.envelopes.map { it.displaySubject })
+        assertEquals(listOf("Em curso", "Em curso"), set.envelopes.map { it.statusLabel })
+        assertEquals(detail.id, set.envelopes.first().id)
+        assertEquals("2 envelopes enviados", detail.sentTitle)
+
+        val alone = fixture("envelope-detail")
+        assertTrue("\"set\": null," in alone)
+        for (json in listOf(alone, alone.replace("\"set\": null,", ""))) {
+            val single = decodeApi<DataEnvelope<EnvelopeDetail>>(json).data
+            assertNull(single.set)
+            assertEquals("Envelope enviado", single.sentTitle)
+        }
+        val old = fixture("me").replace(Regex(",\\s*\"split_documents\": false"), "")
+        assertFalse("split_documents" in old)
+        assertFalse(decodeApi<DataEnvelope<Me>>(old).data.capabilities.splitDocuments)
     }
 
     @Test

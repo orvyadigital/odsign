@@ -254,6 +254,43 @@ class DomainTest {
         assertTrue(more.any { it.startsWith("foto.heic: formato não aceito") })
     }
 
+    /** Um PDF assinado para cada documento: quando aparece, quando vale, o que vai no envio e o conflito com a ordem. */
+    @Test
+    fun oneSignedPdfForEachDocument() {
+        val caps = SampleData.me.capabilities.copy(splitDocuments = true)
+        val file = { name: String -> UploadFile(filename = name, mimeType = "application/pdf", data = SampleData.pdf) }
+        val draft = EnvelopeDraft(subject = "Termos", files = listOf(file("RH.pdf"), file("Vendas.pdf")), recipients = listOf(DraftRecipient(name = "Ana", email = "ana@x.com.br")))
+        fun sent(draft: EnvelopeDraft, capabilities: Capabilities?) =
+            "name=\"split_documents\"\r\n\r\n1\r\n" in draft.multipartForm("B", capabilities).finished().toString(Charsets.UTF_8)
+
+        assertTrue(draft.canSplit(caps))
+        assertFalse("desligada por padrão", draft.splits(caps))
+        assertFalse(sent(draft, caps))
+
+        val split = draft.copy(splitDocuments = true)
+        assertTrue(split.splits(caps))
+        assertTrue(sent(split, caps))
+        assertEquals(emptyList<String>(), split.problems(caps))
+
+        val without = mapOf(
+            "um documento só" to (split.copy(files = split.files.take(1)) to caps),
+            "Aceite via WhatsApp" to (split.copy(whatsapp = true) to caps),
+            "conta sem a opção" to (split to caps.copy(splitDocuments = false)),
+            "sem as capacidades" to (split to null),
+        )
+        for ((why, case) in without) {
+            val (other, capabilities) = case
+            assertFalse(why, other.canSplit(capabilities))
+            assertFalse(why, sent(other, capabilities))
+            assertNull(why, other.copy(signingOrder = true).splitProblem(capabilities))
+        }
+
+        val problem = "Esta opção não funciona com a ordem de assinatura. Desligue uma das duas."
+        assertEquals(problem, split.copy(signingOrder = true).splitProblem(caps))
+        assertEquals(listOf(problem), split.copy(signingOrder = true).problems(caps))
+        assertEquals(emptyList<String>(), draft.copy(signingOrder = true).problems(caps))
+    }
+
     @Test
     fun documentsTogetherHaveALimit() {
         val file = { mb: Int -> UploadFile(filename = "contrato.pdf", mimeType = "application/pdf", data = ByteArray(mb * 1024 * 1024)) }
