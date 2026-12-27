@@ -11,6 +11,9 @@
 #   sem enviar), "revisao" (envia a versão preparada para a Apple; aprovada, ela sai sozinha) e "retirar" (tira da fila
 #   a versão que ainda espera a revisão, para outra ir no lugar).
 #
+# A versão e o build do TestFlight vêm do App Store Connect (asc.php next): a versão do project.yml ou, se a loja já a tem, a
+# próxima; o build, o maior já enviado mais um.
+#
 # Secrets, com os mesmos nomes do Orvya (criados por ios/scripts/asc.php): IOS_DIST_CERT_P12_BASE64,
 # IOS_DIST_CERT_PASSWORD, IOS_APPSTORE_PROFILE_BASE64, ASC_KEY_ID, ASC_ISSUER_ID e ASC_KEY_P8_BASE64. Variáveis:
 # IOS_TEAM_ID e, opcional, IOS_MACOS_RUNNER (a imagem do macOS, padrão macos-26; outra com o Xcode 26, como macos-15,
@@ -30,7 +33,7 @@ on:
         options: [testes, capturas, testflight, situacao, preparar, revisao, retirar]
         default: testes
       version:
-        description: Versão da loja (preparar, revisao e retirar)
+        description: Versão (preparar, revisao e retirar; no testflight, vazio usa a próxima)
         type: string
       build:
         description: Número do build (preparar e revisao)
@@ -43,7 +46,8 @@ on:
         type: string
 
 concurrency:
-  group: ios-${{ github.ref }}
+  # Uma consulta à loja não derruba um envio em andamento.
+  group: ios-${{ github.ref }}-${{ inputs.lane || 'tag' }}
   cancel-in-progress: true
 
 permissions:
@@ -141,13 +145,25 @@ jobs:
     name: TestFlight
     needs: app
     if: (github.event_name == 'workflow_dispatch' && inputs.lane == 'testflight') || startsWith(github.ref, 'refs/tags/ios-v')
-    runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-26' }}
-    timeout-minutes: 60
+    runs-on: ${{ inputs.maquina || vars.IOS_MACOS_RUNNER || 'macos-26' }}
+    timeout-minutes: 90
     environment: app-store
     steps:
       - uses: actions/checkout@v5
       - name: Xcode
         run: ios/scripts/ci/select-xcode.sh
+      - name: Versão e build
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          APP_VERSION: ${{ inputs.version }}
+        run: |
+          command -v php > /dev/null || brew install php
+          export ASC_KEY_PATH="$RUNNER_TEMP/asc.p8"
+          trap 'rm -f "$ASC_KEY_PATH"' EXIT
+          (umask 077; echo "$ASC_KEY_P8_BASE64" | base64 --decode > "$ASC_KEY_PATH")
+          php ios/scripts/asc.php next
       - name: Certificado e perfil
         env:
           IOS_TEAM_ID: ${{ vars.IOS_TEAM_ID }}
@@ -162,11 +178,9 @@ jobs:
       - name: Archive
         run: |
           mkdir -p build
-          BUILD_NUMBER=$(( ${{ github.run_number }} + 100 ))
-          echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
           if ! xcodebuild archive -project ios/ODSign.xcodeproj -scheme ODSign -configuration Release \
               -destination 'generic/platform=iOS' -archivePath build/ODSign.xcarchive \
-              CURRENT_PROJECT_VERSION="$BUILD_NUMBER" OTHER_CODE_SIGN_FLAGS="--keychain $KEYCHAIN_PATH" > build/archive.log 2>&1; then
+              MARKETING_VERSION="$APP_VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" OTHER_CODE_SIGN_FLAGS="--keychain $KEYCHAIN_PATH" > build/archive.log 2>&1; then
             grep -E 'error:' build/archive.log | head -60
             tail -60 build/archive.log
             exit 1
@@ -203,7 +217,7 @@ jobs:
           rm -f "$KEY"
           tail -40 build/export.log
           test "$STATUS" -eq 0
-          echo "Build $BUILD_NUMBER enviado. Ele aparece no TestFlight depois do processamento da Apple (de 5 a 30 minutos)." >> "$GITHUB_STEP_SUMMARY"
+          echo "Versão $APP_VERSION, build $BUILD_NUMBER, enviada. Ela aparece no TestFlight depois do processamento da Apple (de 5 a 30 minutos)." >> "$GITHUB_STEP_SUMMARY"
       - name: Símbolos (dSYM) para os relatórios de falha
         uses: actions/upload-artifact@v4
         with:
@@ -250,3 +264,4 @@ jobs:
             retirar) php ios/scripts/asc.php withdraw ;;
           esac
           php ios/scripts/asc.php status
+          if [ "$LANE" = situacao ]; then APP_VERSION='' php ios/scripts/asc.php next; fi

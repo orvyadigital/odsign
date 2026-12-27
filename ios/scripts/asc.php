@@ -5,6 +5,8 @@
  *
  *   php ios/scripts/asc.php check        confere a chave da API e se o app já existe no App Store Connect
  *   php ios/scripts/asc.php status       mostra as versões da App Store e os últimos builds (só leitura)
+ *   php ios/scripts/asc.php next         versão e build do próximo envio ao TestFlight, pelo que a Apple já tem (só leitura; --version
+ *                                        pede uma versão; também grava em GITHUB_ENV)
  *   php ios/scripts/asc.php prepare      cria ou atualiza a versão da loja (--version, --build e --screenshots=pasta), com os
  *                                        textos de ios/metadata e o lançamento automático, sem enviar para a revisão
  *   php ios/scripts/asc.php submit       envia a versão preparada (--version e --build) para a revisão da Apple
@@ -36,6 +38,7 @@ try {
     match ($command) {
         'check' => check($args),
         'status' => status($args),
+        'next' => next_build($args, "{$root}/ios/project.yml"),
         'prepare' => prepare($args, "{$root}/ios/metadata"),
         'submit' => submit($args),
         'withdraw' => withdraw($args),
@@ -220,6 +223,36 @@ function status(array $args): void
         if (($submission['attributes']['state'] ?? '') !== 'COMPLETE') {
             out('  '.$submission['attributes']['state'].' '.($submission['attributes']['submittedDate'] ?? 'não enviado'));
         }
+    }
+}
+
+/**
+ * O próximo envio. A versão é a pedida ou a do project.yml; se a loja já tem uma igual ou maior, a Apple não aceita mais
+ * builds nela, e vai a maior da loja com o último número somado de um. O build é sempre maior que todos os já enviados: não
+ * depende do contador do GitHub, que volta a 1 quando o repositório muda.
+ */
+function next_build(array $args, string $project): void
+{
+    $app = appId($args);
+    $asked = (string) ($args['version'] ?? getenv('APP_VERSION') ?: '');
+    $wanted = $asked !== '' ? $asked : (preg_match('/MARKETING_VERSION: "([^"]+)"/', (string) file_get_contents($project), $m) ? $m[1] : '');
+    preg_match('/^\d+\.\d+(\.\d+)?$/', $wanted) || throw new RuntimeException("Versão inválida: \"{$wanted}\".");
+    $store = array_map(fn (array $v): array => $v['attributes'], api($args, 'GET', "/v1/apps/{$app}/appStoreVersions?filter[platform]=IOS&limit=200")['data'] ?? []);
+    // Uma versão ainda em preparação aceita builds; as outras já fecharam.
+    $closed = array_column(array_filter($store, fn (array $v): bool => ! in_array($v['appVersionState'] ?? $v['appStoreState'] ?? '', ['PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED', 'INVALID_BINARY'], true)), 'versionString');
+    usort($closed, 'version_compare');
+    $highest = $closed ? end($closed) : '0.0.0';
+    if (version_compare($wanted, $highest, '<=')) {
+        $asked === '' || throw new RuntimeException("A versão {$asked} já fechou na App Store (a maior é a {$highest}): peça uma maior.");
+        $parts = array_pad(array_map('intval', explode('.', $highest)), 3, 0);
+        $parts[2]++;
+        $wanted = implode('.', $parts);
+    }
+    $builds = api($args, 'GET', "/v1/builds?filter[app]={$app}&sort=-uploadedDate&limit=200")['data'] ?? [];
+    $build = max([0, ...array_map(fn (array $b): int => (int) $b['attributes']['version'], $builds)]) + 1;
+    out("Próximo envio: versão {$wanted}, build {$build} (na loja, a maior é a {$highest}).");
+    if ($file = getenv('GITHUB_ENV')) {
+        file_put_contents($file, "APP_VERSION={$wanted}\nBUILD_NUMBER={$build}\n", FILE_APPEND);
     }
 }
 

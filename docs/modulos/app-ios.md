@@ -366,6 +366,9 @@ Mudou um campo da API do app: rode com a variável e os testes do núcleo.
    certificado: gerar os dois perfis de novo e gravar os secrets nos dois repositórios
    (`ios/scripts/ci/secrets-from-p12.sh`, rodado pelo dono, recebe o `.p12` e o perfil).
 
+   A versão e o build saem do App Store Connect (`asc.php next`, 27/12/2026): a versão do `project.yml` ou, se a loja já a
+   tem, a próxima; o build, o maior já enviado mais um. Antes, o build vinha do contador do GitHub, que voltou a 1 na troca de
+   repositório. A `situacao` mostra qual será o próximo.
    Na opção `testflight`, o simulador roda só os testes de unidade; os de interface e as capturas ficam na `testes` e nas
    tags. A máquina do macOS vem da variável `IOS_MACOS_RUNNER` (hoje `macos-15-intel`, por falta de máquinas arm64); o campo
    `maquina` troca só naquele disparo. A opção `capturas` refaz só as da loja, nos dois tamanhos: usar `macos-26` ou `macos-15`
