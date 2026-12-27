@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { DESKTOP, PHONE, expect, sendEnvelope, signButton, test } from './support';
+import { DESKTOP, PHONE, expect, sendEnvelope, test, startSigning } from './support';
 import { enter, newEnvelope, newOwner, sideways } from './telas';
 
 /** Lista e página do envelope com nomes de verdade, a pesquisa das listas e as ações que o servidor recusa. */
@@ -130,7 +130,7 @@ test('pequenos textos: iniciais com emoji, tentativas do código e o aceite que 
 
     const [link] = await sendEnvelope({ people: [{ auth_method: 'email' }] });
     await page.goto(link);
-    await signButton(page).click();
+    await startSigning(page);
     const code = page.getByRole('dialog').getByRole('textbox');
     await expect(page.getByText('Enviamos um código de 6 dígitos')).toBeVisible();
     for (const left of ['4 tentativas', '3 tentativas', '2 tentativas', '1 tentativa']) {

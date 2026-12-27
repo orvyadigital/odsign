@@ -305,9 +305,9 @@ class SigningController extends Controller
         return redirect()->route('signing.show', $token);
     }
 
-    public function consent(string $token)
+    public function consent(Request $request, string $token)
     {
-        $this->signing->consent($this->acting($token));
+        $this->signing->consent($this->acting($token), $request->boolean('accepted'));
 
         return back();
     }

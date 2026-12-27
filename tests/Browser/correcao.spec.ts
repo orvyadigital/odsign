@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { CPF, DESKTOP, PHONE, correctEnvelope, expect, sendEnvelope, signButton, test, type Person } from './support';
+import { CPF, DESKTOP, PHONE, correctEnvelope, expect, sendEnvelope, signButton, test, type Person, agree, startSigning } from './support';
 
 // O navegador escreve no console a ação recusada (422).
 test.use({ expectedErrors: /Failed to load resource/ });
@@ -12,19 +12,20 @@ async function open(visit: (options?: object) => Promise<Page>, person: Person =
     const [link] = await sendEnvelope({ people: [person, {}] });
     const page = await visit(PHONE);
     await page.goto(link);
+    await agree(page);
     await expect(signButton(page)).toBeEnabled();
     return { link, page };
 }
 
 const steps: Record<string, { person?: Person; before?: (page: Page) => Promise<void>; act: (page: Page) => Promise<void> }> = {
-    Assinar: { act: (page) => signButton(page).click() },
+    Assinar: { act: (page) => startSigning(page) },
     'Confirmar e assinar': {
-        before: async (page) => (await signButton(page).click(), await expect(dialog(page)).toBeVisible()),
+        before: async (page) => (await startSigning(page), await expect(dialog(page)).toBeVisible()),
         act: (page) => dialog(page).getByRole('button', { name: 'Confirmar e assinar' }).click(),
     },
     'o CPF': {
         person: { require_tax_id: true },
-        before: async (page) => (await signButton(page).click(), await dialog(page).getByRole('textbox').fill(CPF)),
+        before: async (page) => (await startSigning(page), await dialog(page).getByRole('textbox').fill(CPF)),
         act: (page) => dialog(page).getByRole('button', { name: 'Continuar' }).click(),
     },
     Recusar: {
@@ -46,8 +47,9 @@ for (const [name, step] of Object.entries(steps)) {
         await expect(dialog(page)).toHaveCount(0);
 
         // Lida a versão nova, a assinatura segue.
+        await agree(page);
         await expect(signButton(page)).toBeEnabled();
-        await signButton(page).click();
+        await startSigning(page);
         await expect(dialog(page)).toBeVisible();
     });
 }
@@ -57,10 +59,10 @@ test('a conexão cai bem na hora de abrir a versão nova: o próximo toque em As
     await correctEnvelope(link, 'documento');
     let dropped = false;
     await page.route(/\/assinar\/\w+$/, (route) => (dropped ? route.continue() : ((dropped = true), route.abort('internetdisconnected'))));
-    await signButton(page).click();
+    await startSigning(page);
     await expect.poll(() => dropped).toBe(true);
     await expect(notice(page)).toHaveCount(0);
-    await signButton(page).click();
+    await startSigning(page);
     await expect(notice(page)).toBeVisible();
 });
 
@@ -84,7 +86,7 @@ test('corrigido com campos ainda a guardar: a página que abre de novo mostra o 
 test('corrigido só o prazo com a página aberta: a assinatura segue sem interrupção', async ({ visit }) => {
     const { link, page } = await open(visit);
     await correctEnvelope(link, 'prazo');
-    await signButton(page).click();
+    await startSigning(page);
     await dialog(page).getByRole('button', { name: 'Confirmar e assinar' }).click();
     await expect(page.getByText('Pronto! Você concluiu sua parte.')).toBeVisible();
 });

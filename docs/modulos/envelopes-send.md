@@ -268,8 +268,15 @@ convite: posição que não existe, página que o documento não tem, canto do c
 `EnvelopeApiController::FIELD_TYPES`. São até 500 campos por pedido.
 
 Termo de quem assina (23/12/2026): diz que o e-mail **ou o celular** fica na trilha e no comprovante, e que os documentos pedidos são
-abertos pelo remetente **e pelos administradores da conta dele**. O aceite registra a data na trilha (`consented`), sem o texto nem a
-versão do termo: quem já aceitou não é perguntado de novo.
+abertos pelo remetente **e pelos administradores da conta dele**. O aceite registra a data na trilha (`consented`), sem o texto do
+termo: quem já aceitou não é perguntado de novo.
+
+Caixa antes de assinar (26/12/2026, decisão do dono): **Li e aceito o termo de uso de assinatura eletrônica e a Política de
+privacidade**, uma só e sempre desmarcada, ao lado do botão (`TermAgreement.vue`). Sem ela, **Assinar** (e Aprovar, Homologar,
+Concluir) fica indisponível, e Enviar agora, dos documentos pedidos, e a assinatura num campo levam até ela. Antes, bastava
+selecionar o botão. A trilha registra o aceite dos dois, com a versão da Política em vigor. O aceite não põe ninguém na lista das
+novidades: a Política diz que assinar não faz isso, e a LGPD pede consentimento específico, que não seja condição para assinar
+(arts. 8º e 9º). Na assinatura pelo WhatsApp, continua o aceite do Flow.
 
 Baixar antes de assinar (23/12/2026): o menu **Outras ações** da página de assinatura tem **Baixar o documento**, o mesmo PDF do Documento
 original, só na vez da pessoa e com o código de acesso já digitado (`signing.download`, `original`). Na espera da vez, na correção ou

@@ -18,6 +18,7 @@ use App\Services\Verification\EmailCodes;
 use App\Services\Verification\VerificationCodes;
 use App\Services\WhatsApp\WhatsAppCodes;
 use App\Support\Dates;
+use App\Support\LegalInfo;
 use App\Support\Raster;
 use App\Support\ShortLink;
 use App\Support\TaxId;
@@ -249,14 +250,16 @@ class SigningService
         return true;
     }
 
-    public function consent(Recipient $r): void
+    /** $ticked: a pessoa marcou a caixa do termo e da Política de privacidade (26/12/2026); sem ela, a página é a de antes. */
+    public function consent(Recipient $r, bool $ticked = false): void
     {
         // O aceite vai para a trilha e o comprovante: só com o documento esperando por esta pessoa, que já passou pelo código de
         // acesso (ou pelo celular).
         $this->assertCanAct($r);
         if (! $r->consent_at) {
             $r->update(['consent_at' => now()]);
-            $this->audit->log($r->envelope, 'consented', "{$r->name} aceitou o termo de uso de assinatura eletrônica", $r);
+            $policy = $ticked && app(SignupService::class)->privacyUrl() ? ' e a Política de privacidade (versão '.LegalInfo::VERSION.')' : '';
+            $this->audit->log($r->envelope, 'consented', "{$r->name} aceitou o termo de uso de assinatura eletrônica{$policy}", $r);
         }
     }
 

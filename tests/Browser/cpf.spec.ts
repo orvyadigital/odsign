@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { CPF, DESKTOP, PHONE, expect, sendEnvelope, signButton, test } from './support';
+import { CPF, DESKTOP, PHONE, expect, sendEnvelope, test, startSigning } from './support';
 
 const dialog = (page: Page) => page.getByRole('dialog');
 const next = (page: Page) => dialog(page).getByRole('button', { name: 'Continuar' });
@@ -9,7 +9,7 @@ test('CPF ou CNPJ: o rótulo é o do número informado, que aparece parcialmente
     const [link] = await sendEnvelope({ people: [{ auth_method: 'email', require_tax_id: true }] });
     const page = await visit(PHONE);
     await page.goto(link);
-    await signButton(page).click();
+    await startSigning(page);
     await field(page, 'CPF').pressSequentially('11222333000181');
     await expect(field(page, 'CNPJ')).toHaveValue('11.222.333/0001-81');
     await next(page).click();
@@ -31,7 +31,7 @@ test('colar o número funciona, com letras ou com o nome na frente', async ({ vi
     const [link] = await sendEnvelope({ people: [{ require_tax_id: true }, {}] });
     const page = await visit(DESKTOP);
     await page.goto(link);
-    await signButton(page).click();
+    await startSigning(page);
     await dialog(page).getByRole('textbox').fill(`CPF: ${CPF}`);
     await expect(field(page, 'CPF')).toHaveValue(CPF);
     await expect(dialog(page).getByText('CPF conferido')).toBeVisible();
@@ -48,7 +48,7 @@ test('testemunha: a janela pede só o CPF', async ({ visit }) => {
     const [link] = await sendEnvelope({ people: [{ sign_as: ['witness'] }, {}] });
     const page = await visit(PHONE);
     await page.goto(link);
-    await signButton(page).click();
+    await startSigning(page);
     await expect(field(page, 'CPF')).toBeVisible();
     await expect(dialog(page).getByText('CNPJ')).toHaveCount(0);
     await field(page, 'CPF').pressSequentially(`${CPF.replace(/\D/g, '')}99`);

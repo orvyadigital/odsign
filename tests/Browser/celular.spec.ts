@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { maskPhoneInput, normalizePhone } from '../../resources/js/lib/phone';
-import { CPF, DESKTOP, PHONE, expect, sendEnvelope, signButton, test, type Person } from './support';
+import { CPF, DESKTOP, PHONE, expect, sendEnvelope, signButton, test, type Person, agree, startSigning } from './support';
 
 const dialog = (page: Page) => page.getByRole('dialog');
 
@@ -32,8 +32,8 @@ test('código de acesso: o teclado do celular não troca a primeira letra por ma
 
 test.describe('texto ampliado e teclado aberto: o campo continua à vista', () => {
     const cases: [string, Person, (page: Page) => Promise<void>][] = [
-        ['CPF', { require_tax_id: true }, async (page) => signButton(page).click()],
-        ['código', { auth_method: 'email', initials: true }, async (page) => signButton(page).click()],
+        ['CPF', { require_tax_id: true }, async (page) => startSigning(page)],
+        ['código', { auth_method: 'email', initials: true }, async (page) => startSigning(page)],
         [
             'motivo da recusa',
             {},
@@ -49,6 +49,7 @@ test.describe('texto ampliado e teclado aberto: o campo continua à vista', () =
             const page = await visit(PHONE);
             await page.goto(link);
             await page.addStyleTag({ content: 'html { font-size: 150% !important }' });
+            await agree(page);
             await expect(signButton(page)).toBeEnabled();
             await open(page);
             const field = dialog(page).getByRole('textbox');
@@ -67,6 +68,7 @@ test('pelo teclado do computador: o cursor já está no código quando a janela 
     const [link] = await sendEnvelope({ people: [{ auth_method: 'email', require_tax_id: true }] });
     const page = await visit(DESKTOP);
     await page.goto(link);
+    await agree(page);
     await expect(signButton(page)).toBeEnabled();
     await signButton(page).focus();
     await page.keyboard.press('Enter');

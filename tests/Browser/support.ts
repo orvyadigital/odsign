@@ -97,6 +97,19 @@ export { expect };
 /** O botão da barra de baixo da página de assinatura (Assinar, Aprovar, Concluir). */
 export const signButton = (page: Page): Locator => page.locator('main .fixed').getByRole('button').last();
 
+/** Marca a caixa do termo e da Política de privacidade; quem já aceitou não a vê. */
+export async function agree(page: Page): Promise<void> {
+    await page.getByRole('button', { name: 'Outras ações' }).waitFor();
+    const box = page.getByRole('checkbox', { name: /^Li e aceito o termo/ });
+    if (await box.count()) await box.check();
+}
+
+/** Aceita e seleciona Assinar na barra de baixo. */
+export async function startSigning(page: Page): Promise<void> {
+    await agree(page);
+    await signButton(page).click();
+}
+
 /** Rabisca no quadro da assinatura. */
 export async function draw(page: Page): Promise<void> {
     const board = page.getByLabel('Desenhe sua assinatura');

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { CPF, DESKTOP, PHONE, draw, expect, sendEnvelope, signButton, test } from './support';
+import { CPF, DESKTOP, PHONE, draw, expect, sendEnvelope, test, startSigning } from './support';
 import { post } from './telas';
 
 const CONTRACT = fileURLToPath(new URL('../Fixtures/contrato-teste.pdf', import.meta.url));
@@ -35,7 +35,7 @@ for (const [size, device] of [['390 px', PHONE], ['1280 px', DESKTOP]] as const)
         await signer.getByRole('button', { name: 'Outras ações' }).click();
         const [before] = await Promise.all([signer.waitForEvent('download'), signer.getByRole('menuitem', { name: 'Baixar o documento' }).click()]);
         expect(before.suggestedFilename()).toMatch(/-original\.pdf$/);
-        await signButton(signer).click();
+        await startSigning(signer);
         await signer.getByRole('dialog').getByRole('textbox').fill(CPF);
         await signer.getByRole('button', { name: 'Continuar' }).click();
         await draw(signer);
@@ -83,6 +83,6 @@ test('documentos pedidos: a janela diz quem abre os arquivos', async ({ visit })
     await expect(page.getByRole('dialog')).toContainText('na trilha de assinaturas e no comprovante de conclusão');
     await expect(page.getByRole('dialog')).toContainText('que só o remetente e os administradores da conta dele abrem');
     await page.getByRole('dialog').getByRole('button', { name: 'Fechar' }).last().click();
-    await signButton(page).click();
+    await startSigning(page);
     await expect(page.getByRole('dialog')).toContainText('só o remetente e os administradores da conta dele abrem os arquivos');
 });

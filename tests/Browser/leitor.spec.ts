@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { DESKTOP, PHONE, expect, ink, sendEnvelope, signButton, test } from './support';
+import { DESKTOP, PHONE, expect, ink, sendEnvelope, signButton, test, agree, startSigning } from './support';
 
 const A4 = [595, 842];
 const A4_LANDSCAPE = [842, 595];
@@ -130,11 +130,11 @@ test.describe('o que não aparece não se assina', () => {
     test.use({ expectedErrors: /Failed to (load|fetch)|O leitor de PDF não carregou|Warning: (#get(Wasm|Js)Instance|Unable to decode image|getOperatorList - ignoring XObject|Dependent image)/ });
 
     const sign = async (page: Page) => {
-        await signButton(page).click();
+        await startSigning(page);
         await expect(page.getByRole('dialog', { name: 'Confirmar assinatura' })).toBeVisible();
     };
     const refuse = async (page: Page) => {
-        await signButton(page).click();
+        await startSigning(page);
         await expect(page.getByText('Selecione Tentar de novo antes de assinar.')).toBeVisible();
         await expect(page.getByRole('dialog')).toHaveCount(0);
     };
@@ -186,6 +186,7 @@ test.describe('o que não aparece não se assina', () => {
         await expect(page.locator('[data-page] canvas').first()).toBeVisible();
         await expect(signButton(page)).toBeDisabled();
         release();
+        await agree(page);
         await expect(signButton(page)).toBeEnabled();
         await sign(page);
     });

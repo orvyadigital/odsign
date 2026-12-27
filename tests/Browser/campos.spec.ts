@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { DESKTOP, PHONE, expect, sendEnvelope, test } from './support';
+import { DESKTOP, agree, PHONE, expect, sendEnvelope, test } from './support';
 
 // O navegador escreve no console o valor recusado (422) e o pedido que falha sem internet.
 test.use({ expectedErrors: /Failed to load resource/ });
@@ -12,6 +12,7 @@ test('campo recusado: continua pendente e marcado, e Assinar volta a ele', async
     const [link] = await sendEnvelope({ people: [{}, {}], fields: [number, { ...number, y: 340, required: false, label: 'Desconto' }] });
     const page = await visit(DESKTOP);
     await page.goto(link);
+    await agree(page);
     const [value, discount] = [page.getByRole('textbox', { name: 'Valor' }), page.getByRole('textbox', { name: 'Desconto' })];
     await value.fill('doze');
     await header(page).click();
@@ -38,6 +39,7 @@ test('campo preenchido sem internet: vai de novo ao selecionar Assinar', async (
     const [link] = await sendEnvelope({ people: [{}, {}], fields: [number] });
     const page = await visit(DESKTOP);
     await page.goto(link);
+    await agree(page);
     const value = page.getByRole('textbox', { name: 'Valor' });
     await expect(value).toBeVisible();
     await page.context().setOffline(true);
@@ -68,6 +70,7 @@ test('sessão vencida no meio do preenchimento: depois do código, o que foi dig
     await expect(page.getByRole('heading', { name: 'Código de acesso' })).toBeVisible();
     await unlock();
     await expect(note).toHaveValue('Entregar até sexta');
+    await agree(page);
     await header(page).click();
     await expect(confirm(page)).toBeVisible();
     await page.reload();
@@ -95,6 +98,7 @@ test('assinatura adotada com a internet lenta: a tela e o que fica guardado dize
     });
     const page = await visit(DESKTOP);
     await page.goto(link);
+    await agree(page);
     // Cada pedido demora, e o primeiro da observação cai.
     let dropped = false;
     await page.route(/\/campos\/\d+$/, async (route) => {
@@ -126,6 +130,7 @@ test('código de acesso num envelope com campos: eles aparecem depois do código
     await page.getByRole('textbox', { name: 'Código' }).fill('casa123');
     await page.getByRole('button', { name: 'Validar' }).click();
     const address = page.getByRole('textbox', { name: 'Endereço' });
+    await agree(page);
     await address.fill('Rua das Flores, 10');
     await header(page).click();
     await confirm(page).click();

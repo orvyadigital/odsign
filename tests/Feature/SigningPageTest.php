@@ -6,8 +6,10 @@ use App\Models\Account;
 use App\Models\Envelope;
 use App\Models\Recipient;
 use App\Models\User;
+use App\Models\WhatsappSubscriber;
 use App\Services\Notifications\EnvelopeAlerts;
 use App\Services\SigningService;
+use App\Support\LegalInfo;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -63,6 +65,23 @@ class SigningPageTest extends TestCase
     }
 
     /** A recusa encerra o envelope de todos: só de quem assina, aprova ou testemunha. */
+    public function test_the_trail_says_what_the_person_accepted(): void
+    {
+        [$env, [$ana, $bruno]] = $this->envelope($this->person('Ana', 'ana@example.com'), $this->person('Bruno', 'bruno@example.com'));
+        $said = fn (string $name) => $env->auditEvents()->where('action', 'consented')->where('description', 'like', "{$name} %")->pluck('description')->all();
+
+        // A caixa marcada: o termo e a Política, com a versão em vigor. De novo, não repete.
+        $this->post(route('signing.consent', $ana), ['accepted' => true])->assertSessionHasNoErrors();
+        $this->post(route('signing.consent', $ana), ['accepted' => true]);
+        $this->assertSame(['Ana aceitou o termo de uso de assinatura eletrônica e a Política de privacidade (versão '.LegalInfo::VERSION.')'], $said('Ana'));
+
+        // A página aberta antes da caixa, ou sem o endereço da Política: só o que foi mostrado.
+        $this->post(route('signing.consent', $bruno))->assertSessionHasNoErrors();
+        $this->assertSame(['Bruno aceitou o termo de uso de assinatura eletrônica'], $said('Bruno'));
+        // Aceitar para assinar não põe ninguém na lista das novidades.
+        $this->assertSame(0, WhatsappSubscriber::count());
+    }
+
     public function test_who_only_views_or_gets_a_copy_cannot_decline(): void
     {
         [$env, [$viewer, $copy, $approver]] = $this->envelope(

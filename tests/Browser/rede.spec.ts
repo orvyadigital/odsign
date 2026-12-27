@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { CPF, PHONE, draw, expect, sendEnvelope, signButton, test, type Person } from './support';
+import { CPF, PHONE, draw, expect, sendEnvelope, signButton, test, type Person, agree, startSigning } from './support';
 
 // O navegador escreve no console todo pedido que falha; aqui eles falham de propósito.
 test.use({ expectedErrors: /Failed to (load resource|fetch)|Unexpected server response/ });
@@ -9,6 +9,7 @@ const open = async (visit: () => Promise<Page>, ...people: Person[]) => {
     const [link] = await sendEnvelope({ people });
     const page = await visit();
     await page.goto(link);
+    await agree(page);
     await expect(signButton(page)).toBeEnabled();
     return page;
 };
@@ -20,10 +21,10 @@ test('sem internet: cada passo diz o que houve, e a assinatura segue quando a co
     const offline = page.getByText('Sem conexão. Confira a internet e tente de novo.');
 
     await context.setOffline(true);
-    await signButton(page).click();
+    await startSigning(page);
     await expect(offline).toBeVisible();
     await context.setOffline(false);
-    await signButton(page).click();
+    await startSigning(page);
 
     await dialog(page).getByRole('textbox').fill(CPF);
     await context.setOffline(true);
@@ -37,7 +38,7 @@ test('sem internet: cada passo diz o que houve, e a assinatura segue quando a co
 
 test('confirmar sem internet: a página diz que a assinatura não foi registrada', async ({ visit }) => {
     const page = await open(() => visit(PHONE), {}, {});
-    await signButton(page).click();
+    await startSigning(page);
     await expect(confirm(page)).toBeVisible();
     await page.context().setOffline(true);
     await confirm(page).click();
@@ -49,7 +50,7 @@ test('confirmar sem internet: a página diz que a assinatura não foi registrada
 
 test('a resposta da assinatura se perdeu: a página confere e mostra que ela foi registrada', async ({ visit }) => {
     const page = await open(() => visit(PHONE), {}, {});
-    await signButton(page).click();
+    await startSigning(page);
     let checks = 0;
     await page.route('**/concluir', async (route) => {
         await route.fetch({ maxRedirects: 0 });
@@ -66,7 +67,7 @@ test('a resposta da assinatura se perdeu: a página confere e mostra que ela foi
 
 test('a assinatura não chegou ao servidor: a página confere e pede para tentar de novo', async ({ visit }) => {
     const page = await open(() => visit(PHONE), {});
-    await signButton(page).click();
+    await startSigning(page);
     await page.route('**/concluir', (route) => route.abort('connectionreset'), { times: 1 });
     await confirm(page).click();
     await expect(page.getByText('A conexão caiu e a sua assinatura ainda não foi registrada. Tente de novo.')).toBeVisible();
@@ -80,9 +81,9 @@ for (const [who, status] of [['o app', 429], ['quem fica antes do app', 502]] as
         await page.route('**/cpf', (route) => route.fulfill({ status, contentType: 'text/html', body: '<h1>Bad gateway</h1>' }), { times: 1 });
         await page.route('**/consentimento', (route) => route.fulfill({ status, contentType: 'text/html', body: '<h1>Bad gateway</h1>' }), { times: 1 });
         const message = status === 429 ? 'Muitas tentativas. Aguarde um minuto e tente de novo.' : 'O servidor não respondeu. Tente de novo em instantes.';
-        await signButton(page).click();
+        await startSigning(page);
         await expect(page.getByText(message)).toBeVisible();
-        await signButton(page).click();
+        await startSigning(page);
         await dialog(page).getByRole('textbox').fill(CPF);
         await dialog(page).getByRole('button', { name: 'Continuar' }).click();
         await expect(dialog(page).getByText(message)).toBeVisible();
@@ -96,6 +97,7 @@ test.describe('sessão vencida num documento com código de acesso', () => {
     const enter = async (page: Page) => {
         await code(page).fill('casa123');
         await page.getByRole('button', { name: 'Validar' }).click();
+        await agree(page);
         await expect(signButton(page)).toBeEnabled();
     };
     const start = async (visit: () => Promise<Page>, person: Person) => {
@@ -103,7 +105,7 @@ test.describe('sessão vencida num documento com código de acesso', () => {
         const page = await visit();
         await page.goto(link);
         await enter(page);
-        await signButton(page).click();
+        await startSigning(page);
         return page;
     };
     /** As janelas fecham, e a tela do código volta com o campo vazio. */
@@ -140,6 +142,7 @@ test.describe('sessão vencida num documento com código de acesso', () => {
         await page.context().clearCookies();
         await retry.click();
         await asksAgain(page);
+        await agree(page);
         await expect(signButton(page)).toBeEnabled();
     });
     test('na confirmação', async ({ visit }) => {

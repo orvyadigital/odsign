@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { DESKTOP, PHONE, draw, expect, sendEnvelope, signButton, test } from './support';
+import { DESKTOP, PHONE, draw, expect, sendEnvelope, test, startSigning } from './support';
 import { sideways } from './telas';
 
 // O navegador escreve no console o pedido que falha sem internet.
@@ -30,7 +30,7 @@ test('desenho de outra visita: a pessoa vê a assinatura guardada antes de assin
     const [link] = await sendEnvelope({ people: [{ auth_method: 'signature' }, {}] });
     const before = await visit(PHONE);
     await before.goto(link);
-    await signButton(before).click();
+    await startSigning(before);
     await draw(before);
     // O desenho é guardado, e a pessoa fecha a página antes de concluir.
     await before.route('**/concluir', () => {});
@@ -41,7 +41,7 @@ test('desenho de outra visita: a pessoa vê a assinatura guardada antes de assin
     const sent: string[] = [];
     page.on('request', (r) => r.method() === 'POST' && sent.push(r.url().split('/').pop()!));
     await page.goto(link);
-    await signButton(page).click();
+    await startSigning(page);
     await expect(dialog(page).getByRole('img', { name: 'Sua assinatura' })).toBeVisible();
     expect(sent).not.toContain('concluir');
     await dialog(page).getByRole('button', { name: 'Desenhar de novo' }).click();
@@ -55,7 +55,7 @@ test('desenho de outra visita: usar o que já estava guardado', async ({ visit }
     const [link] = await sendEnvelope({ people: [{ auth_method: 'signature' }, {}] });
     const before = await visit(PHONE);
     await before.goto(link);
-    await signButton(before).click();
+    await startSigning(before);
     await draw(before);
     await before.route('**/concluir', () => {});
     await dialog(before).getByRole('button', { name: 'Assinar', exact: true }).click();
@@ -63,7 +63,7 @@ test('desenho de outra visita: usar o que já estava guardado', async ({ visit }
 
     const page = await visit(PHONE);
     await page.goto(link);
-    await signButton(page).click();
+    await startSigning(page);
     await dialog(page).getByRole('button', { name: 'Assinar', exact: true }).click();
     await expect(done(page)).toBeVisible();
 });
@@ -74,7 +74,7 @@ for (const [screen, where] of [[PHONE, 'celular'], [DESKTOP, 'computador']] as c
         const [link] = await sendEnvelope({ people: [{ name, auth_method: 'signature' }, {}] });
         const page = await visit(screen);
         await page.goto(link);
-        await signButton(page).click();
+        await startSigning(page);
         await expect(dialog(page).getByText(`No documento, seu nome sai como ${name}. Se estiver errado, peça a quem enviou para corrigir.`)).toBeVisible();
         await expect(dialog(page).getByRole('textbox')).toHaveCount(0);
         expect(await sideways(page)).toBe(0);
@@ -87,7 +87,7 @@ test('sem internet na hora de assinar: o desenho fica no quadro e segue quando a
     const [link] = await sendEnvelope({ people: [{ auth_method: 'signature' }, {}] });
     const page = await visit(PHONE);
     await page.goto(link);
-    await signButton(page).click();
+    await startSigning(page);
     await draw(page);
     await page.context().setOffline(true);
     await dialog(page).getByRole('button', { name: 'Assinar', exact: true }).click();
@@ -101,7 +101,7 @@ test('fotos de outra visita: a janela mostra o que foi aceito antes de concluir'
     const [link] = await sendEnvelope({ people: [{ auth_method: 'document' }, {}], photos: ['front', 'back'] });
     const page = await visit(PHONE);
     await page.goto(link);
-    await signButton(page).click();
+    await startSigning(page);
     await expect(page.getByRole('heading', { name: 'Documento reconhecido' })).toBeVisible();
     await page.getByRole('button', { name: 'Concluir assinatura' }).click();
     await expect(done(page)).toBeVisible();
@@ -111,7 +111,7 @@ test('girar o celular com o quadro aberto: o traço continua embaixo do dedo, e 
     const [link] = await sendEnvelope({ people: [{ auth_method: 'signature' }, {}] });
     const page = await visit(PHONE);
     await page.goto(link);
-    await signButton(page).click();
+    await startSigning(page);
     await expect(board(page)).toBeVisible();
     await page.setViewportSize({ width: 844, height: 390 });
     await board(page).scrollIntoViewIfNeeded();
@@ -138,7 +138,7 @@ test('rubrica: a prévia é a que sai na margem do documento, em três linhas e 
     const [link] = await sendEnvelope({ people: [{ name: 'Maria da Silva Souza', initials: true }, {}] });
     const page = await visit(PHONE);
     await page.goto(link);
-    await signButton(page).click();
+    await startSigning(page);
     const note = dialog(page).getByText('Seu nome, o ID da assinatura e a data vão na margem lateral das 2 páginas').locator('..').locator('div');
     const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo' }).format(new Date());
     await expect(note.locator('p')).toHaveText(['Maria', 'ID ••••••...', date]);

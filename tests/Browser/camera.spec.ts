@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { DESKTOP, PHONE, expect, sendEnvelope, signButton, test } from './support';
+import { DESKTOP, PHONE, expect, sendEnvelope, test, startSigning } from './support';
 import { sideways } from './telas';
 
 // O navegador escreve no console o pedido que falha; na consulta do Continuar no celular, ele falha de propósito.
@@ -52,7 +52,7 @@ const again = (page: Page) => page.getByRole('button', { name: 'Tentar de novo' 
 async function start(page: Page, method: 'document' | 'selfie', sent?: string): Promise<string> {
     const link = sent ?? (await sendEnvelope({ people: [{ auth_method: method }] }))[0];
     await page.goto(link);
-    await signButton(page).click();
+    await startSigning(page);
     return link;
 }
 async function openCamera(page: Page, method: 'document' | 'selfie', scene: Scene): Promise<void> {

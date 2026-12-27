@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { DESKTOP, PHONE, draw, expect, sendEnvelope, signButton, test } from './support';
+import { DESKTOP, PHONE, draw, expect, sendEnvelope, signButton, test, startSigning } from './support';
 import { enter, newEnvelope, newOwner, sideways } from './telas';
 
 /** Ler, preencher e entrar em qualquer aparelho, com o dedo, o teclado ou o leitor de tela. */
@@ -70,7 +70,7 @@ for (const [screen, name] of [[PHONE, 'celular'], [DESKTOP, 'computador']] as co
             await expect(items).toHaveText([...texts]);
         }
         await page.goto(viewer);
-        await page.getByRole('button', { name: 'termo de uso' }).first().click();
+        await page.getByRole('button', { name: /^termo de uso/ }).first().click();
         await expect(page.getByRole('dialog')).toContainText('Você pode solicitar uma cópia em papel ao remetente.');
         expect(await sideways(page)).toBe(0);
     });
@@ -83,7 +83,7 @@ test('campos no celular: a folga em volta vale como toque, e a rubrica pequena f
     });
     const page = await visit(PHONE);
     await page.goto(link);
-    const [city, read] = [page.getByRole('textbox', { name: 'Cidade' }), page.getByRole('checkbox', { name: 'Li' })];
+    const [city, read] = [page.getByRole('textbox', { name: 'Cidade' }), page.getByRole('checkbox', { name: 'Li', exact: true })];
     await city.scrollIntoViewIfNeeded();
     await expect(page.getByRole('button', { name: 'Rubricar aqui' })).toHaveText('');
     // A borda de baixo da Cidade continua dela, mesmo dentro da folga da caixa.
@@ -100,7 +100,7 @@ test('quadro da assinatura: o pedido para desenhar some quando a pessoa desenha'
     const [link] = await sendEnvelope({ people: [{ auth_method: 'signature' }, {}] });
     const page = await visit(PHONE);
     await page.goto(link);
-    await signButton(page).click();
+    await startSigning(page);
     await expect(board(page)).toBeVisible();
     await page.getByRole('dialog').getByRole('button', { name: 'Assinar', exact: true }).click();
     const ask = page.getByText('Desenhe sua assinatura no quadro.', { exact: true });

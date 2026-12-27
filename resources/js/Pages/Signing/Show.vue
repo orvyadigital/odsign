@@ -11,6 +11,7 @@ import SelfieCapture from '@/Components/Signing/SelfieCapture.vue';
 import TaxIdDialog from '@/Components/Signing/TaxIdDialog.vue';
 import SignerRequests from '@/Components/Signing/SignerRequests.vue';
 import NewsInvite from '@/Components/Signing/NewsInvite.vue';
+import TermAgreement from '@/Components/Signing/TermAgreement.vue';
 import InitialsNote from '@/Components/Signing/InitialsNote.vue';
 import RestartButton, { RESTART } from '@/Components/Signing/RestartButton.vue';
 import SenderMessage from '@/Components/Signing/SenderMessage.vue';
@@ -107,20 +108,25 @@ const fields = ref<FieldInfo[]>(props.fields.map((f) => ({ ...f })));
 /** Documento fechado até informar o código de acesso e/ou o código pelo celular (WhatsApp ou SMS). */
 const locked = computed(() => props.needsCode || !!props.needsWhatsApp || !!props.needsSms);
 /**
- * Termo de uso de assinatura eletrônica: aceito ao selecionar Assinar (ou ao enviar os documentos pedidos), como diz a
- * frase ao lado do botão; o termo inteiro abre pelo link, só para leitura. Antes era uma janela com caixa de concordar
- * logo ao abrir o link, antes do documento.
+ * Termo de uso de assinatura eletrônica e Política de privacidade: aceitos numa caixa só, que libera o Assinar (26/12/2026;
+ * antes, bastava selecionar o botão). Também vêm antes de enviar os documentos pedidos e de adotar a assinatura num campo.
  */
 const consented = ref(!props.needsConsent);
 watch(
     () => props.needsConsent,
-    (v) => (consented.value = !v),
+    (v) => {
+        consented.value = !v;
+        agreed.value = false;
+    },
 );
+/** A caixa marcada; o aceite vai ao servidor na primeira ação que depende dele. */
+const agreed = ref(false);
 const termOpen = ref(false);
 const consenting = ref(false);
 function ensureConsent(then: () => void) {
     if (consented.value) return then();
-    router.post(route('signing.consent', props.token), {}, {
+    if (!agreed.value) return askAgreement();
+    router.post(route('signing.consent', props.token), { accepted: true }, {
         preserveScroll: true,
         preserveState: true,
         onStart: () => (consenting.value = true),
@@ -129,6 +135,17 @@ function ensureConsent(then: () => void) {
             consented.value = true;
             then();
         },
+    });
+}
+/** Falta marcar a caixa: ela vem para a vista, com o foco. */
+function askAgreement() {
+    requestsFromNotice.value = false;
+    if (ready.value) started.value = true;
+    toast(`Antes de continuar, marque que você aceita o termo${props.legal?.privacy_url ? ' e a Política de privacidade' : ''}.`, 'error');
+    void nextTick(() => {
+        const box = document.querySelector<HTMLElement>('[data-agreement] input');
+        if (!barVisible.value) scrollToElement(box, 'center');
+        box?.focus({ preventScroll: true });
     });
 }
 // Começar de novo, só nos links de teste: o servidor apaga a rodada e a página volta como na primeira visita.
@@ -549,6 +566,8 @@ const pending = computed(() => fields.value.filter((f) => unsaved.has(f.id!) || 
 const ready = computed(() => pending.value.length === 0);
 /** Barra "Pronto para assinar?" no rodapé (com ela, no celular, o botão do cabeçalho some). */
 const barVisible = computed(() => ready.value && (started.value || !hasFields.value) && !locked.value && !doneInfo.value);
+/** Com a caixa à vista ao lado do botão, ele só libera depois de ela ser marcada. */
+const mustAgree = computed(() => barVisible.value && !consented.value && !agreed.value);
 /** Envelope com campos no documento: o botão flutuante que leva ao próximo campo, até a barra de baixo entrar. */
 const guideVisible = computed(() => hasFields.value && opened.value === 'ready' && (!ready.value || !started.value) && !locked.value && !doneInfo.value);
 /**
@@ -615,7 +634,7 @@ async function guide() {
 }
 function clickSignature(f: FieldInfo) {
     if (filled(f) && !hasSignature.value) return;
-    adoptOpen.value = true; // também permite trocar a assinatura já adotada
+    ensureConsent(() => (adoptOpen.value = true)); // também permite trocar a assinatura já adotada
 }
 async function adopt() {
     if (adopting.value) return;
@@ -662,7 +681,7 @@ watch(locked, (now) => {
 /** Assinar/Concluir: campos pendentes primeiro (envelopes antigos); depois, a forma de autenticação escolhida pelo remetente. */
 function finish() {
     if (!ready.value) return goNext();
-    // O termo de uso é aceito ao selecionar Assinar (a frase fica ao lado do botão); depois seguem os passos.
+    // O aceite do termo e da Política (a caixa ao lado do botão) é registrado primeiro; depois seguem os passos.
     if (!consented.value) return ensureConsent(() => finish());
     // Documentos pedidos pelo remetente: os obrigatórios antes de tudo, numa janela que segue para a assinatura.
     if (missingRequests.value.length) return openRequests(true);
@@ -838,6 +857,7 @@ const captureConfirm = computed(() => (initialsPending.value || (props.signAs &&
                     :variant="ready ? 'primary' : 'secondary'"
                     :class="{ 'max-sm:hidden': barVisible }"
                     :loading="signBusy"
+                    :disabled="mustAgree"
                     @click="sign"
                     >{{ actionLabel }}</UiButton
                 >
@@ -922,10 +942,8 @@ const captureConfirm = computed(() => (initialsPending.value || (props.signAs &&
                         <template v-if="envelope.expires_at"><span aria-hidden="true">·</span><span>Expira em {{ formatDate(envelope.expires_at, false) }}</span></template>
                     </p>
                     <SenderMessage v-if="envelope.message" :text="envelope.message" />
-                    <!-- Com a barra de baixo à vista, a frase do termo fica só lá, ao lado do botão -->
-                    <p v-if="!consented && !barVisible" class="mt-3 text-xs text-on-surface-variant">
-                        Ao continuar, você aceita o <button type="button" class="ods-hit text-accent-600 underline" @click="termOpen = true">termo de uso de assinatura eletrônica</button>.
-                    </p>
+                    <!-- Com a barra de baixo à vista, a caixa do termo fica só lá, ao lado do botão -->
+                    <TermAgreement v-if="!consented && !barVisible" v-model="agreed" class="mt-3" :privacy-url="legal?.privacy_url" @term="termOpen = true" />
                     <!-- Documentos pedidos: enviados na janela que abre ao assinar (ou já aqui, por quem preferir) -->
                     <div v-if="requests.length" class="mt-3 flex items-start gap-2 border-t border-outline-variant pt-3 text-sm">
                         <FilePlus2 v-if="missingRequests.length" :size="18" class="mt-px shrink-0 text-accent-600" aria-hidden="true" />
@@ -1042,16 +1060,14 @@ const captureConfirm = computed(() => (initialsPending.value || (props.signAs &&
                         <div class="min-w-0">
                             <h2 class="text-xl font-semibold max-sm:hidden">{{ opened === 'failed' ? 'Falta abrir o documento' : readyTitle }}</h2>
                             <p class="text-sm text-on-surface-variant sm:mt-0.5 sm:text-base">{{ opened === 'failed' ? `Parte do documento não apareceu. Selecione Tentar de novo na página para ler tudo antes de ${actionLabel.toLowerCase()}.` : stepsText }}</p>
-                            <p v-if="!consented" class="mt-1 text-xs text-on-surface-variant">
-                                Ao selecionar {{ actionLabel }}, você aceita o <button type="button" class="ods-hit text-accent-600 underline" @click="termOpen = true">termo de uso</button>.
-                            </p>
+                            <TermAgreement v-if="!consented" v-model="agreed" class="mt-3" :privacy-url="legal?.privacy_url" @term="termOpen = true" />
                             <p v-if="taxIdNow?.value" class="mt-1 text-sm text-on-surface-variant">
                                 {{ taxIdLabel }} <b class="font-medium text-on-surface tabular-nums">{{ taxIdNow.value }}</b> ·
                                 <UiButton variant="link" :aria-label="`Alterar o ${taxIdLabel}`" @click="changeTaxId">Alterar</UiButton>
                             </p>
                         </div>
                     </div>
-                    <UiButton variant="primary" size="lg" class="w-full shrink-0 sm:w-auto sm:min-w-40" :loading="signBusy" @click="sign">{{ actionLabel }}</UiButton>
+                    <UiButton variant="primary" size="lg" class="w-full shrink-0 sm:w-auto sm:min-w-40" :loading="signBusy" :disabled="mustAgree" @click="sign">{{ actionLabel }}</UiButton>
                 </div>
             </div>
         </main>
@@ -1082,7 +1098,7 @@ const captureConfirm = computed(() => (initialsPending.value || (props.signAs &&
                 </p>
                 <div class="pointer-events-none sticky bottom-0 -mx-4 h-8 bg-gradient-to-t from-surface to-transparent" aria-hidden="true" />
             </div>
-            <p class="mt-4 text-xs text-on-surface-variant">O termo vale quando você seleciona {{ actionLabel }} (ou envia os documentos pedidos), e o aceite fica registrado na trilha de assinaturas.</p>
+            <p class="mt-4 text-xs text-on-surface-variant">Para aceitar, marque a caixa na página. O aceite fica registrado na trilha de assinaturas quando você continua.</p>
             <template #footer><UiButton variant="primary" @click="termOpen = false">Fechar</UiButton></template>
         </UiModal>
 

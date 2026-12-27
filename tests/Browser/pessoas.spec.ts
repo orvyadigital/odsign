@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { CPF, DESKTOP, PHONE, draw, expect, sendEnvelope, signButton, test } from './support';
+import { CPF, DESKTOP, PHONE, draw, expect, sendEnvelope, test, startSigning } from './support';
 
 /** Com 10 e com 50 pessoas, o mesmo que com uma: todas aparecem, e o documento conclui, é baixado e confere. */
 
@@ -19,7 +19,7 @@ for (const count of [10, 50]) {
             const signer = await visit({ ...device, acceptDownloads: true });
             await signer.goto(links[i]);
             await expect(signer.locator('[data-page] canvas').first()).toBeVisible();
-            await signButton(signer).click();
+            await startSigning(signer);
             await signer.getByRole('dialog').getByRole('textbox').fill(CPF);
             await signer.getByRole('button', { name: 'Continuar' }).click();
             await draw(signer);
