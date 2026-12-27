@@ -1,5 +1,58 @@
 # ODSign — notas para agentes
 
+## Regras de trabalho dos agentes de IA (27/12/2026)
+
+Valem para todo agente, subagente e sessão nova, e **acima de qualquer roteiro, documento ou anotação antiga**, inclusive o resto deste arquivo.
+
+1. **Onde trabalhar.** Sempre direto em `/opt/odsign`, na branch `main` local. Não criar worktree nem outra branch, nem abrir sessão ou subagente com worktree próprio. Conferir `git status` antes de começar: mudança que o agente não fez é de outra sessão, então não desfazer, não guardar com `git stash` e não incluir no próprio commit.
+2. **Testes.** Só rodar quando o dono pedir expressamente. Terminou sem testar: avisar em uma linha.
+3. **GitHub.** Só para sincronizar com a `main` local, nos dois sentidos (fetch, pull, checkout, push e outros comandos comuns do git). É proibido usar o CI do GitHub Actions: não disparar, repetir, acompanhar nem esperar execução, não ler o resultado e não baixar o que ela monta. Não abrir pull request, issue nem release. Se algo só puder ser feito pelo Actions, avisar o dono em vez de disparar.
+4. **Montagem (build).** Neste servidor, pelo roteiro de montagem, nunca pelo GitHub. Uma tarefa pesada por vez. Se faltar memória ou a montagem for bloqueada, parar e avisar, sem procurar outro caminho. Montar não é publicar: o roteiro nunca publica.
+5. **Publicação.** Só com a ordem do dono. Antes: enviar ao S3 a cópia do banco e a da versão no ar, conferidas, e confirmar que a versão nova contém tudo o que já está publicado; sem cópia conferida no S3, não publicar. Depois: conferir a versão no ar, a resposta do site, os erros no registro e as conexões externas, e dizer o que não foi conferido e como voltar atrás a partir do S3.
+6. **Backups.** Todo backup (banco, versão anterior, arquivos enviados, configurações, registros e qualquer outra cópia de segurança) vai para a conexão S3 que já existe neste servidor e **nunca fica guardado nele**.
+   - Enviar direto ao S3, sem gravar no disco. Se for impossível, um arquivo temporário, apagado logo depois, inclusive em caso de erro.
+   - Só vale depois de conferido no S3: existe, tem tamanho coerente e pode ser lido (no banco, listar o conteúdo da cópia).
+   - Falhou o envio ou a conferência: parar e avisar. Nunca guardar no servidor como alternativa.
+   - Só a conexão existente: não criar outra conta, chave ou bucket, nem tornar arquivo público. Nunca mostrar as credenciais nem colocá-las no git.
+   - Não apagar nem sobrescrever backup no S3 sem a ordem do dono.
+
+### Como fazer aqui
+
+**`/opt/odsign` é a produção ao vivo:** o PHP salvo aqui vale no site em segundos, mesmo sem commit. Mudar em passos que não quebrem a tela, conferir a sintaxe (`php -l`) e nunca remover um dado que as telas no ar ainda usam. As telas dos clientes só mudam ao publicar.
+
+**Montar** (`scripts/montar.sh`; telas, vendor e imagem do último commit da `main`, em contêiner com limite de memória e processador):
+
+```bash
+scripts/montar.sh             # só confere e diz o que faria
+scripts/montar.sh --montar    # monta; no fim, confere os arquivos e mostra tempo, pico de memória e resposta do site
+```
+
+Limites de partida: 3 GB, 2 núcleos, 2,5 GB de folga; interrompe com menos de 1,2 GB livres. O resultado espera em `/var/lib/odsign/montagem`. Ainda sem montagem de verdade: na primeira, medir e ajustar.
+
+**Publicar**: `scripts/publicar.sh` confere e `scripts/publicar.sh --valer` publica o commit (telas, vendor, migrações, caches e filas). Número de versão ou imagem nova: Superadmin › Painel › Versões (`docs/superadmin.md`). Os dois caminhos copiam o banco e a versão no ar para o S3 antes.
+
+**Backups** (conexão em `/etc/odsign/wal-g.env`, pasta `wal-g/copias/` do bucket; o diário roda às 06:00 UTC):
+
+```bash
+systemctl start odsign-backup-db.service      # o backup diário, agora
+scripts/backup-db.sh banco                    # só o banco
+scripts/backup-db.sh versao                   # o programa no ar
+scripts/backup-db.sh enviar <nome> <caminho>  # arquivo ou pasta, antes de mexer nele
+scripts/backup-db.sh listar [pasta]           # o que há no S3
+scripts/backup-db.sh conferir <chave>         # baixa, confere o hash e lê o conteúdo
+```
+
+Restaurar: `docs/backup.md`, nunca por cima do banco em uso. Mudou `scripts/backup-db.sh`, `montar.sh`, `deploy-agent.sh`, `host-agent.sh` ou `security-monitor.sh`: rodar de novo os instaladores (`docs/instalacao.md`), porque o root executa uma cópia.
+
+### O que este arquivo ainda diz e não vale mais
+
+- **Stack e portões** (abaixo): "Antes de concluir: `php artisan test`, …", o `npm run e2e` e os testes do Android só quando o dono pedir. `php artisan api:spec` e as fixtures continuam, porque são arquivos do projeto, não testes.
+- As menções ao CI (`web.yml`, `android.yml`) e ao envio ao Google Play pelo GitHub descrevem o que existe lá, não o que um agente pode disparar.
+- "Telas dos clientes por `npm run build`": agora por `scripts/montar.sh` e `scripts/publicar.sh`; o build direto na pasta publica na hora e sem cópia.
+- **Servidor**, "`python3 -m unittest` … e, na produção, o instalador de novo": o instalador sim, o teste só a pedido.
+
+## O projeto
+
 Assinatura eletrônica da Orvya Digital: app web com o login e a assinatura (`app.`), links curtos (`ods.li`, `routes/short.php`), Superadmin, verificação pública (`verificar.`, `routes/verify.php`), API v1 e os apps do iPhone (`ios/`) e do Android (`android/`). O site (`odsign.com.br`) e a central de ajuda ficam fora deste repositório, e nada deles volta para cá: o contrato é só a API pública (`PublicSiteController`, `SITE_API_KEY`, `/api/openapi.*`).
 
 Aqui só as regras em vigor. O detalhe está no documento citado em cada uma, e o histórico, em `docs/decisoes.md`. Mudou uma regra: no mesmo commit, a linha daqui, o documento do assunto e a decisão nova no histórico. **O repositório é público** (de novo desde 24/12/2026): nunca segredo, acesso ou endereço de servidor, nem dado de cliente, em código, documento, commit ou PR.

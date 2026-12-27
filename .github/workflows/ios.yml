@@ -1,6 +1,7 @@
 # App do iPhone (ios/, docs/modulos/app-ios.md).
 #
-# - Núcleo (ODSignCore) no Linux: a cada push ou pull request que mexe em ios/ (minutos de Linux, baratos).
+# - Núcleo (ODSignCore) no Linux: a cada pull request que mexe em ios/ (no push para a main, não: CLAUDE.md, Regras
+#   de trabalho).
 # - App no simulador (macOS): testes de unidade e de interface e as capturas da App Store. Só quando disparado à mão
 #   (Actions › iOS › Run workflow) ou por uma tag ios-v*: o minuto de macOS custa cerca de 10 vezes o de Linux.
 #   "capturas" refaz só as da loja, nos dois tamanhos, quando os testes já passaram.
@@ -18,8 +19,6 @@ name: iOS
 
 on:
   push:
-    branches: [main]
-    paths: ['ios/**', '.github/workflows/ios.yml']
     tags: ['ios-v*']
   pull_request:
     paths: ['ios/**', '.github/workflows/ios.yml']

@@ -15,10 +15,11 @@ set -uo pipefail
 # Instalado fora do checkout (/usr/local/lib/odsign, cópia do root): o caminho do projeto vem da unidade do systemd.
 ROOT="${ODSIGN_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 LOCKS="${ODSIGN_LOCK_DIR:-/run/lock/odsign}"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" # backup-db.sh fica ao lado, no checkout e na cópia instalada
 DIR="$ROOT/storage/app/host"
 REQ="$DIR/requests"
 ST="$DIR/status"
-# Cópias de /etc antes de cada mudança: fora do storage/ (que o app altera), para a restauração não usar um arquivo trocado.
+# Cópias de /etc antes de cada mudança, só até ela terminar (a que fica é a do S3): fora do storage/ (que o app altera), para a restauração não usar um arquivo trocado.
 BK="${HOST_AGENT_BACKUP:-/var/lib/odsign/host-backup}"
 ETC="${HOST_AGENT_ETC:-/etc}"
 DRY="${HOST_AGENT_DRY_RUN:-0}"
@@ -103,6 +104,11 @@ except ValueError:
 PY
 }
 
+# A cópia de antes da mudança vai para o S3 e é conferida lá; a local serve só para desfazer uma falha e sai no fim.
+copy_to_s3() {
+    run "$HERE/backup-db.sh" enviar "host-$ID" "$BK/$ID" || { echo "Sem a cópia no S3, a mudança não foi feita."; return 1; }
+}
+
 op_hostname() { # op_hostname <fqdn-ou-nome>
     local fqdn="${1,,}" short tmp
     valid_hostname "$fqdn" || { echo "Nome do host inválido: $1"; return 1; }
@@ -115,6 +121,7 @@ op_hostname() { # op_hostname <fqdn-ou-nome>
     step "Backup de $ETC/hostname e $ETC/hosts em $BK/$ID/"
     mkdir -p "$BK/$ID"
     cp -a "$ETC/hostname" "$ETC/hosts" "$BK/$ID/" 2>/dev/null || true
+    copy_to_s3 || return 1
 
     step "Gravando $ETC/hostname: $short"
     tmp="$(mktemp)"; printf '%s\n' "$short" > "$tmp"; write_in_place "$ETC/hostname" "$tmp"; rm -f "$tmp"
@@ -144,6 +151,7 @@ op_dns() { # op_dns <servidor>...
     step "Backup de $ETC/netplan em $BK/$ID/netplan"
     mkdir -p "$BK/$ID"
     cp -a "$ETC/netplan" "$BK/$ID/netplan"
+    copy_to_s3 || return 1
 
     if [[ "$DRY" == "1" ]]; then
         put_file "$DIR/.dry-dns" "${servers[*]}"
@@ -202,6 +210,7 @@ for req in "$REQ"/*.req; do
     esac
     if [[ ${rc:-1} -eq 0 ]]; then step "Concluído." >&3; put_file "$status" success; else step "Falhou; nada mais foi alterado." >&3; put_file "$status" failed; fi
     exec 3>&-
+    rm -rf -- "${BK:?}/$ID"
     mv -f -- "$req" "$REQ/done/"
 done
 write_state

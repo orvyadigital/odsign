@@ -1,6 +1,7 @@
 # App do Android (android/, docs/modulos/app-android.md).
 #
-# - Testes do núcleo e do app (Robolectric, sem emulador) no Linux, a cada push ou pull request que mexe em android/.
+# - Testes do núcleo e do app (Robolectric, sem emulador) no Linux, a cada pull request que mexe em android/ (no push para a
+#   main, não: CLAUDE.md, Regras de trabalho).
 # - Google Play, só no disparo manual (Actions › Android › Run workflow) ou por uma tag android-v*:
 #   "interno" gera o AAB assinado e o envia aos testes internos; "producao" envia à Produção como rascunho (para conferir
 #   e enviar à análise no Play Console); "promover" leva a versão dos testes internos à Produção, sem gerar AAB, e a
@@ -14,8 +15,6 @@ name: Android
 
 on:
   push:
-    branches: [main]
-    paths: ['android/**', 'ios/ODSignCore/Tests/ODSignCoreTests/Fixtures/**', '.github/workflows/android.yml']
     tags: ['android-v*']
   pull_request:
     paths: ['android/**', 'ios/ODSignCore/Tests/ODSignCoreTests/Fixtures/**', '.github/workflows/android.yml']

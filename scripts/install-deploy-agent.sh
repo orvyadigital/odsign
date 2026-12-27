@@ -7,6 +7,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LIB=/usr/local/lib/odsign
 install -d -o root -g root -m 0755 "$LIB"
 install -o root -g root -m 0700 "$ROOT/scripts/deploy-agent.sh" "$LIB/deploy-agent.sh"
+# Usados por ele: as cópias no S3 e a montagem da imagem.
+install -o root -g root -m 0700 "$ROOT/scripts/backup-db.sh" "$LIB/backup-db.sh"
+install -o root -g root -m 0700 "$ROOT/scripts/montar.sh" "$LIB/montar.sh"
 mkdir -p "$ROOT/storage/app/deploy/requests/done" "$ROOT/storage/app/deploy/status"
 
 cat > /etc/systemd/system/odsign-deploy.service <<UNIT
@@ -20,7 +23,7 @@ Type=oneshot
 WorkingDirectory=$ROOT
 Environment=ODSIGN_ROOT=$ROOT
 ExecStart=$LIB/deploy-agent.sh
-TimeoutStartSec=1800
+TimeoutStartSec=3600
 UNIT
 
 cat > /etc/systemd/system/odsign-deploy.path <<UNIT

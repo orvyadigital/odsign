@@ -3,9 +3,11 @@
 | O quê | Onde | Como | Retenção |
 |---|---|---|---|
 | Documentos, assinaturas, PDFs finais, logotipos (bucket `odsign-s3-storage`) | `odsign-s3-bkp` | Replicação nativa do S3 (regra `documentos-para-backup`, papel IAM `odsign-s3-replicacao`): cada gravação é copiada em segundos; exclusões viram marcador de exclusão no backup | Arquivos atuais: enquanto existirem na origem. Apagados ou substituídos: 90 dias (depois de 30 dias vão para Glacier Instant Retrieval) |
-| Banco PostgreSQL (`odsign`) | `odsign-backup-db/postgresql/odsign-<data>.sql.gz` | `scripts/backup-db.sh` (pg_dump em transação única, conferido antes do envio), pelo timer diário `odsign-backup-db` às 06:00 UTC | 35 dias (ciclo de vida do bucket) |
+| Banco PostgreSQL (`odsign`) | `odsign-backup-db/wal-g/copias/banco/odsign-banco-<data>.dump` (até 27/12/2026, `postgresql/`) | `scripts/backup-db.sh` (`pg_dump` direto para o S3, baixado de volta e conferido), pelo timer diário `odsign-backup-db` às 06:00 UTC | 35 dias (ciclo de vida do bucket) |
 | Banco PostgreSQL, a qualquer momento (desde 01/12/2026) | `odsign-backup-db/wal-g/pg19` | wal-g: cada segmento do WAL vai em até 60 s (`archive_command`) e o backup base vai todo dia pelo mesmo timer | 35 dias (ciclo de vida do bucket) |
-| `.env` (contém o `APP_KEY`, que decifra as credenciais das integrações) | `odsign-backup-db/config/env-<data>` | junto com o dump do banco | 35 dias |
+| `.env` (contém o `APP_KEY`, que decifra as credenciais das integrações) e `storage/app` | `odsign-backup-db/wal-g/copias/arquivos/odsign-arquivos-<data>.tar.zst` (até 27/12/2026, `config/`) | junto com o banco | 35 dias |
+| Programa no ar (código, `vendor`, telas e imagem `odsign-php`) | `odsign-backup-db/wal-g/copias/versoes/` | `scripts/backup-db.sh versao`, antes de cada publicação | 35 dias |
+| Arquivos e pastas avulsos, antes de uma mudança | `odsign-backup-db/wal-g/copias/avulsos/` | `scripts/backup-db.sh enviar <nome> <caminho>` | 35 dias |
 
 Todos em `sa-east-1`, com versionamento, sem acesso público e criptografados (SSE-S3). Documentos de produção não expiram sozinhos: quem define a guarda é o cliente (controlador, LGPD); a aplicação apaga. Um documento apagado some dos backups em até 90 dias — isso deve constar da política de privacidade e do DPA.
 
@@ -13,16 +15,15 @@ Na hospedagem compartilhada da Hostinger (`odsign.io`, `docs/hostinger.md`), o b
 `~/odsign-backups` (dump conferido e cópia do `.env`, 14 dias) pelo `scripts/hostinger/backup-db.sh`, chamado pelo
 agendador; os backups da própria Hostinger (hPanel › Backups) levam essa pasta e os documentos guardados no servidor.
 
-No servidor de `app.odsign.com.br` (`/opt/odsign`), o timer usa `ODSIGN_BACKUP_LOCAL_DIR=/var/backups/odsign`. O arquivo diário reúne o dump PostgreSQL, o `.env` e `storage/app`, com acesso exclusivo do root e retenção de 14 dias. Os documentos armazenados no S3 continuam no bucket original.
-Com `ODSIGN_VPS_S3_BACKUP=1`, o mesmo timer envia o arquivo completo para
-`s3://odsign-backup-db/postgresql/odsign-vps-<data>.tar.gz` pelo perfil `odsign-backup` do AWS CLI do root (só grava),
-com SSE-S3 e conferência da conta dona do bucket. A cópia local é concluída antes do envio. Com `ODSIGN_WAL_BACKUP=1`
-(drop-in `wal.conf`, `scripts/install-wal-g.sh`), ele também faz o backup base do wal-g.
-Até 01/12/2026 o envio usava a credencial do aplicativo (`odsign-app`), que não tem permissão nesse bucket: nenhum dump
-do PostgreSQL chegou ao S3 entre a troca do MySQL (18/11/2026) e essa data.
-Uma falha marca o serviço como falho, e o monitor (`odsign-security@monitor`) avisa o Superadmin quando o serviço falhou,
-quando falta cópia local, envio ao S3 ou backup base com menos de 30 horas, ou quando o arquivamento do WAL está falhando
-(`pg_stat_archiver`).
+**No servidor de `app.odsign.com.br` nenhuma cópia fica guardada (decisão do dono, 27/12/2026).** `scripts/backup-db.sh` liga a saída de
+cada comando direto ao envio; só o hash e o índice passam por `/run`, que é memória. Cada cópia é baixada de volta e lida até o fim, e só
+então ganha ao lado um `.sha256`: **sem ele, a cópia não vale.** Com `ODSIGN_WAL_BACKUP=1` (drop-in `wal.conf`,
+`scripts/install-wal-g.sh`), o timer também faz o backup base do wal-g. Se o envio ou a conferência falhar, o roteiro para e nada é
+guardado no servidor no lugar.
+Uma falha marca o serviço como falho, e o monitor (`odsign-security@monitor`) avisa o Superadmin quando o serviço falhou, quando o banco,
+os arquivos ou o backup base não têm cópia conferida há menos de 30 horas (a hora de cada um fica em `/var/lib/odsign/backup`), ou
+quando o arquivamento do WAL está falhando (`pg_stat_archiver`).
+Entre 18/11 e 01/12/2026, nenhum dump do PostgreSQL chegou ao S3: o envio usava a credencial do aplicativo, sem permissão no bucket.
 
 ## Prazos de guarda no app (23/12/2026)
 
@@ -63,9 +64,9 @@ O apagado ainda aparece nos backups pelo prazo deles, na tabela do começo.
 
 ## Credenciais
 - App: usuário IAM `odsign-app`, só lê/grava/apaga em `odsign-s3-storage` (cadastrado em Superadmin › Integrações › S3).
-- Backup do banco: usuário IAM `odsign-backup`, perfil `odsign-backup` no AWS CLI do root; **só grava** em `odsign-backup-db` (não lista, não lê, não apaga). Um invasor do servidor não consegue apagar os backups com essa chave.
-- WAL: usuário IAM `odsign-wal` (política `wal-g-sem-apagar`), em `/etc/odsign/wal-g.env`; grava, lê e lista só em `odsign-backup-db/wal-g/*`, **sem apagar**. A retenção é feita pelo ciclo de vida do bucket.
-- Restaurar exige uma credencial com leitura nos buckets de backup (a conta AWS de administração).
+- Backup diário, cópias avulsas e WAL: usuário IAM `odsign-wal` (política `wal-g-sem-apagar`), em `/etc/odsign/wal-g.env`; grava, lê e lista só em `odsign-backup-db/wal-g/*`, **sem apagar**. A retenção é feita pelo ciclo de vida do bucket.
+- Usuário IAM `odsign-backup`, perfil `odsign-backup` no AWS CLI do root: só grava, sem ler, e por isso não consegue conferir a cópia. Sem uso desde 27/12/2026.
+- As cópias em `wal-g/` são lidas com a chave do servidor. Para as antigas (`postgresql/` e `config/`) e para os documentos, é preciso uma credencial com leitura nos buckets de backup (a conta AWS de administração).
 
 ## Instalar o backup diário (uma vez, como root)
 ```bash
@@ -73,16 +74,38 @@ scripts/install-backup-agent.sh
 ```
 Conferir: `systemctl list-timers odsign-backup-db.timer` · rodar agora: `systemctl start odsign-backup-db.service` · logs: `journalctl -u odsign-backup-db.service` · último sucesso/erro: `storage/app/backup/last-success` e `last-error`.
 
-## Restaurar o banco
+## Fazer e conferir uma cópia agora
 ```bash
-aws s3 ls s3://odsign-backup-db/postgresql/                       # escolha o arquivo
-aws s3 cp s3://odsign-backup-db/postgresql/odsign-<data>.sql.gz /var/tmp/
-docker compose exec -T app php artisan down
-zcat /var/tmp/odsign-<data>.sql.gz | docker compose exec -T postgres sh -c 'exec psql -v ON_ERROR_STOP=1 -U "$ODSIGN_DB_USER" "$POSTGRES_DB"'
-docker compose exec -T app php artisan up
-docker compose restart queue queue-fast scheduler
+systemctl start odsign-backup-db.service      # o backup diário inteiro
+scripts/backup-db.sh banco                    # só o banco; também: arquivos, versao, enviar <nome> <caminho>
+scripts/backup-db.sh listar banco             # o que há na pasta
+scripts/backup-db.sh conferir banco/odsign-banco-<data>.dump   # baixa, confere o hash e lê o conteúdo
 ```
-Restaure sempre em um banco vazio. Para conferir antes, restaure num banco temporário (`CREATE DATABASE odsign_restore_test`) e compare. Se o servidor foi perdido, restaure também o `.env` de `config/` (mesmo `APP_KEY`), senão as credenciais das integrações não decifram.
+
+## Restaurar o banco
+Restaure sempre num banco vazio, nunca por cima do que está em uso, e compare antes de trocar:
+```bash
+scripts/backup-db.sh listar banco             # escolha o arquivo
+( set -a; . /etc/odsign/wal-g.env; set +a; unset AWS_PROFILE
+  docker compose exec -T postgres sh -c 'createdb -U "$POSTGRES_USER" -O "$ODSIGN_DB_USER" odsign_restore_test'
+  aws s3 cp s3://odsign-backup-db/wal-g/copias/banco/odsign-banco-<data>.dump - |
+    docker compose exec -T postgres sh -c 'exec pg_restore -U "$POSTGRES_USER" -d odsign_restore_test --no-owner --role="$ODSIGN_DB_USER" --exit-on-error' )
+```
+Para pôr o banco restaurado no lugar do atual: `php artisan down`, filas e agendador parados, troca dos nomes dos dois bancos e
+`php artisan up`, só com a ordem do dono. Se o servidor foi perdido, traga também o `.env` (mesmo `APP_KEY`), senão as credenciais das
+integrações não decifram: `aws s3 cp s3://odsign-backup-db/wal-g/copias/arquivos/odsign-arquivos-<data>.tar.zst - | zstd -dc | tar -x -C <pasta vazia>`.
+As cópias de antes de 27/12/2026 (`postgresql/odsign-<data>.sql.gz`) entram com `zcat | psql`, no mesmo banco vazio.
+
+## Voltar o programa a uma versão anterior
+`scripts/backup-db.sh versao` guarda, antes de cada publicação, o código com `vendor` e telas e a imagem `odsign-php`:
+```bash
+scripts/backup-db.sh listar versoes           # escolha os dois arquivos da versão
+( set -a; . /etc/odsign/wal-g.env; set +a; unset AWS_PROFILE; V=s3://odsign-backup-db/wal-g/copias/versoes
+  aws s3 cp $V/<imagem>.tar.zst - | zstd -dc | docker load
+  aws s3 cp $V/<código>.tar.zst - | zstd -dc | tar -x -C <pasta vazia> )
+```
+Confira a pasta e, com a ordem do dono, leve `vendor` e `public/build` para `/opt/odsign` com o app em atualização; o código volta por
+um commit que desfaça a mudança. Migração não se desfaz: por isso toda migração funciona também com o código anterior.
 
 ## Restaurar o banco a um momento exato (wal-g)
 Restaure sempre primeiro num volume novo e confira; só depois troque o volume da produção.
@@ -112,6 +135,9 @@ retenção acima: o registro pelo banco (de preferência o wal-g, a um momento l
 temporário) e os arquivos pelo armazenamento (versões do bucket, `odsign-s3-bkp` ou o `storage/app` do arquivo diário).
 Restaure à parte e copie só o que foi pedido; nunca volte a produção inteira por causa de uma exclusão. O pedido do
 cliente e o que foi recuperado ficam registrados no pedido.
+
+## Teste feito em 27/12/2026
+A cópia diária do banco foi restaurada, pelo comando acima, num PostgreSQL 19 descartável e sem rede: 81 tabelas e 108 migrações, como na produção. A cópia do programa (`versao`) ainda não foi restaurada num ensaio.
 
 ## Teste feito em 10/11/2026
 Dump enviado pelo script, conferido que o perfil `odsign-backup` não consegue ler, restaurado num banco temporário com as mesmas tabelas e contagens do banco de produção. Replicação: arquivo gravado pelo app apareceu no backup (`REPLICA`) e, ao ser apagado, virou marcador de exclusão no backup com a versão preservada.

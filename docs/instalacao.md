@@ -85,8 +85,8 @@ O superadmin entra com a senha, mas a área dele só abre depois de ativar a ver
 Segurança; só no desenvolvimento, `SUPERADMIN_TWO_FACTOR=false` no `.env` dispensa.
 Troca de versão pelo painel (Superadmin › Painel › Versões): instale o agente de redeploy uma vez, como root, com `scripts/install-deploy-agent.sh` (detalhes em `docs/superadmin.md`).
 A pasta do projeto é montada ao vivo: o código novo atende desde o `git pull`, antes da migração. Com migração nova, a ordem é
-`php artisan down --retry=60`, `git pull`, `composer install`, o build e `migrate --force`, e só então a troca pelo painel e o
-`php artisan up`. Sem isso, quem usa a parte nova recebe erro por alguns minutos (11/12/2026).
+`php artisan down --retry=60`, `git pull`, `scripts/montar.sh --montar` e `scripts/publicar.sh --valer` (telas, `vendor` e migrações, com as
+cópias no S3 antes), e só então a troca pelo painel. Sem isso, quem usa a parte nova recebe erro por alguns minutos (11/12/2026).
 Nome do host e DNS pelo painel (Superadmin › Configurações › Detalhes da VPS): instale o agente de host uma vez, como root, com `scripts/install-host-agent.sh`.
 
 ### Agentes do host e o que os containers podem alterar
@@ -102,8 +102,8 @@ nos containers do PHP, então:
   trocar o que o root executa nem o compose que o agente de redeploy sobe), e o agente sempre passa `-f` com os arquivos
   do projeto (um `COMPOSE_FILE` no `.env` não vale);
 - `storage/` é compartilhado: os agentes recusam caminhos que sejam links simbólicos, só leem pedidos que sejam arquivos
-  comuns, criam as respostas como arquivos novos (`mktemp` + `mv`) e guardam as travas em `/run/lock/odsign` e as cópias
-  de `/etc` do agente de host em `/var/lib/odsign/host-backup`, fora do alcance do app.
+  comuns, criam as respostas como arquivos novos (`mktemp` + `mv`) e guardam as travas em `/run/lock/odsign` e, só enquanto
+  a mudança acontece, a cópia de `/etc` do agente de host em `/var/lib/odsign/host-backup`, fora do alcance do app (a que fica é a do S3).
 
 Ainda fica gravável o resto do código. Montar o projeto inteiro só para leitura, com `storage/` e `bootstrap/cache/` graváveis, fecha o resto e
 segue como decisão pendente (`docs/relatorios/2026-11-alinhamento.md`).
@@ -179,7 +179,7 @@ do anterior.
   manda. No nginx do host, copie as linhas `proxy_set_header X-Forwarded-*` e `Forwarded` do mesmo arquivo.
 - **Pedido judicial:** os registros só saem por ordem judicial (art. 15, § 3º e art. 22). Para achar os acessos de
   alguém: `grep '"user":ID' storage/logs/access/access-*.log` ou pelo IP.
-- **Cópia fora do servidor:** os arquivos ficam só no disco da VPS; o backup do banco não os leva.
+- **Cópia fora do servidor:** os arquivos ficam só no disco da VPS; o backup diário não os leva.
 
 ## Produção atual (app.odsign.com.br, 22/12/2026)
 
@@ -358,8 +358,8 @@ npm run e2e             # testes de navegador (tests/Browser), num Chrome de ver
 Os testes de navegador sobem o app sozinhos: compilam o front, criam um SQLite e uma pasta de arquivos em
 `tests/Browser/.app` (`app.php`, com uma conta e pessoas fictícias) e ligam o servidor do PHP como o da produção, em
 `127.0.0.1:8190`. O banco, os arquivos, o e-mail e as filas são próprios (`env.mjs`, acima do `.env`), e o navegador não faz
-nenhum pedido para fora (`support.ts` recusa e acusa); o teste também falha se a página deixar erro no console. No CI, rodam no
-pull request e na `main` (`web.yml`). O navegador é o do Playwright (`npx playwright install chromium`), o da nuvem ou o de
+nenhum pedido para fora (`support.ts` recusa e acusa); o teste também falha se a página deixar erro no console. No CI, rodam só no
+pull request (`web.yml`). O navegador é o do Playwright (`npx playwright install chromium`), o da nuvem ou o de
 `E2E_CHROME`; o PHP, o de `E2E_PHP` ou o 8.5 instalado (o SQLite com vários processos precisa do PHP 8.4 em diante). Sem
 recompilar o front: `E2E_BUILD=0`, com o `public/build` já feito.
 Um teste só: `npm run e2e -- leitor.spec.ts -g "fax"`.

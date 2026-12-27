@@ -8,6 +8,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LIB=/usr/local/lib/odsign
 install -d -o root -g root -m 0755 "$LIB"
 install -o root -g root -m 0700 "$ROOT/scripts/host-agent.sh" "$LIB/host-agent.sh"
+install -o root -g root -m 0700 "$ROOT/scripts/backup-db.sh" "$LIB/backup-db.sh" # a cópia de /etc vai para o S3
 mkdir -p "$ROOT/storage/app/host/requests/done" "$ROOT/storage/app/host/status"
 
 cat > /etc/systemd/system/odsign-host.service <<UNIT

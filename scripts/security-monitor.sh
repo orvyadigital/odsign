@@ -3,6 +3,8 @@
 set -euo pipefail
 umask 077
 state=${ODSIGN_SECURITY_STATE:-/var/lib/odsign-security}
+# A hora de cada etapa do backup diário conferida no S3 (scripts/backup-db.sh). As cópias ficam só lá.
+backups=${ODSIGN_BACKUP_STATE:-/var/lib/odsign/backup}
 compose=(docker compose -f docker-compose.yml -f docker-compose.override.yml)
 report() {
     local event=$1 stamp="$state/alert-$1" now
@@ -67,9 +69,9 @@ case "${1:-monitor}" in
         # A fila e o agendador do app: conferidos aqui porque um agendador parado não avisa que parou.
         if "${compose[@]}" exec -T app php artisan system:check > /dev/null; then rm -f "$state/alert-queue"; else report queue; fi
         if systemctl is-failed --quiet odsign-backup-db.service ||
-            [[ -z $(find /var/backups/odsign -maxdepth 1 -type f -name .last-remote-success -mmin -1800 -print -quit) ]] ||
-            [[ -z $(find /var/backups/odsign -maxdepth 1 -type f -name 'odsign-*.tar.gz' -mmin -1800 -print -quit) ]] ||
-            [[ -z $(find /var/backups/odsign -maxdepth 1 -type f -name .last-wal-base-success -mmin -1800 -print -quit) ]] ||
+            [[ -z $(find "$backups" -maxdepth 1 -type f -name banco -mmin -1800 -print -quit) ]] ||
+            [[ -z $(find "$backups" -maxdepth 1 -type f -name arquivos -mmin -1800 -print -quit) ]] ||
+            [[ -z $(find "$backups" -maxdepth 1 -type f -name wal-base -mmin -1800 -print -quit) ]] ||
             [[ $("${compose[@]}" exec -T -u postgres postgres psql -Atc \
                 "select coalesce(last_failed_time > coalesce(last_archived_time, 'epoch'), false) from pg_stat_archiver" \
                 2>/dev/null) != f ]]; then

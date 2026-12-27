@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Instala o backup diário do banco (systemd timer) no servidor. Rode uma vez, como root: scripts/install-backup-agent.sh
-# Pré-requisito: perfil "odsign-backup" no AWS CLI do root (usuário IAM que só grava no bucket odsign-backup-db).
+# Pré-requisito: /etc/odsign/wal-g.env, a conexão do wal-g com o S3, que também leva estas cópias (docs/backup.md).
 # Roda todo dia às 06:00 UTC (03:00 de Brasília); se o servidor estava desligado no horário, roda ao ligar.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -38,6 +38,8 @@ RandomizedDelaySec=10min
 WantedBy=timers.target
 UNIT
 
+# Do fluxo antigo, que guardava uma cópia em /var/backups/odsign e enviava por uma chave que não lê.
+rm -f /etc/systemd/system/odsign-backup-db.service.d/{local,remote}.conf
 systemctl daemon-reload
 systemctl enable --now odsign-backup-db.timer
 echo "Backup agendado. Próxima execução: systemctl list-timers odsign-backup-db.timer | Rodar agora: systemctl start odsign-backup-db.service | Logs: journalctl -u odsign-backup-db.service"

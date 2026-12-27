@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Agente de redeploy do ODSign (roda no HOST, como root, disparado pelo systemd: odsign-deploy.path).
 # Superadmin › Painel › Versões grava storage/app/deploy/requests/<id>.version (+ <id>.changelog.md);
-# este script troca a versão, recria TODOS os containers do compose e devolve status/log em
-# storage/app/deploy/status/<id>.{status,log}. Em falha, volta à versão anterior.
+# este script copia o banco e a versão no ar para o AWS S3 e confere as cópias (sem elas, não troca), monta a imagem pelo
+# montar.sh, troca a versão, recria TODOS os containers do compose e devolve status/log em
+# storage/app/deploy/status/<id>.{status,log}. Em falha depois da troca, volta à versão anterior. Concluída a troca, a
+# imagem anterior sai do servidor: ela está no S3 (docs/backup.md).
 #
 # Variáveis: DEPLOY_DRY_RUN=1 (não executa docker), HEALTH_URL (padrão http://127.0.0.1:8000/up).
 set -uo pipefail
@@ -10,6 +12,8 @@ set -uo pipefail
 # Instalado fora do checkout (/usr/local/lib/odsign, cópia do root): o caminho do projeto vem da unidade do systemd.
 ROOT="${ODSIGN_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 LOCKS="${ODSIGN_LOCK_DIR:-/run/lock/odsign}"
+# backup-db.sh e montar.sh ficam ao lado deste script, no checkout e na cópia instalada.
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DIR="$ROOT/storage/app/deploy"
 REQ="$DIR/requests"
 ST="$DIR/status"
@@ -76,21 +80,26 @@ wait_healthy() {
 deploy() { # deploy <versão>
     local version="$1"
     step "Versão $PREV -> $version"
-    put_file "$ROOT/VERSION" "$version"
-    set_env APP_VERSION "$version"
+    step "Copiando o banco e a versão $PREV para o S3"
+    run "$HERE/backup-db.sh" banco || return 1
+    run "$HERE/backup-db.sh" versao || return 1
+
+    step "Montando odsign-php:$version"
+    run "$HERE/montar.sh" --imagem "$version" || return 1
 
     step "Atualizando imagens externas (postgres, gotenberg, waf...)"
     run compose pull --ignore-buildable --ignore-pull-failures || true
 
-    step "Construindo odsign-php:$version"
-    run compose build --pull || return 1
+    SWAPPED=1
+    put_file "$ROOT/VERSION" "$version"
+    set_env APP_VERSION "$version"
 
     # O banco fica pronto antes de o código novo atender: as migrações são compatíveis com a versão que ainda está no ar.
     step "Migrações"
     run compose run --rm -T --no-deps app php artisan migrate --force || return 1
 
     step "Recriando todos os containers com a versão $version"
-    run compose up -d --remove-orphans || return 1
+    run compose up -d --no-build --remove-orphans || return 1
 
     step "Aguardando o app responder"
     wait_healthy || return 1
@@ -105,13 +114,22 @@ deploy() { # deploy <versão>
 }
 
 rollback() {
+    # Falhou antes da troca (cópia ou montagem): os containers no ar nem foram tocados.
+    if [[ "$SWAPPED" == "0" ]]; then step "Falhou antes da troca: a $PREV continua no ar"; return 0; fi
     step "Falhou — voltando para $PREV"
     # O código é o do repositório montado: para voltar também o código, troque o commit no servidor (docs/superadmin.md).
     echo "Commit do código em uso: $(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo desconhecido)"
     put_file "$ROOT/VERSION" "$PREV"
     set_env APP_VERSION "$PREV"
-    run compose up -d --remove-orphans || true
+    run compose up -d --no-build --remove-orphans || true
     wait_healthy || true
+}
+
+# A imagem anterior já foi conferida no S3 antes da troca; fica a que algum container ainda usa. Nunca falha a troca.
+drop_previous_image() {
+    [[ "$PREV" != "$1" ]] || return 0
+    step "Removendo a imagem odsign-php:$PREV, já conferida no S3"
+    run docker image rm "odsign-php:$PREV" || true
 }
 
 prepend_changelog() { # prepend_changelog <arquivo-da-entrada>
@@ -139,12 +157,14 @@ for req in "$REQ"/*.version; do
     open_log "$log" || continue
     put_file "$status" running
     PREV="$(tr -d '[:space:]' < VERSION 2>/dev/null)"; PREV="${PREV:-1.0.0}"
+    SWAPPED=0
 
     if [[ ! "$version" =~ ^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$ ]]; then
         echo "Versão inválida." >&3
         put_file "$status" failed
     elif deploy "$version" >&3 2>&1; then
         plain_file "$entry" && prepend_changelog "$entry"
+        drop_previous_image "$version" >&3 2>&1
         step "Concluído: versão $version no ar" >&3
         put_file "$status" success
     else
