@@ -31,7 +31,8 @@ apagar o `<x-site.atendimento />` do `components/site/layout.blade.php`. A confi
 pessoa entra identificada (JWT assinado com o segredo da caixa), para a equipe saber com quem fala. Ligado desde 28/12/2026:
 `support:atende --on`. As ferramentas da conta têm interruptor próprio (`--ferramentas-on`), desligado.
 
-**Limites do assistente (28/12/2026):** não executa mais comandos (a consulta à cópia do código saiu) e a caixa não recebe anexos. Um freio
+**Limites do assistente (28/12/2026):** não executa mais comandos; quando a base não basta, só procura
+trechos na cópia do código. A caixa não recebe anexos. Um freio
 no servidor do atendimento limita as mensagens por conversa, por conexão e no dia, só na caixa do ODSign. O teto de gasto do mês é o do
 console da Anthropic.
 
