@@ -28,6 +28,12 @@ firewall_ok() {
     ! docker inspect -f '{{range $p, $b := .NetworkSettings.Ports}}{{range $b}}{{.HostIp}}{{"\n"}}{{end}}{{end}}' $ids |
         grep -v '^$' | grep -qvx '127.0.0.1'
 }
+# Uma publicação deixa o app alguns segundos em manutenção (503): só é queda se a segunda tentativa, 30 s depois, também falhar.
+responds() {
+    curl -fsS -o /dev/null --max-time 8 "$1" && return
+    sleep "${ODSIGN_SECURITY_RETRY:-30}"
+    curl -fsS -o /dev/null --max-time 8 "$1"
+}
 case "${1:-monitor}" in
     scan)
         result=0
@@ -53,7 +59,7 @@ case "${1:-monitor}" in
         web=$(curl -sS -o /dev/null --max-time 8 -w '%{http_code}' -H 'X-ODSign-WAF-Check: verify-block' https://app.odsign.com.br/up || true)
         if ! systemctl is-active --quiet clamav-daemon || ! systemctl is-active --quiet clamav-freshclam ||
             ! firewall_ok || [[ $web != 403 ]] ||
-            ! curl -fsS -o /dev/null --max-time 8 https://app.odsign.com.br/up; then
+            ! responds https://app.odsign.com.br/up; then
             report protection
         else
             rm -f "$state/alert-protection"
@@ -61,7 +67,7 @@ case "${1:-monitor}" in
         # O domínio curto, quando há um (SHORT_DOMAIN no .env): parado, os convites e os links que já saíram por ele não abrem. O
         # robots.txt vem do próprio app: confere o DNS, o certificado, o nginx, o WAF e a rota.
         short=$(sed -n 's/^SHORT_DOMAIN=//p' .env 2> /dev/null | tail -n 1 | tr -d "\"' \r" || true)
-        if [[ -n $short ]] && ! curl -fsS -o /dev/null --max-time 8 "https://$short/robots.txt"; then
+        if [[ -n $short ]] && ! responds "https://$short/robots.txt"; then
             report short_domain
         else
             rm -f "$state/alert-short_domain"

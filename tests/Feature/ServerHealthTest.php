@@ -118,7 +118,7 @@ class ServerHealthTest extends TestCase
             chmod("{$dir}/bin/{$name}", 0700);
         }
         try {
-            $run = Process::env(['PATH' => "{$dir}/bin:".getenv('PATH'), 'ODSIGN_SECURITY_STATE' => $dir, 'ODSIGN_HOST_FIREWALL' => 'none'])->run(['bash', base_path('scripts/security-monitor.sh')]);
+            $run = Process::env(['PATH' => "{$dir}/bin:".getenv('PATH'), 'ODSIGN_SECURITY_STATE' => $dir, 'ODSIGN_HOST_FIREWALL' => 'none', 'ODSIGN_SECURITY_RETRY' => '0'])->run(['bash', base_path('scripts/security-monitor.sh')]);
 
             $this->assertSame([0, "aviso: backup\n"], [$run->exitCode(), $run->output()], $run->errorOutput());
             // Só o que chegou espera um dia para ser repetido.
@@ -138,7 +138,7 @@ class ServerHealthTest extends TestCase
             File::put("{$dir}/bin/{$name}", "#!/bin/bash\n{$body}\n");
             chmod("{$dir}/bin/{$name}", 0700);
         }
-        $monitor = fn () => Process::path($dir)->env(['PATH' => "{$dir}/bin:".getenv('PATH'), 'ODSIGN_SECURITY_STATE' => $dir, 'ODSIGN_HOST_FIREWALL' => 'none'])
+        $monitor = fn () => Process::path($dir)->env(['PATH' => "{$dir}/bin:".getenv('PATH'), 'ODSIGN_SECURITY_STATE' => $dir, 'ODSIGN_HOST_FIREWALL' => 'none', 'ODSIGN_SECURITY_RETRY' => '0'])
             ->run(['bash', base_path('scripts/security-monitor.sh')])->throw()->output();
         try {
             $this->assertSame("aviso: backup\n", $monitor());
@@ -147,6 +147,11 @@ class ServerHealthTest extends TestCase
             File::put("{$dir}/.env", "APP_URL=https://app.odsign.test\nSHORT_DOMAIN=\"ods.li\"\n");
             $this->assertSame("aviso: short_domain\n", $monitor());
             $this->assertArrayHasKey('short_domain', PlatformAlerts::SECURITY_EVENTS);
+            // Uma falha só, como na manutenção de uma publicação, não avisa: a segunda tentativa responde.
+            File::delete("{$dir}/alert-short_domain");
+            File::put("{$dir}/bin/curl", "#!/bin/bash\ncase \"\$*\" in *http_code*) printf 403 ;; *robots.txt*) [[ -f {$dir}/tentou ]] || { touch {$dir}/tentou; exit 22; } ;; esac\n");
+            $this->assertSame('', $monitor());
+            $this->assertFileExists("{$dir}/tentou");
         } finally {
             File::deleteDirectory($dir);
         }
