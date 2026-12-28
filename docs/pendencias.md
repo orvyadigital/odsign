@@ -57,9 +57,8 @@ decidiu em 23/12/2026.
 
 ### Esperando o dono
 
-1. **Textos legais do chat: publicados em 28/12/2026** (`legal/textos-2.18.8.md`), sem aviso aos administradores. Faltam: conferir e
-   excluir as conversas de 23 a 27/12/2026 no servidor antigo do chat (Locaweb), e acertar a seção 12.2 da Política e a 19.1 dos Termos, que não
-   citam a caixa marcada antes de assinar.
+1. **Textos legais em vigor: 2.18.9, de 28/12/2026** (`legal/textos-2.18.9.md`), sem aviso aos administradores. Falta só a revisão de um
+   advogado.
 2. **Textos legais atrás do que já está ligado.** A proposta está em `legal/textos-2.19.md`, com cada trecho atual, o novo e o motivo.
    A Política e o Acordo 2.18 não citam: o WhatsApp por QR Code (número comum,
    sem os termos de tratamento de dados da plataforma comercial da Meta); o registro do número em hash e da hora da última

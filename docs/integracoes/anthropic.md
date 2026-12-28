@@ -101,6 +101,11 @@ de 5 páginas: cerca de R$ 0,15 no Starter e R$ 25 no Enterprise (tabela complet
 mensal do plano do Claude, a chave tem de ser da organização do Console ligada ao plano; vale um espaço de trabalho
 próprio para o ODSign, com teto de gasto, e a recarga automática com teto.
 
+A chave do app fica nesta integração, e a do chat, no Libredesk. O teto mensal do Console vale para a organização inteira, somando todos
+os sistemas que usam a mesma conta: atingido, a leitura com IA para até o dia 1º (UTC), assim como o assistente do chat, se a chave dele for
+da mesma organização, e o envio segue pelo preenchimento manual. Só um espaço de trabalho com teto próprio separa o ODSign do resto. A chave
+com validade tem de ser trocada na integração antes de vencer.
+
 ## Notas da versão
 
 Outro uso da mesma integração, só do Superadmin e por decisão do dono de 23/12/2026: as faíscas do modal Alterar versão

@@ -1,5 +1,7 @@
 # Política e Acordo 2.18.8: o chat como ele é hoje
 
+> Substituída no mesmo dia pela [2.18.9](textos-2.18.9.md).
+
 **Situação:** publicada no site, na central e no app em 28/12/2026, por ordem do dono, e em vigor no mesmo dia. **Sem aviso aos administradores**
 (`legal:notify` não foi rodado) e sem revisão de advogado. Sai da 2.18.7. A 2.19, a 2.20 e a 2.21 seguem pendentes e partem agora deste texto. Os
 Termos de uso não mudaram, só o número da versão, que é um só para os três documentos.
@@ -23,10 +25,8 @@ chat atual (site desde 27/12/2026 e app no navegador desde 28/12/2026) não faz 
 ## Acordo de tratamento de dados
 
 2.1, 3 (Operações), 7.2, tabela de suboperadores, 8.1 e 8.2: o assistente não consulta nem muda envelopes; a Anthropic recebe só o que a pessoa
-escrever; a Hostinger, que já era suboperadora, hospeda o chat; a Locaweb consta até 27/12/2026. Nenhum suboperador novo.
+escrever; a Hostinger, que já era suboperadora, hospeda o chat. Nenhum suboperador novo. (A menção à Locaweb era um erro e saiu na 2.18.9.)
 
 ## Falta
 
-- **Locaweb:** conferir se as conversas de 23 a 27/12/2026 ainda estão no servidor antigo do chat e excluí-las, se não forem mais necessárias.
-- **Seção 12.2 da Política e 19.1 dos Termos:** ainda dizem que o aceite acontece ao tocar em Assinar; desde 26/12/2026 a pessoa marca uma caixa antes.
 - **Para o advogado:** se a mudança pede o aviso da seção 16, e a Meta no WhatsApp de atendimento.

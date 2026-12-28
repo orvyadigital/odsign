@@ -226,6 +226,8 @@ rascunho de Preparar, em que o que faltou salvar fica na própria aba do navegad
 
 ### A16. Seção 19.1: quando o termo é aceito
 
+> **Resolvido na 2.18.9** (28/12/2026), com a caixa marcada antes de assinar. Não aplicar o texto abaixo.
+
 **Atual:**
 
 > 19.1. Quem recebe um documento pelo ODSign não precisa criar conta nem contratar nada. Para assinar, é preciso aceitar o termo de uso de assinatura eletrônica exibido na abertura do documento, que integra estes Termos no que se refere ao Signatário, ou, na assinatura pelo WhatsApp, confirmar no formulário do WhatsApp que leu o documento e concorda em assiná-lo.

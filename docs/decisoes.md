@@ -195,6 +195,7 @@ no fim da primeira tabela e mude a regra no `CLAUDE.md` e no documento do assunt
 | 28/12/2026 | O Superadmin continua podendo usar o código pelo WhatsApp nas duas etapas: a exigência do app autenticador, da revisão de segurança do mesmo dia, foi retirada | Decisão do dono; `docs/estrategia-login.md` |
 | 28/12/2026 | Código de acesso com pelo menos 6 caracteres; o que já foi definido continua valendo | `docs/modulos/access-code.md` |
 | 28/12/2026 | Política de privacidade e Acordo 2.18.8, em vigor no dia, sem aviso aos administradores: descrevem o chat atual, que não acessa contas nem envelopes, os avisos de segurança por e-mail e o WhatsApp de atendimento do rodapé, no lugar do chat encerrado em 27/12/2026 | Decisão do dono; `docs/legal/textos-2.18.8.md` |
+| 28/12/2026 | Política, Termos e Acordo 2.18.9, em vigor no dia, sem aviso aos administradores: o aceite antes de assinar é pela caixa, sempre desmarcada (12.2 e 19.1), e sai a Locaweb, que o ODSign nunca usou | `docs/legal/textos-2.18.9.md` |
 
 ## Decisões substituídas
 
