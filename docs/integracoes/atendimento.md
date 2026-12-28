@@ -104,6 +104,13 @@ sem arquivos e sem acesso a contas nem envelopes. **Ligar as ferramentas da cont
 lugar pede antes uma versão nova dos textos**; se o assistente voltar a consultar envelopes, que são Dados do Cliente, também o aviso de 30 dias do
 Acordo (7.2). `--envelopes-from=nunca` fecha só as ferramentas de envelope.
 
+**Proposta pronta para as ferramentas da conta, sem as de envelope:** `docs/legal/textos-2.18.10.md` (28/12/2026), à espera da revisão do dono.
+Publicada, liga-se com `--envelopes-from=nunca --ferramentas-on`. No servidor do atendimento, quem chama as ferramentas é uma ponte que guarda o
+token e só deixa passar `odsign_confirmar` quando a última mensagem da pessoa é um sim claro.
+
+**O mesmo chat no site e no app (28/12/2026):** ao encerrar, o assistente pede a nota de 1 a 5 estrelas, e a conversa parada por 2 horas se
+encerra sozinha. As boas respostas viram sugestão, que só entra na base depois de aprovada no painel.
+
 ## Operar
 
 ```bash
