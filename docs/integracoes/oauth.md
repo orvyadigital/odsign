@@ -135,7 +135,8 @@ eventos e um segredo próprios (`oauth_clients.events_url` e `events_secret`, ci
   plano** (D3). Os webhooks da conta continuam exigindo a funcionalidade `webhooks`.
 - **Só o que a API daria** (27/12/2026, `OauthConnection::receives`): os eventos de envelope e de destinatário exigem o escopo
   `envelopes:read`, e o `account.plan_changed`, o `account:read`; e quem autorizou precisa seguir administrador da conta, conferido
-  ao criar e ao entregar. O `connection.revoked` sai sempre.
+  ao criar e ao entregar. Com ele bloqueado ou a conta suspensa pela equipe, os de envelope também não saem, como na API (403); o
+  `account.plan_changed` sai, porque é ele que avisa a suspensão. O `connection.revoked` sai sempre.
 - **Disparo:** `WebhookDispatcher::envelope` (os mesmos pontos de sempre), `accountChanged` (`account.plan_changed`,
   pelo `updated` do `Account` quando mudam `plan_id`, `status` ou `custom_limits`, e por `UsagePlan::overage`, ao ligar ou
   desligar o excedente) e `connectionRevoked`.

@@ -61,8 +61,7 @@ class UsageScreensTest extends TestCase
         $user = $this->customer('Team');
         DB::enableQueryLog();
         $this->assertNull($this->banner($user));
-        $page = $this->actingAs($user)->get(route('home'));
-        $this->assertSame(['name' => 'Team', 'envelopes' => 40], $page->inertiaProps('nav.plan'));
+        $this->actingAs($user)->get(route('home'))->assertOk();
         $this->assertSame([], array_filter(array_column(DB::getQueryLog(), 'query'), fn (string $q) => (bool) preg_match('/usage_|saved_cards/', $q)), 'nenhuma consulta às tabelas do uso');
         $this->assertNull($this->screen($user));
         $this->activate($user)->assertSessionHas('error', 'O Pague pelo uso não está disponível para a sua conta.');
@@ -89,7 +88,6 @@ class UsageScreensTest extends TestCase
         $this->sends($admin, 3);
         $sender = User::factory()->create(['account_id' => $admin->account_id, 'role' => 'sender']);
         $this->actingAs($sender)->post(route('settings.plan.usage.leave'))->assertForbidden();
-        $this->assertNull($this->actingAs($sender)->get(route('home'))->inertiaProps('nav.plan'));
         $this->assertNull($this->banner($sender));
 
         $root = User::factory()->superadmin()->create();
@@ -183,7 +181,6 @@ class UsageScreensTest extends TestCase
         $this->sends($user, 2, UsageRecord::OVERAGE);
         $screen = $this->screen($user);
         $this->assertSame([true, 2, 3.98, false], [$screen['overage']['on'], $screen['overage']['current']['envelopes'], $screen['overage']['current']['amount'], $screen['offered']]);
-        $this->assertSame(['kind' => 'overage', 'envelopes' => 2], $this->get(route('home'))->inertiaProps('nav.plan.usage'));
         $this->post(route('settings.plan.overage'), ['on' => false])->assertSessionHas('success');
         $this->assertFalse($this->screen($user)['overage']['on']);
     }
@@ -197,14 +194,13 @@ class UsageScreensTest extends TestCase
         $this->assertSame(0, SavedCard::count());
     }
 
-    // ---------------------------------------------------------------- menu, uso do mês e faixa
+    // ---------------------------------------------------------------- uso do mês e faixa
 
-    public function test_the_menu_counts_what_is_already_in_the_invoice_of_the_month(): void
+    public function test_the_plan_page_counts_what_is_already_in_the_invoice_of_the_month(): void
     {
         $user = $this->onUsage();
         $this->sends($user, 8);
-        $this->assertSame(['name' => 'Pague pelo uso', 'envelopes' => 50, 'usage' => ['kind' => 'usage', 'envelopes' => 8]], $this->actingAs($user->fresh())->get(route('home'))->inertiaProps('nav.plan'));
-        $this->assertSame(['used' => 8, 'limit' => 50], $this->get(route('settings.plan'))->inertiaProps('usage.envelopes'));
+        $this->assertSame(['used' => 8, 'limit' => 50], $this->actingAs($user->fresh())->get(route('settings.plan'))->inertiaProps('usage.envelopes'));
         $this->assertFalse($this->get(route('settings.plan'))->inertiaProps('plan.free'));
     }
 

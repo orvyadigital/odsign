@@ -53,7 +53,7 @@ class QueuedNotices
     public const COMPLETED = 'completed';
 
     /** No fim de um dos tipos acima: o aviso vale por todos os envelopes do conjunto que esperam a mesma pessoa (SetNotices). */
-    public const TOGETHER = '+conjunto';
+    protected const TOGETHER = '+conjunto';
 
     /** Na trilha, cada aviso: a ação, o que aconteceu ("... a Fulano [contato]") e o nome na linha do celular. */
     protected const TRAIL = [
@@ -76,6 +76,12 @@ class QueuedNotices
 
     public function __construct(protected AuditLogger $audit) {}
 
+    /** O aviso deste envelope ou, com os do mesmo envio juntos (SetNotices), o do conjunto. */
+    public static function of(string $notice, Envelope $e): string
+    {
+        return $notice.($e->together ? self::TOGETHER : '');
+    }
+
     /** O tipo do aviso, sem a marca do conjunto. */
     public static function kind(?string $notice): ?string
     {
@@ -92,7 +98,7 @@ class QueuedNotices
      *
      * @return list<array{0: Envelope, 1: Recipient}>
      */
-    protected function covered(Envelope $e, Recipient $r, ?string $notice): array
+    public function covered(Envelope $e, Recipient $r, ?string $notice): array
     {
         return self::covers($notice) ? $r->inSet()->map(fn (Recipient $x) => [$x->id === $r->id ? $e : $x->envelope, $x])->values()->all() : [[$e, $r]];
     }
@@ -252,8 +258,7 @@ class QueuedNotices
         if (! $key || Recipient::whereKey($about['recipient'])->where('set_key', $key)->exists()) {
             return $about;
         }
-        $all = Recipient::ofSet($key);
-        $heir = $all->first(fn (Recipient $r) => $r->envelope->isInProgress()) ?? $all->first();
+        $heir = Recipient::heirOf($key);
 
         return $heir ? array_replace($about, ['envelope' => $heir->envelope_id, 'recipient' => $heir->id]) : $about;
     }

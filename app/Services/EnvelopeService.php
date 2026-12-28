@@ -1404,7 +1404,7 @@ class EnvelopeService
     }
 
     /** Trava a conta do envelope. Se o plano, a situação ou os ajustes dela mudaram desde que foi lida, vale o que está gravado agora. */
-    public function lockAccount(Envelope $envelope): void
+    protected function lockAccount(Envelope $envelope): void
     {
         $fresh = RowLock::on(Account::whereKey($envelope->account_id))->first();
         $rules = fn (?Account $a) => Arr::only($a?->getAttributes() ?? [], ['plan_id', 'status', 'custom_limits', 'settings']);

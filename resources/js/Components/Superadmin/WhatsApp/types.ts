@@ -300,7 +300,7 @@ export interface WaCampaign {
     hour: number | null;
     at: string | null;
     editable: boolean;
-    results: { total: number; waiting: number; sent: number; delivered: number; read: number; failed: number; skipped: number } | null;
+    results: { waiting: number; sent: number; delivered: number; read: number; failed: number; skipped: number } | null;
 }
 
 export interface WaMarketingPerson {

@@ -579,15 +579,13 @@ class SigningService
     public function finishAll(Collection $signing, ?string $code, bool $initials, ?string $seen): int
     {
         $lead = $signing->first();
+        $this->assertCanAct($lead);
+        $this->assertAllShown($signing, $seen);
         if ($signing->count() === 1) {
-            $this->assertCanAct($lead);
-            $this->assertAllShown($signing, $seen);
             $this->finish($lead, $code, $initials, seen: $this->version($lead));
 
             return 0;
         }
-        $this->assertCanAct($lead);
-        $this->assertAllShown($signing, $seen);
         // A versão de cada um agora, que é a que a pessoa leu: finish() a confere de novo com o envelope travado.
         $versions = $signing->mapWithKeys(fn (Recipient $r) => [$r->id => $this->version($r)]);
         foreach ($signing as $r) {
@@ -701,7 +699,7 @@ class SigningService
                         'initials_path' => $drawing[1],
                         'signature_hash' => strtoupper(substr(hash('sha256', $to->id.'|'.$from->signature_hash.'|'.now()->timestamp), 0, 12)),
                     ]);
-                    $to->fields()->whereIn('type', ['signature', 'initials'])->update(['value' => 'signed', 'filled_at' => now()]);
+                    $to->fields()->whereIn('type', Field::DRAWN)->update(['value' => 'signed', 'filled_at' => now()]);
                 }
 
                 return $old;

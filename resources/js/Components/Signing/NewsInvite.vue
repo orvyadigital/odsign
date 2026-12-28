@@ -32,7 +32,7 @@ async function call<T>(to: 'send' | 'confirm', body: Record<string, unknown>): P
         return await signingHttp<T>(route(`signing.news.${to}`, props.token), 'POST', body);
     } catch (e) {
         const found = e instanceof HttpError ? Object.fromEntries(Object.entries(e.errors).map(([k, v]) => [k, Array.isArray(v) ? v[0] : String(v)])) : {};
-        errors.value = Object.keys(found).length ? found : { [step.value === 'code' ? 'code' : 'phone']: 'Não deu certo agora. Tente de novo.' };
+        errors.value = Object.keys(found).length ? found : { [step.value === 'code' ? 'code' : 'phone']: e instanceof HttpError ? e.message : 'Não deu certo agora. Tente de novo.' };
         return null;
     } finally {
         busy.value = false;

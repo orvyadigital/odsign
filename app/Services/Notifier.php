@@ -143,9 +143,9 @@ class Notifier
     }
 
     /** Até quando o link do documento concluído funciona, para a pessoa guardar a cópia dela a tempo. */
-    protected static function linkUntil(?Recipient $r): array
+    protected static function linkUntil(Envelope $e, ?Recipient $r): array
     {
-        $until = $r?->set_key ? $r->share_token_expires_at : $r?->token_expires_at;
+        $until = $e->set_id ? $r?->share_token_expires_at : $r?->token_expires_at; // o link que sai: CompletionService::announce
 
         return $until ? [['label' => 'Baixe até', 'value' => Dates::date($until)]] : [];
     }
@@ -198,7 +198,7 @@ class Notifier
         if ($this->hold('invitation', "{$notice}:".(int) $corrected.":{$r->sessionKey()}", $e, $r, $r, $token, $reminder, $corrected, $resent, $automatic)) {
             return;
         }
-        $notice .= $e->together ? QueuedNotices::TOGETHER : '';
+        $notice = QueuedNotices::of($notice, $e);
         if ($e->test_link) {
             $this->trail($e, $r, $notice); // link de teste (SigningTestLinks): nenhum aviso, só a trilha
 
@@ -281,18 +281,14 @@ class Notifier
     {
         // Quem assinou pelo WhatsApp recebe o PDF assinado na conversa (mesmo com e-mail); sem a ação, o aviso com link.
         try {
-            $sent = false;
-            NotificationCenter::apart(function () use ($e, $r, &$sent) {
-                $sent = app(WhatsAppSigning::class)->completed($e, $r);
-            });
-            if ($sent) {
+            if (NotificationCenter::apart(fn () => app(WhatsAppSigning::class)->completed($e, $r))) {
                 return;
             }
         } catch (\Throwable $ex) {
             Log::warning('Falha ao preparar o documento assinado pelo WhatsApp', ['recipient' => $r->id, 'error' => $ex->getMessage()]);
         }
         if (! $r->email) {
-            $this->mobile('envelope_completed', $e, $r, $token, QueuedNotices::COMPLETED.($e->together ? QueuedNotices::TOGETHER : ''));
+            $this->mobile('envelope_completed', $e, $r, $token, QueuedNotices::of(QueuedNotices::COMPLETED, $e));
         }
     }
 
@@ -323,10 +319,10 @@ class Notifier
             lead: $e->together ? 'Todas as partes assinaram. As versões finais já estão disponíveis, uma para cada documento.' : ($e->hasSigners() ? 'Todas as partes assinaram. A versão final do documento já está disponível.' : 'A versão final do documento já está disponível.'),
             fromName: $r ? $e->sender->name : null,
             fromEmail: $r ? $e->sender->email : null,
-            details: self::details($e, 'Concluído', 'success', [['label' => 'Concluído em', 'value' => self::when($e->completed_at)], ...self::linkUntil($r)]),
+            details: self::details($e, 'Concluído', 'success', [['label' => 'Concluído em', 'value' => self::when($e->completed_at)], ...self::linkUntil($e, $r)]),
             unsubscribeUrl: $watcher ? self::unsubscribe($watcher, 'envelope.completed') : null,
         );
-        $this->send($r ? $r->email : $watcher->email, $r ? $mail->about(QueuedNotices::COMPLETED.($e->together ? QueuedNotices::TOGETHER : ''), 'envelope_completed', $e, $r) : $mail);
+        $this->send($r ? $r->email : $watcher->email, $r ? $mail->about(QueuedNotices::of(QueuedNotices::COMPLETED, $e), 'envelope_completed', $e, $r) : $mail);
         if ($r) {
             $this->mobileCompleted($e, $r, $token);
             $this->trail($e, $r, QueuedNotices::COMPLETED);
@@ -354,8 +350,8 @@ class Notifier
             lead: $e->together ? 'Os documentos foram concluídos, e as versões finais já estão disponíveis.' : 'O documento foi concluído e a versão final já está disponível.',
             fromName: $e->sender->name,
             fromEmail: $e->sender->email,
-            details: self::details($e, 'Concluído', 'success', [['label' => 'Concluído em', 'value' => self::when($e->completed_at)], ...self::linkUntil($r)]),
-        ))->about(QueuedNotices::COMPLETED.($e->together ? QueuedNotices::TOGETHER : ''), 'envelope_completed', $e, $r));
+            details: self::details($e, 'Concluído', 'success', [['label' => 'Concluído em', 'value' => self::when($e->completed_at)], ...self::linkUntil($e, $r)]),
+        ))->about(QueuedNotices::of(QueuedNotices::COMPLETED, $e), 'envelope_completed', $e, $r));
         $this->mobileCompleted($e, $r, $token);
         $this->trail($e, $r, QueuedNotices::COMPLETED);
     }
@@ -446,7 +442,7 @@ class Notifier
         if ($this->hold('expiring', $r->sessionKey(), $e, $r, $r, $token)) {
             return;
         }
-        $notice = QueuedNotices::EXPIRING.($e->together ? QueuedNotices::TOGETHER : '');
+        $notice = QueuedNotices::of(QueuedNotices::EXPIRING, $e);
         if ($e->test_link) {
             return; // link de teste (SigningTestLinks): nenhum aviso
         }

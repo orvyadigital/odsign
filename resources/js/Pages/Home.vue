@@ -131,8 +131,7 @@ function dismissInvite() {
 }
 
 /** Novidades pelo WhatsApp: a escolha some com o convite. */
-const newsBusy = ref(false);
-const answerNews = (accept: boolean) => router.post(route('home.news'), { accept }, { preserveScroll: true, onStart: () => (newsBusy.value = true), onFinish: () => (newsBusy.value = false) });
+const answerNews = (accept: boolean) => run('news', route('home.news'), { accept }, { preserveScroll: true });
 
 // ---------------------------------------------------------------- faixa do plano (administrador)
 // Desde 02/12/2026 na largura toda, acima da saudação: o ícone grande, a data em destaque, os dias que faltam, o uso do
@@ -235,7 +234,7 @@ const planBanner = computed(() => {
                 <HomeUsageCard v-if="usage" :usage="usage" />
             </div>
             <PhoneInvite v-if="phoneInvite && inviteOpen" class="mb-6" :href="preview ? route('superadmin.settings.signup.preview', { etapa: 'phone' }) : route('phone.show')" @dismiss="dismissInvite" />
-            <NewsInvite v-if="newsInvite" class="mb-6" :busy="newsBusy" @answer="answerNews" />
+            <NewsInvite v-if="newsInvite" class="mb-6" :busy="busy === 'news'" @answer="answerNews" />
             <!-- O que está em andamento, com o que pede algo da pessoa primeiro, e o que mudou por último (27/12/2026, sem Precisa de você). -->
             <div v-if="hasAccount || articles.length" class="ods-home-column">
                 <div class="ods-home-pair">

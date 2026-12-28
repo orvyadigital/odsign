@@ -70,6 +70,8 @@ para com o motivo. Vídeo e documento no topo não servem.
 
 ## Como a pessoa sai
 
+A saída vale para o celular: por qualquer caminho abaixo, saem todos os cadastros com o mesmo número confirmado e o aceite de quem assinou.
+
 - **Não quero receber**, em toda mensagem: o webhook casa o clique com a nossa mensagem (`context.id`), tira o celular das duas
   listas na hora e responde uma vez, na conversa que o toque abriu, que a saída valeu. Só esse botão é lido, e nada do que a pessoa
   escreve.

@@ -83,7 +83,7 @@ class EnvelopeSets
     }
 
     /** @throws ValidationException nada foi enviado */
-    public function send(Envelope $source): EnvelopeSet
+    public function send(Envelope $source): void
     {
         $source->load(['documents', 'recipients.fields', 'sender', 'account']);
         if ($errors = [...$this->errors($source), ...$this->envelopes->sendErrors($source)]) {
@@ -137,8 +137,6 @@ class EnvelopeSets
             }
         });
         app(AccountAlerts::class)->usage($sent[0]->account);
-
-        return $set;
     }
 
     /** Um envelope novo só com este documento: os ajustes, as pessoas e os campos dele, com o arquivo na própria pasta. */
@@ -209,27 +207,28 @@ class EnvelopeSets
      * O que uma correção deixou diferente dos outros (outra forma de autenticação, por exemplo) fica para depois, sozinho. Vazio: nada
      * espera por ela.
      *
+     * @param  Collection<int, Recipient>|null  $set  `$r->inSet()`, quando quem chama já o tem
      * @return Collection<int, Recipient>
      */
-    public function toSign(Recipient $r): Collection
+    public function toSign(Recipient $r, ?Collection $set = null): Collection
     {
         $signing = app(SigningService::class);
         if (! $r->set_key) {
             return new Collection($signing->state($r) === 'sign' ? [$r] : []);
         }
-        $pending = $r->inSet()->filter(fn (Recipient $x) => $x->needsAction() && $signing->state($x) === 'sign')->values();
+        $pending = ($set ?? $r->inSet())->filter(fn (Recipient $x) => $x->needsAction() && $signing->state($x) === 'sign')->values();
         $like = $pending->firstWhere('id', $r->id) ?? $pending->first();
 
         return $pending->filter(fn (Recipient $x) => self::asked($x) === self::asked($like))->values();
     }
 
-    /** Sem nada a assinar, o documento do conjunto que a página do link mostra: o que ainda vai concluir, os assinados e, por fim, os encerrados. */
-    public function shown(Recipient $r): Recipient
+    /** Sem nada a assinar, o documento do conjunto que a página do link mostra: o que ainda vai concluir, os assinados e, por fim, os encerrados. @param  Collection<int, Recipient>|null  $set  como em toSign */
+    public function shown(Recipient $r, ?Collection $set = null): Recipient
     {
         $signing = app(SigningService::class);
         $order = ['finalizing', 'signed', 'completed', 'correcting', 'waiting', 'sign', 'expired', 'declined', 'voided'];
 
-        return $r->set_key ? $r->inSet()->sortBy(fn (Recipient $x) => [array_search($signing->state($x), $order, true), $x->id === $r->id ? 0 : 1])->first() ?? $r : $r;
+        return $r->set_key ? ($set ?? $r->inSet())->sortBy(fn (Recipient $x) => [array_search($signing->state($x), $order, true), $x->id === $r->id ? 0 : 1])->first() ?? $r : $r;
     }
 
     /** O que se pede à pessoa neste envelope. */
@@ -305,8 +304,7 @@ class EnvelopeSets
         if (! $r->set_key) {
             return false;
         }
-        $others = Recipient::ofSet($r->set_key)->reject(fn (Recipient $x) => $x->id === $r->id);
-        $heir = $others->first(fn (Recipient $x) => $x->envelope->isInProgress()) ?? $others->first();
+        $heir = Recipient::heirOf($r->set_key, $r->id);
         if (! $heir) {
             DB::table('envelope_set_links')->where('set_key', $r->set_key)->delete();
 

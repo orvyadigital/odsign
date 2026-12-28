@@ -35,9 +35,4 @@ class WhatsappCampaignSend extends Model
     {
         return $this->user ?? $this->subscriber;
     }
-
-    public function message(): BelongsTo
-    {
-        return $this->belongsTo(WhatsappMessage::class, 'whatsapp_message_id');
-    }
 }

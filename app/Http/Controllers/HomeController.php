@@ -61,7 +61,7 @@ class HomeController extends Controller
         $undelivered = $this->undelivered($u, (clone $envelopes)->whereNotIn('id', (clone $mine)->select('id')));
         $expiring = (clone $envelopes)->where('sender_id', $u->id)->whereNotIn('id', (clone $mine)->select('id'))->whereKeyNot(array_keys($undelivered['who']))
             ->whereIn('status', Envelope::SIGNABLE)->whereNotNull('expires_at')->where('expires_at', '<=', now()->addDays(self::EXPIRING_DAYS));
-        $attention = $undelivered['envelopes']->concat((clone $expiring)->with(['recipients', 'sender'])->orderBy('expires_at')->orderBy('id')->limit(self::ROWS)->get())->take(self::ROWS);
+        $attention = $undelivered['envelopes']->concat($expiring->with(['recipients', 'sender'])->orderBy('expires_at')->orderBy('id')->limit(self::ROWS)->get())->take(self::ROWS);
 
         // Em andamento: a tela põe antes `tasks` e `attention`; dos demais, os que estão perto do prazo primeiro. Nenhum envelope aparece duas vezes na página.
         $shown = [...$tasks->modelKeys(), ...$attention->pluck('id')->all()];
@@ -78,8 +78,6 @@ class HomeController extends Controller
         return Inertia::render('Home', [
             'tasks' => $rows($tasks),
             'attention' => $rows($attention),
-            // TODO(27/12/2026): `pending` (o contador de Precisa de você) sai depois de publicado o build sem o bloco; a tela antiga ainda o usa.
-            'pending' => ['tasks' => (clone $mine)->count(), 'attention' => count($undelivered['who']) + $expiring->count()],
             'progress' => $rows($progress),
             'recent' => $rows($recent),
             // TODO(24/12/2026): `overview`, `templates` e `onboarding` (com as rotas dele) saem depois de publicado o build sem eles; as telas antigas ainda os usam.

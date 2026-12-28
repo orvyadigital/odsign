@@ -528,9 +528,9 @@ class EnvelopeController extends Controller implements HasMiddleware
             // Agenda de contatos: liga cada destinatário ao contato (o escolhido ou o de mesmo nome) e, com "Adicionar aos
             // contatos", cadastra quem ainda não está. Só depois do envio, que já conferiu nomes, e-mails e celulares.
             app(ContactBook::class)->remember($envelope->fresh(), $request->user());
-            $count = $corrected || ! $envelope->fresh()->set_id ? 1 : Envelope::where('set_id', $envelope->fresh()->set_id)->count();
-            // Quem envia e também assina na primeira vez (Sou o único signatário, Incluir-me): segue direto para assinar.
             $sent = $envelope->fresh();
+            $count = $corrected || ! $sent->set_id ? 1 : Envelope::where('set_id', $sent->set_id)->count();
+            // Quem envia e também assina na primeira vez (Sou o único signatário, Incluir-me): segue direto para assinar.
             $mine = $corrected ? null : $sent->recipients()->where('email', $request->user()->email)->whereIn('status', ['sent', 'delivered'])
                 ->where('routing_order', $sent->current_routing_order)->first();
             if ($mine) {

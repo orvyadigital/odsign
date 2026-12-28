@@ -174,6 +174,26 @@ class OAuthEventsTest extends TestCase
         $this->assertNotNull(WebhookDelivery::where('event', 'connection.revoked')->sole()->delivered_at);
     }
 
+    public function test_envelope_events_stop_while_who_authorized_is_blocked_or_the_account_is_suspended(): void
+    {
+        $user = $this->admin();
+        $this->connect($user);
+        $envelope = (new Envelope)->forceFill(['id' => 91, 'account_id' => $user->account_id, 'subject' => 'Contrato', 'status' => 'sent']);
+        $send = function () use ($envelope) {
+            app(WebhookDispatcher::class)->envelope($envelope, 'envelope.sent');
+
+            return WebhookDelivery::where('event', 'envelope.sent')->count();
+        };
+
+        $user->update(['status' => 'inactive']);
+        $this->assertSame(0, $send());
+        $user->update(['status' => 'active']);
+        $this->assertSame(1, $send());
+        $user->account->update(['status' => 'suspended']);
+        $this->assertSame(1, $send());
+        $this->assertSame('suspended', WebhookDelivery::where('event', 'account.plan_changed')->latest('id')->first()->payload['account']['status']);
+    }
+
     public function test_an_event_that_cannot_be_recorded_never_undoes_what_is_around_it(): void
     {
         $user = $this->admin();

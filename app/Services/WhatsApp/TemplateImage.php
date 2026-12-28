@@ -48,10 +48,16 @@ class TemplateImage
             return $id;
         }
         $image = $this->read($t);
-        $id = $this->whatsapp->client()->uploadMedia($image['bytes'], $image['mime'], 'imagem.'.($image['mime'] === 'image/png' ? 'png' : 'jpg'));
+        $id = $this->whatsapp->client()->uploadMedia($image['bytes'], $image['mime'], self::filename($image['mime']));
         Cache::put($key, $id, now()->addDays(self::MEDIA_DAYS));
 
         return $id;
+    }
+
+    /** O nome com que a imagem vai para a Meta. */
+    public static function filename(string $mime): string
+    {
+        return 'imagem.'.($mime === 'image/png' ? 'png' : 'jpg');
     }
 
     /** A Meta recusou a mídia: a próxima mensagem sobe a imagem de novo. */

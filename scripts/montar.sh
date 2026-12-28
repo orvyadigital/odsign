@@ -32,12 +32,13 @@ die() { printf 'PAROU: %s\n' "$*" >&2; exit 1; }
 free_mb() { awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo; }
 g() { git -c safe.directory="$ROOT" "$@"; }
 
-[[ $MODE =~ ^(conferir|--montar|--imagem)$ ]] || { sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[[ $MODE =~ ^(conferir|--montar|--imagem|--chaves)$ ]] || { sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 [[ $MODE != --imagem || $VERSION =~ ^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$ ]] || die 'uso: scripts/montar.sh --imagem <versão>'
 [[ $EUID == 0 ]] || die 'rode como root.'
 COMMIT=$(g rev-parse HEAD) || die 'não é um repositório git.'
 SHORT=${COMMIT:0:8}
 telas_de() { g ls-tree "$1" -- "${TELAS[@]}" | sha256sum | cut -c1-64; }
+imagem_de() { g ls-tree -r "$1" -- docker/php | sha256sum | cut -c1-64; }
 KEY=$(telas_de "$COMMIT")
 # Deixado por scripts/publicar.sh ao lado das telas no ar: o commit e a soma do que as gerou.
 LIVE=$(sed -n 's/^commit=//p' public/build/.montagem 2>/dev/null); LIVE_KEY=$(sed -n 's/^telas=//p' public/build/.montagem 2>/dev/null)
@@ -63,6 +64,13 @@ sys.exit(0 if have == want else 1)
 PY
 }
 
+# Para o scripts/publicar.sh, que já tem a trava: o que as telas, a imagem e o vendor deste commit têm de ser. Só lê.
+if [[ $MODE == --chaves ]]; then
+    say "telas=$KEY"; say "imagem=$(imagem_de "$COMMIT")"
+    if vendor_ok; then say 'vendor=1'; else say 'vendor=0'; fi
+    exit 0
+fi
+
 # ------------------------------------------------------------------------------------------------ conferência
 problems=(); no() { problems+=("$1"); }
 if [[ $MODE != --imagem ]]; then
@@ -86,7 +94,7 @@ if [[ -n $LIVE ]]; then say "Telas no ar: commit ${LIVE:0:8}."; else say 'Telas 
 say "Memória disponível: $free MB. Disco livre: $disk GB."
 do_telas=0; do_node=0; do_vendor=0; do_image=0
 if [[ $MODE == --imagem ]]; then
-    PREV=$(tr -d '[:space:]' < VERSION); IMAGE_KEY=$(g ls-tree -r "$COMMIT" -- docker/php | sha256sum | cut -c1-64)
+    PREV=$(tr -d '[:space:]' < VERSION); IMAGE_KEY=$(imagem_de "$COMMIT")
     same() { [[ $(docker image inspect --format '{{index .Config.Labels "br.com.odsign.php"}}' "odsign-php:$1" 2>/dev/null) == "$IMAGE_KEY" ]]; }
     # A base (php:8.5-cli) não é fixa: com mais de 30 dias, a imagem é refeita para levar as correções dela.
     recent() { (( $(date +%s) - $(date -d "$(docker image inspect --format '{{.Created}}' "odsign-php:$1")" +%s) < 2592000 )); }

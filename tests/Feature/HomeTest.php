@@ -83,7 +83,6 @@ class HomeTest extends TestCase
         $home = $this->home($user);
         $this->assertSame([$sign->id], $this->ids($home['tasks']));
         $this->assertSame([$expiring->id], $this->ids($home['attention']));
-        $this->assertSame(['tasks' => 1, 'attention' => 1], $home['pending']);
         $this->assertSame(2, $home['attention'][0]['expires_in']);
         $this->assertSame([$theirs->id, $far->id], $this->ids($home['progress']));
         $this->assertSame(1, $home['progress'][0]['expires_in']);
@@ -101,7 +100,6 @@ class HomeTest extends TestCase
         $home = $this->home($user);
         $this->assertSame([$e->id], $this->ids($home['attention']));
         $this->assertSame('Ana Lima', $home['attention'][0]['undelivered']);
-        $this->assertSame(1, $home['pending']['attention'], 'o prazo e o convite do mesmo envelope contam uma vez');
 
         $e->recipients()->update(['status' => 'delivered']);
         $this->assertNull($this->home($user)['attention'][0]['undelivered'], 'a pessoa abriu o documento');

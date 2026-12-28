@@ -21,7 +21,7 @@ import WaOverview from '@/Components/Superadmin/WhatsApp/WaOverview.vue';
 import WaTemplateDrawer from '@/Components/Superadmin/WhatsApp/WaTemplateDrawer.vue';
 import WaTemplates from '@/Components/Superadmin/WhatsApp/WaTemplates.vue';
 import type { WaAction, WaCategory, WaConnection, WaKpis, WaMarketing, WaMarketingTemplate, WaMethod, WaQrConnection, WaSessionText, WaTemplate, WaVariable } from '@/Components/Superadmin/WhatsApp/types';
-import { relativeTime } from '@/lib/format';
+import { plural, relativeTime } from '@/lib/format';
 import type { Paginated } from '@/types';
 
 /**
@@ -81,7 +81,6 @@ const connectionCard = computed(() => {
 });
 const sender = computed(() => props.connection.snapshot.numbers.find((n) => n.id === props.connection.phone_number_id));
 const deliveredPct = computed(() => (props.kpis.month_total ? Math.round((props.kpis.delivered / props.kpis.month_total) * 100) : 0));
-const plural = (n: number, one: string, many: string) => `${n.toLocaleString('pt-BR')} ${n === 1 ? one : many}`;
 
 // ---------------------------------------------------------------- modelos
 const drawer = ref(false);

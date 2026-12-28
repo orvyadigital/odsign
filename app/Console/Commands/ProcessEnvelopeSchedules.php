@@ -39,19 +39,7 @@ class ProcessEnvelopeSchedules extends Command
         $this->sets = [];
         Envelope::envelopes()->whereIn('status', Envelope::SIGNABLE)->with(['recipients', 'sender', 'account'])->chunkById(100, function ($envelopes) {
             foreach ($envelopes as $e) {
-                try {
-                    if ($e->set_id) {
-                        $this->processSet($e->set_id);
-                    } elseif ($step = $this->process($e)) {
-                        $this->done[$step]++;
-                    }
-                } catch (DocumentStorageException) {
-                    // Detalhe já registrado no log pelo DocumentStorage; nova tentativa na próxima execução.
-                } catch (\Throwable $ex) {
-                    // A falha de um envelope (ex.: PDF que o FPDI não importa) vai para o log e não para a rotina: os das outras
-                    // contas seguem com conclusões, lembretes, avisos e expirações.
-                    report($ex);
-                }
+                $e->set_id ? $this->guarded(fn () => $this->processSet($e->set_id)) : $this->step($e);
             }
         });
 
@@ -61,6 +49,27 @@ class ProcessEnvelopeSchedules extends Command
         $this->info("Lembretes: {$this->done['reminded']} · Avisos: {$this->done['warned']} · Expirados: {$this->done['expired']} · Concluídos: {$this->done['completed']} · Correções paradas: {$forgotten}");
 
         return self::SUCCESS;
+    }
+
+    /** A falha de um envelope (ex.: PDF que o FPDI não importa) vai para o log e não para a rotina: os outros seguem. */
+    protected function guarded(callable $fn): void
+    {
+        try {
+            $fn();
+        } catch (DocumentStorageException) {
+            // Detalhe já registrado no log pelo DocumentStorage; nova tentativa na próxima execução.
+        } catch (\Throwable $ex) {
+            report($ex);
+        }
+    }
+
+    protected function step(Envelope $e): void
+    {
+        $this->guarded(function () use ($e) {
+            if ($step = $this->process($e)) {
+                $this->done[$step]++;
+            }
+        });
     }
 
     /** @var array<string, true> conjuntos já vistos nesta execução */
@@ -75,14 +84,7 @@ class ProcessEnvelopeSchedules extends Command
         $this->sets[$setId] = true;
         app(SetNotices::class)->together(function () use ($setId) {
             foreach (Envelope::envelopes()->where('set_id', $setId)->whereIn('status', Envelope::SIGNABLE)->with(['recipients', 'sender', 'account', 'set'])->orderBy('set_position')->get() as $e) {
-                try {
-                    if ($step = $this->process($e)) {
-                        $this->done[$step]++;
-                    }
-                } catch (DocumentStorageException) {
-                } catch (\Throwable $ex) {
-                    report($ex);
-                }
+                $this->step($e);
             }
         });
     }

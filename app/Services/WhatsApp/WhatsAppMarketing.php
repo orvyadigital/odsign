@@ -155,14 +155,35 @@ class WhatsAppMarketing
         if ($accepts === self::accepts($u)) {
             return;
         }
+        $this->mark($u, $accepts, $source);
+        if (! $accepts && $u->phone && $u->phone_verified_at) {
+            $this->leave([$u->phone], $source, verified: true);
+        }
+    }
+
+    protected function mark(User $u, bool $accepts, string $source): void
+    {
         $u->forceFill($accepts
             ? ['whatsapp_marketing_at' => now(), 'whatsapp_marketing_source' => $source, 'whatsapp_marketing_off_at' => null]
             : ['whatsapp_marketing_at' => null, 'whatsapp_marketing_source' => $source, 'whatsapp_marketing_off_at' => now()])->save();
         ActivityLog::record('whatsapp_marketing_changed', $u, ['accepts' => $accepts, 'source' => $source], $u->activityLabel().($accepts ? ' (aceitou)' : ' (saiu)'));
-        if (! $accepts && $u->phone && $u->phone_verified_at) {
-            // O mesmo celular pode ter aceitado depois de assinar: quem sai, sai dos dois.
-            WhatsappSubscriber::where('phone', $u->phone)->whereNotNull('accepted_at')->get()->each(fn (WhatsappSubscriber $s) => $this->unsubscribe($s, $source));
-        }
+    }
+
+    /**
+     * O mesmo celular pode ter aceitado depois de assinar ou em outro cadastro: quem sai, sai de todos.
+     *
+     * @param  list<string>  $phones
+     * @param  bool  $verified  dos cadastros, só os que confirmaram o celular
+     * @return bool alguém estava na lista e saiu
+     */
+    protected function leave(array $phones, string $source, bool $verified = false): bool
+    {
+        $users = User::whereIn('phone', $phones)->whereNotNull('whatsapp_marketing_at')->when($verified, fn (Builder $q) => $q->whereNotNull('phone_verified_at'))->get();
+        $subscribers = WhatsappSubscriber::whereIn('phone', $phones)->whereNotNull('accepted_at')->get();
+        $users->each(fn (User $u) => $this->mark($u, false, $source));
+        $subscribers->each(fn (WhatsappSubscriber $s) => $this->unsubscribe($s, $source));
+
+        return $users->isNotEmpty() || $subscribers->isNotEmpty();
     }
 
     /** O convite do Início: uma vez, para quem ainda não escolheu e tem, ou consegue confirmar, o celular. */
@@ -224,32 +245,14 @@ class WhatsAppMarketing
     /** @return bool alguém estava na lista e saiu */
     public function optOut(string $phone, string $source = 'whatsapp'): bool
     {
-        $phones = $this->phones($phone);
-        $users = User::whereIn('phone', $phones)->whereNotNull('whatsapp_marketing_at')->get();
-        $subscribers = WhatsappSubscriber::whereIn('phone', $phones)->whereNotNull('accepted_at')->get();
-        $users->each(fn (User $u) => $this->choose($u, false, $source));
-        $subscribers->each(fn (WhatsappSubscriber $s) => $this->unsubscribe($s, $source));
-
-        return $users->isNotEmpty() || $subscribers->isNotEmpty();
+        return $this->leave(Phone::fromWhatsapp($phone), $source);
     }
 
     protected function back(string $phone): void
     {
-        $phones = $this->phones($phone);
+        $phones = Phone::fromWhatsapp($phone);
         User::whereIn('phone', $phones)->whereNull('whatsapp_marketing_at')->where('whatsapp_marketing_source', 'whatsapp')->get()->each(fn (User $u) => $this->choose($u, true, 'whatsapp'));
         WhatsappSubscriber::whereIn('phone', $phones)->whereNull('accepted_at')->where('source', 'whatsapp')->update(['accepted_at' => now(), 'off_at' => null]);
-    }
-
-    /** O wa_id do Brasil pode vir sem o nono dígito. @return list<string> */
-    protected function phones(string $waId): array
-    {
-        $digits = (string) preg_replace('/\D+/', '', $waId);
-        $phones = [$digits];
-        if (preg_match('/^55(\d{2})(\d{8})$/', $digits, $m)) {
-            $phones[] = "55{$m[1]}9{$m[2]}";
-        }
-
-        return $phones;
     }
 
     // ---------------------------------------------------------------- público
@@ -317,10 +320,20 @@ class WhatsAppMarketing
     /** Dos que assinaram, só o aceite conta como acontecimento. @return Builder<WhatsappSubscriber> */
     protected function dueSubscribers(WhatsappCampaign $c): Builder
     {
-        $until = now()->subDays($c->delay_days);
         $q = $this->subscribers($c->audience ?? []);
 
-        return $c->trigger === 'welcome' ? $q->whereBetween('accepted_at', [($c->started_at ?? now())->copy()->subDays($c->delay_days), $until]) : $q->whereRaw('1 = 0');
+        return $c->trigger === 'welcome' ? $q->whereBetween('accepted_at', $this->window($c)) : $q->whereRaw('1 = 0');
+    }
+
+    /**
+     * Quando o acontecimento tem de ter sido para o prazo vencer agora, e depois que a automação começou: ligar uma automação nunca
+     * dispara para quem já passou do prazo antes.
+     *
+     * @return array{Carbon, Carbon}
+     */
+    protected function window(WhatsappCampaign $c): array
+    {
+        return [($c->started_at ?? now())->copy()->subDays($c->delay_days), now()->subDays($c->delay_days)];
     }
 
     /** @return Builder<Envelope> quem já enviou documento */
@@ -330,15 +343,13 @@ class WhatsAppMarketing
     }
 
     /**
-     * Quem entra na automação agora: o prazo venceu depois que ela começou. Ligar uma automação nunca dispara para quem já
-     * passou do prazo antes.
+     * Quem entra na automação agora (window).
      *
      * @return Builder<User>
      */
     protected function due(WhatsappCampaign $c): Builder
     {
-        $until = now()->subDays($c->delay_days);
-        $since = ($c->started_at ?? now())->copy()->subDays($c->delay_days);
+        [$since, $until] = $this->window($c);
         $q = $this->audience($c->audience ?? []);
 
         return match ($c->trigger) {
@@ -422,6 +433,9 @@ class WhatsAppMarketing
         if ($this->obstacle() || ! Dates::isDaytime(now())) {
             return 0;
         }
+        if (! WhatsappCampaign::whereIn('status', ['scheduled', ...WhatsappCampaign::RUNNING])->exists()) {
+            return 0;
+        }
         foreach (WhatsappCampaign::with('template')->where('kind', 'campaign')->where('status', 'scheduled')->where('scheduled_at', '<=', now())->get() as $c) {
             if ($this->ready($c)) {
                 $this->enroll($c, $this->audience($c->audience ?? []), $this->subscribers($c->audience ?? []), ['status' => 'sending', 'started_at' => now()]);
@@ -463,7 +477,9 @@ class WhatsAppMarketing
             if (WhatsappCampaign::whereKey($c->id)->lockForUpdate()->value('status') !== $c->status) {
                 return;
             }
-            $add = fn (string $column, iterable $ids) => collect($ids)->chunk(500)->each(fn ($chunk) => WhatsappCampaignSend::insertOrIgnore(
+            // A janela da automação só cresce: quem já entrou não é gravado de novo a cada minuto.
+            $in = fn (string $column) => WhatsappCampaignSend::where('whatsapp_campaign_id', $c->id)->whereNotNull($column)->pluck($column);
+            $add = fn (string $column, iterable $ids) => collect($ids)->diff($in($column))->chunk(500)->each(fn ($chunk) => WhatsappCampaignSend::insertOrIgnore(
                 $chunk->map(fn ($id) => ['whatsapp_campaign_id' => $c->id, $column => $id, 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()])->values()->all()
             ));
             $add('user_id', $people->orderBy('users.id')->get(['users.id', 'users.phone'])->unique('phone')->pluck('id'));
@@ -513,9 +529,7 @@ class WhatsAppMarketing
 
             return;
         }
-        if ($issues = $this->templateIssues($c->template)) {
-            $this->pause($c, $issues[0]);
-
+        if (! $this->ready($c)) {
             return;
         }
         if ($why = $this->skips($send, $c, $u)) {
@@ -545,9 +559,10 @@ class WhatsAppMarketing
 
             return;
         }
-        $send->update(['status' => $message->status === 'failed' ? 'failed' : 'sent', 'reason' => $message->status === 'failed' ? mb_substr((string) $message->error, 0, 200) : null]);
         if ($message->status === 'failed') {
             $this->failed($message);
+        } else {
+            $send->update(['status' => 'sent', 'reason' => null]);
         }
         $this->finish($c);
     }

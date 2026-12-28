@@ -38,20 +38,13 @@ const props = defineProps<{
 const page = usePage();
 
 const adTracking = useForm({ enabled: !!props.ads });
-/** Salva na hora; a escolha que não foi salva (sem internet) volta. */
-function saveAdTracking(enabled: boolean) {
-    const before = adTracking.enabled;
-    let saved = false;
-    adTracking.enabled = enabled;
-    adTracking.put(route('settings.ad-tracking.update'), { preserveScroll: true, onSuccess: () => (saved = true), onFinish: () => saved || (adTracking.enabled = before) });
-}
-
 const news = useForm({ enabled: !!props.marketing });
-function saveNews(enabled: boolean) {
-    const before = news.enabled;
+/** Salva na hora; a escolha que não foi salva (sem internet) volta. */
+function saveSwitch(form: typeof news, url: string, enabled: boolean) {
+    const before = form.enabled;
     let saved = false;
-    news.enabled = enabled;
-    news.put(route('settings.whatsapp-marketing.update'), { preserveScroll: true, onSuccess: () => (saved = true), onFinish: () => saved || (news.enabled = before) });
+    form.enabled = enabled;
+    form.put(url, { preserveScroll: true, onSuccess: () => (saved = true), onFinish: () => saved || (form.enabled = before) });
 }
 
 const form = useForm({ name: props.profile.name, timezone: props.profile.timezone });
@@ -231,7 +224,7 @@ function removePhoto() {
                     :disabled="impersonating || news.processing"
                     label="Receber novidades do ODSign"
                     description="Dicas, novidades e ofertas do ODSign no seu celular confirmado. Desligue quando quiser: os códigos e os avisos dos seus documentos continuam."
-                    @update:model-value="(v) => saveNews(!!v)"
+                    @update:model-value="(v) => saveSwitch(news, route('settings.whatsapp-marketing.update'), !!v)"
                 />
                 <p v-if="news.enabled && !phone.verified" class="mt-4 text-xs text-on-surface-variant">As mensagens começam quando você confirmar o celular.</p>
                 <p v-if="impersonating" class="mt-4 text-xs text-warning-600">A escolha é da própria pessoa: não dá para alterar no "acessar como".</p>
@@ -244,7 +237,7 @@ function removePhoto() {
                     :disabled="impersonating || adTracking.processing"
                     label="Informar ao Google"
                     description="Informar ao Google que o anúncio que trouxe você virou cadastro ou pagamento (só o código do clique, sem nome, e-mail ou celular)."
-                    @update:model-value="(v) => saveAdTracking(!!v)"
+                    @update:model-value="(v) => saveSwitch(adTracking, route('settings.ad-tracking.update'), !!v)"
                 />
                 <p v-if="impersonating" class="mt-4 text-xs text-warning-600">A escolha é da própria pessoa: não dá para alterar no "acessar como".</p>
             </UiCard>

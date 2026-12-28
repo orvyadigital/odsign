@@ -23,20 +23,26 @@ COMMIT=$(g rev-parse HEAD); NEW=$OUT/${COMMIT:0:8}
 [[ -z $(g status --porcelain) ]] || die 'há mudança sem commit na pasta (de outra sessão?).'
 LIVE=$(sed -n 's/^commit=//p' public/build/.montagem 2>/dev/null || true)
 [[ -z $LIVE ]] || g merge-base --is-ancestor "$LIVE" "$COMMIT" || die "o commit não contém o das telas no ar (${LIVE:0:8})."
-g diff --quiet "${LIVE:-$COMMIT}" "$COMMIT" -- docker/php || die 'a imagem odsign-php mudou: publique pela troca de versão (docs/superadmin.md).'
+KEYS=$("$HERE/montar.sh" --chaves) || die 'não foi possível ler as somas do scripts/montar.sh.'
+key() { sed -n "s/^$1=//p" <<<"$KEYS"; }
+# A imagem no ar tem de ser a deste commit: o montar.sh grava nela a soma do docker/php. A de antes dele não tem a soma, e vale o commit
+# das telas no ar.
+APP=$(compose ps -q app) && [[ -n $APP ]] || die 'o contêiner do app não está no ar.'
+IMAGE=$(docker inspect --format '{{index .Config.Labels "br.com.odsign.php"}}' "$APP") || die 'não foi possível ler a imagem no ar.'
+if [[ -n $IMAGE ]]; then [[ $IMAGE == "$(key imagem)" ]]; else g diff --quiet "${LIVE:-$COMMIT}" "$COMMIT" -- docker/php; fi \
+    || die 'a imagem odsign-php mudou: faça antes a troca de versão (docs/superadmin.md) e rode de novo.'
 telas=0; vendor=0
 [[ ! -s $NEW/build/manifest.json ]] || telas=1
 [[ ! -s $NEW/vendor/autoload.php ]] || vendor=1
-KEY=$(g ls-tree "$COMMIT" -- resources app routes config lang vite.config.ts package.json package-lock.json tsconfig.json .npmrc | sha256sum | cut -c1-64)
-if (( ! telas )) && [[ $(sed -n 's/^telas=//p' public/build/.montagem 2>/dev/null) != "$KEY" ]]; then die 'as telas deste commit não foram montadas: scripts/montar.sh.'; fi
-if (( ! vendor )); then # o vendor da pasta tem de ser o do composer.lock
-    python3 -c 'import json,sys
-have={p["name"]:p["version"] for p in json.load(open("vendor/composer/installed.json"))["packages"]}; lock=json.load(open("composer.lock"))
-sys.exit(have!={p["name"]:p["version"] for p in lock["packages"]+lock["packages-dev"]})' || die 'o vendor deste commit não foi montado: scripts/montar.sh.'
-fi
+if (( ! telas )) && [[ $(sed -n 's/^telas=//p' public/build/.montagem 2>/dev/null) != "$(key telas)" ]]; then die 'as telas deste commit não foram montadas: scripts/montar.sh.'; fi
+(( vendor )) || [[ $(key vendor) == 1 ]] || die 'o vendor deste commit não foi montado: scripts/montar.sh.' # o da pasta é o do composer.lock?
 n=0; for c in "${CACHES[@]}"; do [[ ! -e bootstrap/cache/$c ]] || n=$((n + 1)); done
 (( n == 0 || n == ${#CACHES[@]} )) || die "caches do Laravel pela metade: $n."
-pending=$(art migrate:status --pending 2>/dev/null | grep -c Pending || true)
+# Com o vendor antigo, o Laravel deste commit pode nem iniciar: aí só o vendor novo resolve, e o migrate roda de qualquer jeito.
+boots=1
+if status=$(art migrate:status --pending 2>&1); then pending=$(grep -c Pending <<<"$status" || true)
+elif (( vendor )); then boots=0; pending='não deu para ler antes do vendor novo'
+else tail -5 <<<"$status" >&2; die 'não foi possível ler as migrações.'; fi
 echo "Commit ${COMMIT:0:8}. Telas novas: $telas. Vendor novo: $vendor. Migrações pendentes: $pending. Caches do Laravel: $n."
 if [[ ${1:-} != --valer ]]; then echo 'Conferido; nada foi gravado. Para publicar: scripts/publicar.sh --valer'; exit 0; fi
 
@@ -57,9 +63,9 @@ back() {
 trap back EXIT; trap 'exit 1' INT TERM
 # Os arquivos novos das telas entram antes, ao lado dos antigos: quem está com a página aberta ainda pede os antigos.
 (( ! telas )) || cp -r --update=none "$NEW/build/." "$build/"
-start=$(date +%s%3N); art down --retry=60
+start=$(date +%s%3N); art down --retry=60 || (( ! boots )) # sem o Laravel de pé, não há o que pôr em manutenção
 if (( vendor )); then mv vendor vendor.anterior; swapped=1; mv "$NEW/vendor" vendor; fi
-(( pending == 0 )) || art migrate --force
+art migrate --force # sem migração pendente, não faz nada
 if (( telas )); then for f in .montagem manifest.json; do cp "$NEW/build/$f" "$build/.$f.novo" && mv "$build/.$f.novo" "$build/$f"; done; fi
 sleep 2 # o opcache relê os arquivos a cada 2 s
 (( n == 0 )) || art optimize

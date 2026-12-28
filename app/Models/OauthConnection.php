@@ -64,7 +64,8 @@ class OauthConnection extends Model
 
     /**
      * O evento pode ir a este aplicativo: só o que a API também entregaria a ele, com a autorização de quem segue
-     * administrador e o escopo do assunto. O aviso da desconexão sai sempre.
+     * administrador e o escopo do assunto. Os de envelope param com o usuário bloqueado ou a conta suspensa, como a API; o
+     * account.plan_changed não, porque é ele que avisa a suspensão. O aviso da desconexão sai sempre.
      */
     public function receives(string $event): bool
     {
@@ -72,7 +73,10 @@ class OauthConnection extends Model
             return true;
         }
 
-        return $this->authorizedBy($this->user) && in_array($event === 'account.plan_changed' ? 'account:read' : 'envelopes:read', $this->scopes ?? [], true);
+        $plan = $event === 'account.plan_changed';
+
+        return $this->authorizedBy($this->user) && ($plan || $this->user->isActive())
+            && in_array($plan ? 'account:read' : 'envelopes:read', $this->scopes ?? [], true);
     }
 
     public function activityLabel(): string

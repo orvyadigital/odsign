@@ -58,6 +58,11 @@ export function relativeTime(iso: string | null | undefined): string {
     return formatDate(iso, false);
 }
 
+/** "1 pessoa", "1.200 pessoas". */
+export function plural(n: number, one: string, many: string): string {
+    return `${n.toLocaleString('pt-BR')} ${n === 1 ? one : many}`;
+}
+
 export function money(v: number | string | null | undefined): string {
     return Number(v ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }

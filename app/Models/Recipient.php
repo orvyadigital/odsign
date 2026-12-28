@@ -178,6 +178,28 @@ class Recipient extends Model
         return new Collection($all->values()->all());
     }
 
+    /** Quem responde pelo conjunto quando um envelope sai dele: a pessoa num envelope em curso ou, sem nenhum, no primeiro. */
+    public static function heirOf(string $key, ?int $except = null): ?self
+    {
+        $all = static::ofSet($key)->reject(fn (Recipient $r) => $r->id === $except);
+
+        return $all->first(fn (Recipient $r) => $r->envelope->isInProgress()) ?? $all->first();
+    }
+
+    /** A mesma pessoa em outro envelope do conjunto, sem carregar os demais (nulo: ela não está nele). */
+    public function inEnvelope(string $envelopeId): ?self
+    {
+        if ($envelopeId === $this->envelope_id) {
+            return $this;
+        }
+        if (! $this->set_key || ! Str::isUuid($envelopeId)) {
+            return null;
+        }
+        $r = static::where('set_key', $this->set_key)->where('envelope_id', $envelopeId)->with(['envelope' => fn ($q) => $q->withoutGlobalScopes()])->orderBy('id')->first();
+
+        return $r?->envelope ? $r : null;
+    }
+
     /** O que vale para a pessoa no conjunto todo (códigos já informados nesta sessão, tentativas): um por pessoa, e não por documento. */
     public function sessionKey(): string
     {
@@ -840,9 +862,8 @@ class Recipient extends Model
     protected static function byInheritedLink(string $hash): ?self
     {
         $key = DB::table('envelope_set_links')->where('token_hash', $hash)->value('set_key');
-        $all = $key ? static::ofSet($key) : null;
 
-        return $all?->first(fn (Recipient $r) => $r->envelope->isInProgress()) ?? $all?->first();
+        return $key ? static::heirOf($key) : null;
     }
 
     /** Validade do link informado (o atual, o anterior guardado na conclusão ou o link para compartilhar). */

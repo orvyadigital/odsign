@@ -19,11 +19,11 @@ import UiInput from '@/Components/ui/UiInput.vue';
 import UiRowMenu from '@/Components/ui/UiRowMenu.vue';
 import UiSwitch from '@/Components/ui/UiSwitch.vue';
 import { useConfirm } from '@/composables/useConfirm';
-import { formatDateTime, relativeTime } from '@/lib/format';
+import { formatDateTime, plural, relativeTime } from '@/lib/format';
 import WaCampaignDrawer from './WaCampaignDrawer.vue';
 import WaPreview from './WaPreview.vue';
 import WaSingleSend from './WaSingleSend.vue';
-import type { WaCampaign, WaMarketing, WaMarketingPerson, WaMarketingTemplate } from './types';
+import { TEMPLATE_TONE, type WaCampaign, type WaMarketing, type WaMarketingPerson, type WaMarketingTemplate } from './types';
 
 /**
  * Aba Marketing (26/12/2026): campanhas (um público, uma vez), automações (cada pessoa, tantos dias depois de um acontecimento)
@@ -34,7 +34,6 @@ const props = defineProps<{ marketing: WaMarketing }>();
 const emit = defineEmits<{ template: []; recreate: [t: WaMarketingTemplate] }>();
 
 const m = computed(() => props.marketing);
-const plural = (n: number, one: string, many: string) => `${n.toLocaleString('pt-BR')} ${n === 1 ? one : many}`;
 const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : '0%');
 
 const settings = useForm({ enabled: props.marketing.enabled, invites: props.marketing.invites, daily_limit: props.marketing.daily_limit as number | string, min_days: props.marketing.min_days as number | string });
@@ -79,7 +78,6 @@ const templateMenu = (t: WaMarketingTemplate) => [
     { label: 'Envio único', hidden: !!t.issue, disabled: !m.value.enabled, action: () => sendOne(t.id) },
     { label: recreateLabel(t), hidden: !t.recreate, action: () => emit('recreate', t) },
 ];
-const TEMPLATE_TONE: Record<string, 'success' | 'info' | 'danger' | 'warning'> = { APPROVED: 'success', PENDING: 'info', IN_APPEAL: 'info', REJECTED: 'danger', DISABLED: 'danger', PAUSED: 'warning' };
 
 const { request: confirmRequest, ask } = useConfirm();
 const move = (c: WaCampaign, to: 'pausar' | 'retomar' | 'cancelar', done?: () => void) =>

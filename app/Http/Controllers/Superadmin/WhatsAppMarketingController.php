@@ -116,9 +116,8 @@ class WhatsAppMarketingController extends Controller
             ->groupBy('whatsapp_campaign_id', 'whatsapp_campaign_sends.status', 'whatsapp_messages.status')->toBase()->get();
         foreach ($rows as $r) {
             $c = &$out[(int) $r->whatsapp_campaign_id];
-            $c ??= ['total' => 0, 'waiting' => 0, 'sent' => 0, 'delivered' => 0, 'read' => 0, 'failed' => 0, 'skipped' => 0];
+            $c ??= ['waiting' => 0, 'sent' => 0, 'delivered' => 0, 'read' => 0, 'failed' => 0, 'skipped' => 0];
             $n = (int) $r->total;
-            $c['total'] += $n;
             $c[match ($r->send_status) {
                 'pending', 'queued' => 'waiting',
                 default => $r->send_status,
@@ -193,8 +192,7 @@ class WhatsAppMarketingController extends Controller
     /** Pessoas que aceitaram receber, para o envio único (JSON). */
     public function people(Request $request)
     {
-        $q = trim((string) $request->query('q'));
-
+        $q = NameSearch::typed($request);
         if (mb_strlen($q) < 2) {
             return response()->json([]);
         }

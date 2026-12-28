@@ -201,6 +201,17 @@ class WhatsAppMarketingTest extends TestCase
         $this->assertNull($never->fresh()->whatsapp_marketing_at);
     }
 
+    public function test_leaving_in_one_account_leaves_in_every_one_with_the_same_confirmed_phone(): void
+    {
+        $a = $this->person('5511911110001');
+        $b = $this->person('5511911110001');
+        $other = $this->person('5511911110002');
+        $this->actingAs($a)->put(route('settings.whatsapp-marketing.update'), ['enabled' => false])->assertSessionHas('success');
+        $this->assertSame([null, null], [$a->fresh()->whatsapp_marketing_at, $b->fresh()->whatsapp_marketing_at]);
+        $this->assertNotNull($other->fresh()->whatsapp_marketing_at);
+        $this->assertSame([$other->id], app(WhatsAppMarketing::class)->reachable()->pluck('id')->all());
+    }
+
     public function test_the_profile_choice_is_the_persons_own_and_logged(): void
     {
         $u = $this->person('5511911110001', ['whatsapp_marketing_at' => null]);

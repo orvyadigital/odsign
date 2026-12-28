@@ -810,6 +810,38 @@ class WhatsAppIntegrationTest extends TestCase
         Queue::assertPushed(RelayWhatsAppAccountEvent::class, 2);
     }
 
+    public function test_the_account_in_use_and_the_former_ones_are_ours(): void
+    {
+        $this->whatsappReady();
+        config(['services.whatsapp_relay.url' => 'https://orvya.exemplo.com.br/webhooks/whatsapp']);
+        Queue::fake();
+        $m = WhatsappMessage::create(['action' => 'signing_invite', 'to' => '5511987654321', 'wamid' => 'wamid.CONTA', 'status' => 'accepted']);
+        $event = fn (string $account, string $field, array $value) => $this->signedPost(json_encode(['object' => 'whatsapp_business_account', 'entry' => [['id' => $account, 'changes' => [['field' => $field, 'value' => $value]]]]]))->assertOk();
+        $status = fn (string $account, string $status) => $event($account, 'messages', ['statuses' => [['id' => 'wamid.CONTA', 'status' => $status, 'timestamp' => '1800000000']]]);
+        $use = function (string $account, bool $active) {
+            Integration::where('type', 'whatsapp')->first()->update(['active' => $active]);
+            config(['services.whatsapp' => ['waba_id' => $account] + config('services.whatsapp')]);
+            $this->app->forgetInstance(WhatsAppService::class);
+        };
+
+        // A do painel está desligada, e a do .env é a que envia: o aviso dela é nosso.
+        $use('444', false);
+        $status('444', 'sent');
+        $this->assertSame('sent', $m->fresh()->status);
+
+        // Trocada a conta, a situação do que saiu pela anterior ainda vale; os modelos dela não mudam os da atual, e nada é repassado.
+        $use('555', false);
+        $status('444', 'delivered');
+        $this->assertSame('delivered', $m->fresh()->status);
+        $event('444', 'message_template_status_update', ['event' => 'REJECTED', 'message_template_id' => 1, 'message_template_name' => 'odsign_convite', 'message_template_language' => 'pt-BR']);
+        $this->assertSame('APPROVED', WhatsappTemplate::where('name', 'odsign_convite')->first()->status);
+        Queue::assertNotPushed(RelayWhatsAppAccountEvent::class);
+
+        // De outro sistema: nem a situação é lida.
+        $status('999', 'read');
+        $this->assertSame('delivered', $m->fresh()->status);
+    }
+
     public function test_relay_sends_the_original_body_and_signature(): void
     {
         config(['services.whatsapp_relay.url' => 'https://orvya.exemplo.com.br/webhooks/whatsapp']);

@@ -122,7 +122,7 @@ class WebhookDispatcher
     {
         OauthConnection::withoutGlobalScopes()->where('account_id', $accountId)->whereNull('revoked_at')
             ->whereHas('client', fn ($q) => $q->where('active', true)->whereNotNull('events_url'))
-            ->with('user')
+            ->with('user.account')
             ->get()
             ->filter(fn (OauthConnection $c) => $c->receives($event))
             ->each(function (OauthConnection $c) use ($event, $payload) {

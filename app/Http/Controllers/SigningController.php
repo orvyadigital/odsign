@@ -56,22 +56,34 @@ class SigningController extends Controller
     {
         $r = $this->signing->resolve($token);
 
-        return $r->set_key ? $this->sets->toSign($r)->first() ?? $this->sets->shown($r) : $r;
+        return $r->set_key ? $this->sets->toSign($r, $set = $r->inSet())->first() ?? $this->sets->shown($r, $set) : $r;
     }
 
     /** Destinatário de uma ação da página, que só vale para a versão que está na tela dele. */
     protected function acting(string $token): Recipient
     {
+        return $this->actingAll($token)[0];
+    }
+
+    /**
+     * O mesmo, com os documentos que ela assina juntos: os da versão conferida.
+     *
+     * @return array{0: Recipient, 1: Collection<int, Recipient>}
+     */
+    protected function actingAll(string $token): array
+    {
         $r = $this->signing->resolve($token);
+        $seen = request()->header(self::VERSION_HEADER);
         if (! $r->set_key) {
-            $this->signing->assertShown($r, request()->header(self::VERSION_HEADER));
+            $this->signing->assertShown($r, $seen);
 
-            return $r;
+            return [$r, $this->sets->toSign($r)];
         }
-        $signing = $this->sets->toSign($r);
-        $this->signing->assertAllShown($signing, request()->header(self::VERSION_HEADER));
+        $set = $r->inSet();
+        $signing = $this->sets->toSign($r, $set);
+        $this->signing->assertAllShown($signing, $seen);
 
-        return $signing->first() ?? $this->sets->shown($r);
+        return [$signing->first() ?? $this->sets->shown($r, $set), $signing];
     }
 
     /** O destinatário do documento pedido no endereço (?documento=ID do envelope), entre os do mesmo conjunto; sem ele, o do link. */
@@ -80,17 +92,17 @@ class SigningController extends Controller
         $r = $this->signing->resolve($token);
         $wanted = request()->query('documento');
 
-        return $wanted === null ? $r : $r->inSet()->firstWhere('envelope_id', $wanted) ?? abort(404);
+        return $wanted === null ? $r : (is_string($wanted) ? $r->inEnvelope($wanted) : null) ?? abort(404);
     }
 
     public function show(string $token, WhatsAppCodes $codes, SmsCodes $smsCodes): Response
     {
         $linked = $this->signing->resolve($token);
-        $signing = $this->sets->toSign($linked);
-        $r = $signing->first() ?? $this->sets->shown($linked);
-        $e = $this->signing->envelopeFor($r);
         // Todos os da mesma pessoa no conjunto, também os que já terminaram (um só: enviado sozinho).
         $set = $linked->inSet();
+        $signing = $this->sets->toSign($linked, $set);
+        $r = $signing->first() ?? $this->sets->shown($linked, $set);
+        $e = $this->signing->envelopeFor($r);
         $together = $signing->count() > 1;
         $state = $this->signing->state($r);
         $needsCode = $this->signing->needsAccessCode($r);
@@ -192,7 +204,9 @@ class SigningController extends Controller
         $first = $shown->first();
         $drawn = fn (Recipient $x, Field $f) => $x->id !== $first->id && in_array($f->type, Field::DRAWN, true) ? ['value' => $first->signature_path ? 'signed' : null] : [];
 
-        return $shown->flatMap(fn (Recipient $x) => $x->fields()->get()->map(fn (Field $f) => array_merge(Presenter::field($f, true), $drawn($x, $f))))->values()->all();
+        $shown->load('fields'); // lidos agora: adopt() acabou de mudar os desenhados
+
+        return $shown->flatMap(fn (Recipient $x) => $x->fields->map(fn (Field $f) => array_merge(Presenter::field($f, true), $drawn($x, $f))))->values()->all();
     }
 
     /** A rubrica com as páginas de todos os documentos da tela. @param  Collection<int, Recipient>  $shown */
@@ -386,16 +400,16 @@ class SigningController extends Controller
 
     public function consent(Request $request, string $token)
     {
-        $r = $this->acting($token);
+        [$r, $signing] = $this->actingAll($token);
         $this->signing->assertCanAct($r);
-        $this->signing->consentAll($this->sets->toSign($r), $request->boolean('accepted'));
+        $this->signing->consentAll($signing, $request->boolean('accepted'));
 
         return back();
     }
 
     public function document(string $token, Document $document, DocumentStorage $storage, PdfService $pdf)
     {
-        $r = $this->signing->resolve($token)->inSet()->firstWhere('envelope_id', $document->envelope_id) ?? abort(404);
+        $r = $this->signing->resolve($token)->inEnvelope($document->envelope_id) ?? abort(404);
         abort_unless($this->signing->showsDocument($r), 403);
 
         return response($pdf->delivered($storage->get($document->pdf_path)), 200, ['Content-Type' => 'application/pdf', 'Cache-Control' => 'private, no-store']);
@@ -403,9 +417,9 @@ class SigningController extends Controller
 
     public function field(Request $request, string $token, Field $field)
     {
-        $signer = $this->acting($token);
+        [$signer, $signing] = $this->actingAll($token);
         // No conjunto, o campo é do documento dele; o de outra pessoa saveField recusa.
-        $r = $this->sets->toSign($signer)->firstWhere('id', $field->recipient_id) ?? $signer;
+        $r = $signing->firstWhere('id', $field->recipient_id) ?? $signer;
         $request->validate(['value' => ['nullable', 'string', 'max:4000']]);
         $field = $this->signing->saveField($r, $field, $request->input('value'));
 
@@ -414,7 +428,7 @@ class SigningController extends Controller
 
     public function adopt(Request $request, string $token)
     {
-        $r = $this->acting($token);
+        [$r, $signing] = $this->actingAll($token);
         $data = $request->validate([
             'type' => ['required', 'in:style,draw,upload'],
             'full_name' => ['required', 'string', 'max:150'],
@@ -425,7 +439,6 @@ class SigningController extends Controller
             'remember' => ['boolean'],
         ]);
         $this->signing->assertCanAct($r);
-        $signing = $this->sets->toSign($r);
         $this->signing->consentAll($signing);
         $this->signing->adopt($r, $data['type'], $data['signature'], $data['initials_image'] ?? null, $data['full_name'], $data['initials']);
 
@@ -447,9 +460,10 @@ class SigningController extends Controller
         $linked = $this->signing->resolve($token);
         $request->validate(['code' => ['nullable', 'string', 'max:8192'], 'initials' => ['nullable', 'boolean']]);
         $signed = fn (?Recipient $r) => in_array($r?->status, ['signed', 'completed'], true);
-        $signing = $this->sets->toSign($linked);
+        $set = $linked->inSet();
+        $signing = $this->sets->toSign($linked, $set);
         // A resposta da primeira vez se perdeu e a pessoa tocou de novo: já está assinado, e a página mostra isso.
-        if ($signing->isNotEmpty() || ! $linked->inSet()->contains($signed)) {
+        if ($signing->isNotEmpty() || ! $set->contains($signed)) {
             $signing = $signing->isEmpty() ? new Collection([$linked]) : $signing; // encerrado: a recusa diz por quê
             $first = $signing->first();
             try {
@@ -573,14 +587,13 @@ class SigningController extends Controller
 
     public function decline(Request $request, string $token)
     {
-        $r = $this->acting($token);
+        [$r, $signing] = $this->actingAll($token);
         $data = $request->validate([
             'reason' => ['required', 'string', 'max:500'],
             // No conjunto, os documentos recusados, pelo ID do envelope: os outros continuam para assinar.
             'documents' => ['nullable', 'array', 'max:'.EnvelopeSet::MAX],
             'documents.*' => ['string', 'uuid'],
         ], ['reason.required' => 'Informe o motivo da recusa.']);
-        $signing = $this->sets->toSign($r);
         if ($signing->count() > 1) {
             $this->signing->declineSome($signing, $data['documents'] ?? [], $data['reason']);
         } elseif ($r->status !== 'declined') {

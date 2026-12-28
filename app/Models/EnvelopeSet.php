@@ -5,7 +5,6 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAccount;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Conjunto: os envelopes de um envio com a opção "Um PDF assinado para cada documento" (App\Services\EnvelopeSets). Cada um tem o próprio
@@ -21,11 +20,6 @@ class EnvelopeSet extends Model
     protected $guarded = ['id', 'account_id'];
 
     protected $casts = ['total' => 'integer'];
-
-    public function envelopes(): HasMany
-    {
-        return $this->hasMany(Envelope::class, 'set_id')->orderBy('set_position')->orderBy('id');
-    }
 
     /** O nome nas mensagens: "Termos de setembro (10 documentos)". */
     public static function label(string $subject, int $documents): string

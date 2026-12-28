@@ -38,9 +38,9 @@ class NotificationCenter
      * O que pode falhar sem impedir o resto: dentro de uma transação, numa própria. No PostgreSQL, a falha engolida desfaria tudo em
      * silêncio (o aviso de conclusão do conjunto, CompletionService::announceSet).
      */
-    public static function apart(callable $fn): void
+    public static function apart(callable $fn): mixed
     {
-        DB::transactionLevel() > 0 ? DB::transaction(fn () => $fn()) : $fn();
+        return DB::transactionLevel() > 0 ? DB::transaction(fn () => $fn()) : $fn();
     }
 
     /** Roda o disparo sem deixar a falha subir (fica no log); nos testes a falha aparece. */

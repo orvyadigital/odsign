@@ -3,12 +3,9 @@
 namespace App\Http\Middleware;
 
 use App\Http\Controllers\ImpersonationController;
-use App\Models\Account;
 use App\Models\Envelope;
 use App\Models\Folder;
 use App\Models\User;
-use App\Services\Billing\UsageBilling;
-use App\Services\Billing\UsageScreens;
 use App\Services\Deploy\ReleaseService;
 use App\Services\FeatureManager;
 use App\Services\Help\HelpCenter;
@@ -53,11 +50,8 @@ class HandleInertiaRequests extends Middleware
                 'impersonating' => $impersonatorId ? ['by' => User::find($impersonatorId)?->name, 'since' => ($since = ImpersonationController::startedAt($request))?->toIso8601String(), 'until' => $since?->copy()->addMinutes(ImpersonationController::MINUTES)->toIso8601String()] : null,
             ],
             // Navegação lateral: as pastas do usuário (subitens de Envelopes) e Links curtos.
-            // TODO(27/12/2026): `plan`, com `usage()`, sai depois de publicado o build sem o plano no pé do menu; a tela antiga ainda o usa.
             'nav' => fn () => $user ? [
                 'folders' => feature('folders') ? Folder::where('user_id', $user->id)->orderBy('name')->get(['id', 'name']) : [],
-                'plan' => $user->role === 'admin' && ! $request->routeIs('superadmin.*') && $user->account?->plan
-                    ? ['name' => $user->account->plan->name, 'envelopes' => $user->account->limit('max_envelopes_month')] + $this->usage($user->account) : null,
                 // Links curtos no menu: a funcionalidade sozinha não basta, o domínio curto precisa estar no ar (ShortUrls::available).
                 'links' => ! $request->routeIs('superadmin.*') && app(ShortUrls::class)->available($user),
             ] : null,
@@ -101,12 +95,6 @@ class HandleInertiaRequests extends Middleware
 
             return ['action' => 0, 'drafts' => 0];
         }
-    }
-
-    /** O que já está na fatura do mês, só para quem paga por envelope; nunca derruba a página. @return array{usage?: array<string, mixed>} */
-    protected function usage(Account $account): array
-    {
-        return array_filter(['usage' => UsageBilling::involved($account) ? rescue(fn () => app(UsageScreens::class)->menu($account)) : null]);
     }
 
     /** @return array{unseen: int, unread: int} contagem que nunca derruba a página (sem a tabela, por exemplo) */

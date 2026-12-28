@@ -9,7 +9,7 @@ import UiDrawer from '@/Components/ui/UiDrawer.vue';
 import UiInput from '@/Components/ui/UiInput.vue';
 import UiSegmented from '@/Components/ui/UiSegmented.vue';
 import UiSelect from '@/Components/ui/UiSelect.vue';
-import { todayISO } from '@/lib/format';
+import { plural, todayISO } from '@/lib/format';
 import { http } from '@/lib/http';
 import WaPreview from './WaPreview.vue';
 import { marketingOptions, type WaCampaign, type WaMarketing } from './types';
@@ -81,7 +81,7 @@ watch(
     },
     { flush: 'post' },
 );
-const people = (n: number) => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'pessoa' : 'pessoas'}`;
+const people = (n: number) => plural(n, 'pessoa', 'pessoas');
 const reach = computed(() => {
     if (total.value === null) return 'Contando as pessoas…';
     if (automation.value) return `${people(total.value)} no público hoje. Só entra quem completar o prazo depois de a automação ser ativada.`;

@@ -69,7 +69,7 @@ class DeliverWebhook implements ShouldQueue
 
     public function handle(): void
     {
-        $delivery = WebhookDelivery::with(['webhook', 'connection.client', 'connection.user'])->find($this->deliveryId);
+        $delivery = WebhookDelivery::with(['webhook', 'connection.client', 'connection.user.account'])->find($this->deliveryId);
         $target = $delivery && ! $delivery->delivered_at ? self::target($delivery) : null;
         // Reentrega da fila depois do sucesso, webhook excluído ou desligado após o evento: nada a enviar.
         if (! $target) {

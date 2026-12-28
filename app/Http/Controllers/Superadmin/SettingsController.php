@@ -77,7 +77,7 @@ class SettingsController extends Controller
             return Inertia::render('Home', [
                 'preview' => ['name' => 'Maria'],
                 'phoneInvite' => $request->boolean('convite', true),
-                'tasks' => [], 'attention' => [], 'pending' => ['tasks' => 0, 'attention' => 0], 'progress' => [], 'recent' => [], 'articles' => [],
+                'tasks' => [], 'attention' => [], 'progress' => [], 'recent' => [], 'articles' => [],
                 'plan' => $plan ? ['name' => $plan->name, 'status' => 'free', 'until' => $plan->freeLimited() ? now()->addDays($plan->freeDays())->toDateString() : null, 'used' => 0, 'limit' => $plan->max_envelopes_month] : null,
                 'usage' => ['sent' => 0, 'overage' => 0, 'limit' => $plan?->max_envelopes_month, 'amount' => null, 'free' => 0],
             ]);

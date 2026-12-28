@@ -57,8 +57,8 @@ class WhatsAppService
     /** @var array<string, WhatsappAction|null> */
     protected array $actions = [];
 
-    /** ID da conta do ODSign na Meta (ownAccount). */
-    protected ?string $ownAccount = null;
+    /** @var array{current: string, former: list<string>}|null contas do ODSign na Meta (ownAccounts) */
+    protected ?array $ownAccounts = null;
 
     /** @return array<string, mixed> credenciais em uso (painel ativo > .env) */
     public function credentials(): array
@@ -749,7 +749,7 @@ class WhatsAppService
         if ($data['category'] === 'MARKETING' && ! empty($data['image_from'])) {
             // A imagem do modelo anterior, que a Meta analisa de novo com o texto.
             $image = app(TemplateImage::class)->read(WhatsappTemplate::findOrFail($data['image_from']));
-            $example = $this->client()->uploadExample($image['bytes'], $image['mime'], 'imagem.'.($image['mime'] === 'image/png' ? 'png' : 'jpg'));
+            $example = $this->client()->uploadExample($image['bytes'], $image['mime'], TemplateImage::filename($image['mime']));
         }
         $built = TemplateBuilder::build($data, $example);
 
@@ -1093,11 +1093,16 @@ class WhatsAppService
             foreach ($entry['changes'] ?? [] as $change) {
                 $value = is_array($change['value'] ?? null) ? $change['value'] : [];
                 // Conta de outro sistema no mesmo aplicativo da Meta: nada dela é lido nem guardado aqui (relay).
-                if ($this->foreign($entry, $change['field'] ?? null, $value)) {
+                $owner = $this->owner($entry, $change['field'] ?? null, $value);
+                if ($owner === 'foreign') {
+                    continue;
+                }
+                // Conta que o ODSign usava antes: só o que diz respeito às mensagens que saíram por ela. Os modelos e o retrato são da atual.
+                if ($owner === 'former' && ! in_array($change['field'] ?? null, ['messages', 'user_preferences'], true)) {
                     continue;
                 }
                 match ($change['field'] ?? null) {
-                    'messages' => $this->messages($value),
+                    'messages' => $this->messages($value, $owner === 'current'),
                     'message_template_status_update' => $this->templateStatus($value),
                     'message_template_quality_update' => $this->templateChange($value, ['quality' => strtoupper((string) ($value['new_quality_score'] ?? 'UNKNOWN'))]),
                     'template_category_update' => $this->categoryChange($value),
@@ -1125,7 +1130,7 @@ class WhatsAppService
         foreach ($payload['entry'] ?? [] as $entry) {
             foreach ($entry['changes'] ?? [] as $change) {
                 $value = is_array($change['value'] ?? null) ? $change['value'] : [];
-                if (! in_array($change['field'] ?? null, self::ACCOUNT_FIELDS, true) || ! $this->foreign($entry, $change['field'] ?? null, $value)) {
+                if (! in_array($change['field'] ?? null, self::ACCOUNT_FIELDS, true) || $this->owner($entry, $change['field'] ?? null, $value) !== 'foreign') {
                     return;
                 }
                 $found = true;
@@ -1137,40 +1142,64 @@ class WhatsAppService
     }
 
     /**
-     * O item é de uma conta que não é a do ODSign? Sem saber qual é a nossa, ou de quem ele é, vale como nosso. O limite de
-     * envio e a verificação da empresa são do portfólio e podem vir com o ID dele: também ficam aqui, e só pedem nova leitura.
+     * De quem é o item: `current` (a conta em uso), `former` (outra que já foi do ODSign) ou `foreign` (de outro sistema). Sem saber
+     * qual é a nossa, ou de quem ele é, vale como nosso. A Meta põe a conta em entry.id, menos nos avisos com waba_info, que a trazem
+     * ali. O limite de envio e a verificação da empresa são do portfólio e podem vir com o ID dele: ficam aqui, e só pedem nova leitura.
+     *
+     * @return 'current'|'former'|'foreign'
      */
-    protected function foreign(array $entry, ?string $field, array $value): bool
+    protected function owner(array $entry, ?string $field, array $value): string
     {
         if ($field === 'business_capability_update' || ($value['event'] ?? null) === 'BUSINESS_VERIFICATION_STATUS_UPDATE') {
-            return false;
+            return 'current';
         }
-        $own = $this->ownAccount();
+        ['current' => $current, 'former' => $former] = $this->ownAccounts();
         $account = $value['waba_info']['waba_id'] ?? $entry['id'] ?? null;
 
-        return $own !== '' && is_scalar($account) && (string) $account !== '' && (string) $account !== $own;
+        return match (true) {
+            $current === '' || ! is_scalar($account) || (string) $account === '' || (string) $account === $current => 'current',
+            in_array((string) $account, $former, true) => 'former',
+            default => 'foreign',
+        };
     }
 
-    /** ID da nossa conta, também com o número do QR Code em uso (a integração da Cloud API fica salva e desligada). */
-    protected function ownAccount(): string
+    /**
+     * As contas do ODSign. A atual é a que envia ou, com o QR Code em uso (a integração da Cloud API fica salva e desligada), a salva no
+     * painel. As anteriores ficam guardadas: a situação do que saiu por uma ainda chega depois da troca, com o ID dela.
+     *
+     * @return array{current: string, former: list<string>}
+     */
+    protected function ownAccounts(): array
     {
-        return $this->ownAccount ??= (string) ((Integration::where('type', 'whatsapp')->first()?->credentials['waba_id'] ?? null) ?: ($this->credentials()['waba_id'] ?? ''));
+        if ($this->ownAccounts !== null) {
+            return $this->ownAccounts;
+        }
+        $saved = (string) (Integration::where('type', 'whatsapp')->first()?->credentials['waba_id'] ?? '');
+        $current = (string) ($this->credentials()['waba_id'] ?? '') ?: $saved;
+        $known = json_decode((string) Setting::get('whatsapp.accounts', ''), true);
+        $known = array_values(array_filter(is_array($known) ? $known : [], is_string(...)));
+        if ($current !== '' && ! in_array($current, $known, true)) {
+            $known[] = $current;
+            Setting::put('whatsapp.accounts', json_encode($known));
+        }
+
+        return $this->ownAccounts = ['current' => $current, 'former' => array_values(array_diff(array_filter([...$known, $saved]), [$current]))];
     }
 
     /**
      * Campo "messages": a situação das enviadas e, das mensagens que chegam, só o clique nos botões e a resposta do Flow
      * da assinatura pelo WhatsApp, casados com uma mensagem nossa (WhatsAppSigning::incoming), e o número e a hora de
      * quem mandou, para a conversa aberta (windows). O resto (texto, mídia, reações, outros cliques) é descartado sem
-     * ser lido nem guardado.
+     * ser lido nem guardado. A conversa aberta com o número de uma conta anterior ($current falso) não vale para o atual.
      */
-    protected function messages(array $value): void
+    protected function messages(array $value, bool $current = true): void
     {
         $this->statuses(is_array($value['statuses'] ?? null) ? $value['statuses'] : []);
         if (is_array($value['messages'] ?? null) && $value['messages']) {
             // Cada parte sozinha: o webhook responde 200 de qualquer jeito e a Meta não reenvia, então a falha de uma não pode
             // levar o toque em Assinar nem o Não quero receber.
             foreach ([
-                'conversa aberta' => fn () => $this->windows($value['messages']),
+                'conversa aberta' => fn () => $current ? $this->windows($value['messages']) : null,
                 'novidades' => fn () => app(WhatsAppMarketing::class)->incoming($value['messages']),
                 'assinatura' => fn () => app(WhatsAppSigning::class)->incoming($value),
             ] as $part => $handle) {

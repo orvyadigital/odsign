@@ -369,7 +369,7 @@ class EnvelopeAlerts
             $r->setRelation('envelope', $e);
             $problem = MailFailure::kind($ex);
             $why = [MailFailure::ADDRESS => 'o endereço foi recusado', MailFailure::UNCONFIRMED => 'sem confirmação do envio'][$problem] ?? 'o envio falhou';
-            foreach (str_ends_with((string) ($about['notice'] ?? ''), QueuedNotices::TOGETHER) ? $r->inSet() : [$r] as $one) {
+            foreach (app(QueuedNotices::class)->covered($e, $r, $about['notice'] ?? null) as [, $one]) {
                 app(AuditLogger::class)->system($one->envelope, 'delivery_failed', QueuedNotices::mailName($about['action'])." não entregue a {$one->name} [{$to}]: {$why}", $one);
             }
             if ($this->missed($about['action'], $e->id, $r->id)[0]) {
