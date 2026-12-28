@@ -59,11 +59,13 @@ class AnthropicReader implements DocumentReader, TextWriter
             throw new AiReadingFailed(self::describe($e), previous: $e);
         }
 
+        // Daqui em diante a IA já respondeu, e o uso é cobrado mesmo quando a resposta não serve.
+        $usage = ['model' => $message->model, 'input_tokens' => $message->usage->inputTokens, 'output_tokens' => $message->usage->outputTokens];
         if ($message->stopReason === 'refusal') {
-            throw new AiReadingFailed('A IA recusou este pedido.');
+            throw new AiReadingFailed('A IA recusou este pedido.', usage: $usage);
         }
         if ($message->stopReason === 'max_tokens') {
-            throw new AiReadingFailed('A resposta da IA passou do tamanho máximo.');
+            throw new AiReadingFailed('A resposta da IA passou do tamanho máximo.', usage: $usage);
         }
         $text = null;
         foreach ($message->content as $block) {
@@ -74,10 +76,10 @@ class AnthropicReader implements DocumentReader, TextWriter
         }
         $data = is_string($text) ? json_decode($text, true) : null;
         if (! is_array($data)) {
-            throw new AiReadingFailed('A resposta da IA não veio no formato pedido.');
+            throw new AiReadingFailed('A resposta da IA não veio no formato pedido.', usage: $usage);
         }
 
-        return ['data' => $data, 'model' => $message->model, 'input_tokens' => $message->usage->inputTokens, 'output_tokens' => $message->usage->outputTokens];
+        return ['data' => $data] + $usage;
     }
 
     /** Botão Testar de Superadmin › Integrações: confere a chave e se o modelo existe para ela (sem ler documento). */

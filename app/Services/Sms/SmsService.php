@@ -9,6 +9,7 @@ use App\Models\Recipient;
 use App\Models\Setting;
 use App\Models\SmsAction;
 use App\Models\SmsMessage;
+use App\Services\Abuse\MessageCeiling;
 use App\Services\Notifications\QueuedNotices;
 use App\Services\Notifier;
 use App\Services\Verification\VerificationCodes;
@@ -345,6 +346,9 @@ class SmsService
         }
         $account = isset($context['account_id']) ? Account::query()->find($context['account_id']) : null;
         $this->assertQuota($action, $def, $account, $context);
+        if (! $test && $ceiling = MessageCeiling::take('sms', $to, $account)) {
+            throw new RuntimeException($ceiling);
+        }
         [$message, $text] = $this->prepare($action, $to, $values, $context, (bool) $def['quota'] && ! $test);
         $error = $this->deliver($message, $text);
         if ($error && ! $error->uncertain()) {
@@ -380,6 +384,9 @@ class SmsService
             }
             if ($obstacle === 'quota') {
                 return SmsMessage::create($this->base($action, $to, $context) + ['status' => 'skipped', 'error' => 'Limite mensal de SMS do plano atingido.']);
+            }
+            if ($ceiling = MessageCeiling::take('sms', $to, $account)) {
+                return SmsMessage::create($this->base($action, $to, $context) + ['status' => 'skipped', 'error' => $ceiling]);
             }
             [$message, $text] = $this->prepare($action, $to, $values, $context, (bool) $def['quota']);
             SendSmsMessage::dispatch($message->id, $text, $notice);

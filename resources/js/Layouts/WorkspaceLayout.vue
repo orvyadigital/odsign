@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { ArrowDropDown, History, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings, ShieldCheck, Wand, X } from '@/icons';
 import AppLogo from '@/Components/AppLogo.vue';
@@ -16,7 +16,7 @@ import { useFeature } from '@/composables/useFeature';
 import { useMobileNav } from '@/composables/useMobileNav';
 import { useWorkspaceAppearance } from '@/composables/useWorkspaceAppearance';
 import { useSidebar } from '@/composables/useSidebar';
-import { loadSupportChat, logoutSupportChat, openSupportChat } from '@/lib/supportChat';
+import { loadSupportChat, logoutSupportChat, openSupportChat, showSupportChat } from '@/lib/supportChat';
 
 const props = defineProps<{ superadmin?: boolean; home: string }>();
 const page = usePage();
@@ -56,8 +56,13 @@ const { dark, scale } = useWorkspaceAppearance();
 // Ajuda, no menu do avatar: a central de ajuda e, com o atendimento ligado, o chat (Libredesk), com o botão do próprio widget
 // no canto; com os dois desligados (22/12/2026), o Fale conosco do site.
 const chat = computed(() => page.props.help?.chat ?? null);
-onMounted(() => { if (chat.value) loadSupportChat(chat.value); });
-watch(chat, (value) => { if (value) loadSupportChat(value); });
+function syncChat() {
+    if (chat.value) loadSupportChat(chat.value);
+    showSupportChat(!!chat.value);
+}
+onMounted(syncChat);
+watch(chat, syncChat);
+onBeforeUnmount(() => showSupportChat(false));
 const help = computed(() => {
     const url = page.props.help?.url;
     const contact = page.props.help?.contact;

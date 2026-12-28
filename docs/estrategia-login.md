@@ -361,6 +361,15 @@ por ela no fim.
   usava o SMS não tinha o segredo do app, então a migração `two_factor_authenticator_only` desativou a verificação e a
   pessoa ativou de novo com o QR Code. A coluna `two_factor_method` voltou em 11/12/2026 (`two_factor_whatsapp`), com
   `totp` para quem já usava a verificação.
+- **Reforços de 28/12/2026:** no Superadmin, só o app autenticador (`auth.two_factor.superadmin_totp`): quem usa o WhatsApp entra com ele e é
+  levado a Segurança para trocar. Além dos 5 erros seguidos, 30 erros num dia param a verificação até o dia seguinte ou uma senha nova; e no
+  máximo 20 códigos por dia por pessoa e finalidade (`VerificationCodes::MAX_PER_DAY`).
+- **Confirme que é você** (28/12/2026, `AccessConfirmation`, middleware `confirm`): antes de uma ação sensível, a pessoa informa a senha, o
+  código do app autenticador ou, sem senha, um código por e-mail; vale 15 min no navegador (`auth.confirm_minutes`) e já nasce valendo ao
+  entrar. O servidor responde 423, e a janela (`Components/Auth/ConfirmAccess.vue`) repete o pedido depois. Só no site: os apps não têm a janela.
+- **Sessão da equipe** (28/12/2026, `auth.superadmin_session`): 12 h no máximo e 90 min parada, sem "Manter conectado".
+- **Avisos de segurança por e-mail** (28/12/2026, `SecurityNotices`): acesso por uma rede nova, senha trocada, celular confirmado, token da API
+  criado e códigos bloqueados.
 - **Onde:** Configurações › Segurança (Ativar, Alterar forma, Novos códigos, Desativar). Com o WhatsApp disponível, Ativar
   pergunta a forma; sem ele, vai direto ao QR Code. O app mostra o QR Code e a chave para digitar ou copiar e pede o
   primeiro código; o segredo fica na sessão até esse código e depois cifrado pelo `APP_KEY` em `users.two_factor_secret`.

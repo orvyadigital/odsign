@@ -11,8 +11,10 @@ use Illuminate\Console\Command;
 class ConfigureSupportAtende extends Command
 {
     protected $signature = 'support:atende
-        {--on : Liga o chat e as ferramentas}
-        {--off : Desliga na hora}
+        {--on : Liga o chat no app, sem as ferramentas}
+        {--off : Desliga na hora o chat e as ferramentas}
+        {--ferramentas-on : Liga também as ferramentas com que o assistente age na conta da pessoa}
+        {--ferramentas-off : Desliga só as ferramentas}
         {--token-hash= : SHA-256 do token das ferramentas, em hexadecimal}
         {--url= : Endereço do Libredesk (https://...)}
         {--inbox= : UUID da caixa do chat no Libredesk}
@@ -56,16 +58,23 @@ class ConfigureSupportAtende extends Command
         if ($from !== null) {
             $c['envelopes_from'] = $from === 'nunca' ? null : $from;
         }
-        if ($this->option('on') && empty($c['token_hash'])) {
-            return $this->fail2('Informe o hash do token (--token-hash) antes de ligar.');
+        if ($this->option('ferramentas-on') && empty($c['token_hash'])) {
+            return $this->fail2('Informe o hash do token (--token-hash) antes de ligar as ferramentas.');
+        }
+        if ($this->option('on') && (empty($c['url']) || empty($c['inbox_uuid']))) {
+            return $this->fail2('Informe o endereço (--url) e a caixa (--inbox) antes de ligar.');
+        }
+        if ($this->option('ferramentas-on') || $this->option('ferramentas-off') || $this->option('off')) {
+            $c['tools'] = $this->option('ferramentas-on') && ! $this->option('off');
         }
         $changed = array_filter([$hash, $from, $url, $inbox, $this->option('widget-secret')], fn ($v) => $v !== null) !== [];
-        if ($changed || $this->option('on') || $this->option('off')) {
+        if ($changed || $this->option('on') || $this->option('off') || $this->option('ferramentas-on') || $this->option('ferramentas-off')) {
             $active = $this->option('on') || ($integration->active && ! $this->option('off'));
             $integration->fill(['credentials' => $c, 'active' => $active])->save();
         }
 
-        $this->line('Atendimento: '.($integration->active ? 'ligado' : 'desligado'));
+        $this->line('Chat: '.($integration->active ? 'ligado' : 'desligado'));
+        $this->line('Ferramentas da conta: '.(SupportAtende::toolsEnabled() ? 'ligadas' : 'desligadas'));
         $this->line('Token das ferramentas: '.(empty($c['token_hash']) ? 'sem token' : 'definido'));
         $this->line('Chat no app: '.(empty($c['url']) || empty($c['inbox_uuid']) ? 'sem a caixa' : $c['url'].', caixa '.$c['inbox_uuid'].(empty($c['widget_secret']) ? ', sem login (visitante)' : ', com login')));
         $this->line('Ferramentas de envelope: '.(empty($c['envelopes_from']) ? 'fechadas' : 'a partir de '.$c['envelopes_from']));

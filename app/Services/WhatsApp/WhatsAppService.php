@@ -16,6 +16,7 @@ use App\Models\WhatsappAction;
 use App\Models\WhatsappMessage;
 use App\Models\WhatsappSubscriber;
 use App\Models\WhatsappTemplate;
+use App\Services\Abuse\MessageCeiling;
 use App\Services\Notifications\PlatformAlerts;
 use App\Services\Notifications\QueuedNotices;
 use App\Services\WhatsApp\Qr\QrConnection;
@@ -315,6 +316,9 @@ class WhatsAppService
         }
         $account = isset($context['account_id']) ? Account::query()->find($context['account_id']) : null;
         $this->assertQuota($action, $def, $account, $context);
+        if (! $test && $ceiling = MessageCeiling::take('whatsapp', $to, $account)) {
+            throw new RuntimeException($ceiling);
+        }
         [$message, $components] = $this->prepare($action, $to, $values, $context, (bool) $def['quota'], $extras);
         $error = $this->deliver($message, $components, text: $this->sessionText($action, $to, $values, $extras));
         // Sem confirmação, o código pode já ter chegado: vale como enviado, e a pessoa pede outro se precisar.
@@ -364,6 +368,9 @@ class WhatsAppService
         }
         $account = isset($context['account_id']) ? Account::query()->find($context['account_id']) : null;
         $this->assertQuota($action, $def, $account, $context);
+        if (! $test && $ceiling = MessageCeiling::take('whatsapp', $to, $account)) {
+            throw new RuntimeException($ceiling);
+        }
         $sender = app(QrSender::class);
         if ($reason = $sender->blocked()) {
             WhatsappMessage::create($this->base($action, $to, $context) + ['provider' => 'qr', 'status' => 'skipped', 'counts_quota' => false, 'error' => $reason]);
@@ -435,6 +442,9 @@ class WhatsAppService
             }
             if ($refusal === 'quota') {
                 return WhatsappMessage::create($this->base($action, $to, $context) + ['provider' => $qr ? 'qr' : 'cloud', 'status' => 'skipped', 'error' => 'Limite mensal de mensagens por WhatsApp do plano atingido.']);
+            }
+            if ($ceiling = MessageCeiling::take('whatsapp', $to, $account)) {
+                return WhatsappMessage::create($this->base($action, $to, $context) + ['provider' => $qr ? 'qr' : 'cloud', 'status' => 'skipped', 'error' => $ceiling]);
             }
             // QR Code: a mensagem comum no próximo horário livre (intervalo aleatório entre avisos, QrSender::nextSlot).
             if ($qr) {

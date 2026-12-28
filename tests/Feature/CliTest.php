@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\UserNotification;
 use App\Services\FeatureManager;
 use App\Services\Host\CliGateway;
+use App\Support\ContentPolicy;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Testing\TestResponse;
@@ -120,8 +121,8 @@ class CliTest extends TestCase
         $this->assertSame('DENY', $page->headers->get('X-Frame-Options'));
         // Uma visita do Inertia ficaria com a política da página anterior: o navegador recarrega o endereço.
         $this->get(route('superadmin.cli'), ['X-Inertia' => 'true', 'X-Inertia-Version' => ''])->assertStatus(409)->assertHeader('X-Inertia-Location', route('superadmin.cli'));
-        // As outras páginas seguem sem ela.
-        $this->assertNull($this->get(route('superadmin.dashboard'))->headers->get('Content-Security-Policy'));
+        // As outras páginas têm a comum, que ainda não barra script (App\Support\ContentPolicy).
+        $this->assertSame(ContentPolicy::ENFORCED, $this->get(route('superadmin.dashboard'))->headers->get('Content-Security-Policy'));
     }
 
     public function test_the_page_says_what_is_missing_on_the_server(): void

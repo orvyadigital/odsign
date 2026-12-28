@@ -1419,7 +1419,7 @@ const autosave = useDraftSave<typeof form>({
                                                             maxlength="50"
                                                             :disabled="!accessCodeEnabled"
                                                             :error="errorOf(r, 'access_code')"
-                                                            :help="accessCodeEnabled ? undefined : r.clearCode ? 'O código será removido ao salvar.' : 'Seu plano não permite definir ou trocar o código; você pode removê-lo.'"
+                                                            :help="accessCodeEnabled ? 'De 6 a 50 caracteres.' : r.clearCode ? 'O código será removido ao salvar.' : 'Seu plano não permite definir ou trocar o código; você pode removê-lo.'"
                                                             :placeholder="r.has_access_code && !r.clearCode ? '•••••• (manter atual)' : 'Opcional'"
                                                         />
                                                         <UiButton v-if="r.has_access_code && !r.clearCode && !r.access_code" variant="link" class="mt-1" @click="r.clearCode = true">Remover código</UiButton>

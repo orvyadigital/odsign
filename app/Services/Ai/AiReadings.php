@@ -12,6 +12,8 @@ use App\Models\User;
 use App\Services\FeatureManager;
 use App\Support\Dates;
 use App\Support\Hosting;
+use App\Support\RowLock;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -20,7 +22,7 @@ use Illuminate\Validation\ValidationException;
  *
  * Aparece quando a funcionalidade `envelopes.ai_recipients` vale para a pessoa (de base: o plano não decide), a
  * integração Anthropic está ligada com a chave e o administrador não desligou a IA da conta (Configurações › Dados da
- * empresa). Grátis em todos os planos, com até 1,5 vez o limite de envelopes do mês em leituras.
+ * empresa). Grátis em todos os planos, com até 1,5 vez o limite de envelopes do mês em leituras e os freios do dia (dayIsOver).
  */
 class AiReadings
 {
@@ -77,6 +79,35 @@ class AiReadings
         return $limit === null || ! $account ? $limit : max(0, $limit - $this->usedThisMonth($account->id));
     }
 
+    /**
+     * Freios contra abuso (28/12/2026), em 24 horas corridas: as leituras pedidas pela conta, também as que falharam e nos planos
+     * sem limite de envelopes, e o gasto estimado de todas as contas. Passou de um deles, a tela segue no preenchimento manual.
+     */
+    protected function dayIsOver(int $accountId): bool
+    {
+        $day = fn () => AiReading::where('created_at', '>=', now()->subDay());
+
+        return $day()->where('account_id', $accountId)->count() >= (int) config('ai.daily_readings', 60)
+            || (float) $day()->sum('cost_usd') >= (float) config('ai.daily_budget_usd', 10);
+    }
+
+    /**
+     * Registra a leitura, com a conta travada: dois pedidos ao mesmo tempo não passam do limite.
+     *
+     * @param  array<string, mixed>  $attributes
+     *
+     * @throws ValidationException as leituras acabaram
+     */
+    public function reserve(User $user, array $attributes = []): AiReading
+    {
+        return DB::transaction(function () use ($user, $attributes) {
+            RowLock::on(Account::whereKey($user->account_id))->first();
+            $this->assertAvailable($user);
+
+            return AiReading::create($attributes + ['account_id' => $user->account_id, 'user_id' => $user->id, 'status' => 'pending', 'model' => self::model()]);
+        });
+    }
+
     /** A IA aparece para a pessoa (funcionalidade, integração e o ajuste da conta), com ou sem leituras no mês. */
     public function shown(?User $user): bool
     {
@@ -99,7 +130,11 @@ class AiReadings
             return ['shown' => false, 'available' => false, 'reason' => null, 'remaining' => null];
         }
         $remaining = $this->remaining($user->account);
-        $reason = $remaining === 0 ? 'As leituras com IA deste mês acabaram. Preencha os destinatários como sempre.' : null;
+        $reason = match (true) {
+            $remaining === 0 => 'As leituras com IA deste mês acabaram. Preencha os destinatários como sempre.',
+            $this->dayIsOver($user->account_id) => 'As leituras com IA de hoje acabaram. Preencha os destinatários como sempre.',
+            default => null,
+        };
 
         return ['shown' => true, 'available' => $reason === null, 'reason' => $reason, 'remaining' => $remaining];
     }
@@ -151,10 +186,7 @@ class AiReadings
             return $current; // já está lendo (clique duplo, outra aba)
         }
 
-        $reading = AiReading::create([
-            'account_id' => $envelope->account_id, 'user_id' => $user->id, 'envelope_id' => $envelope->id,
-            'status' => 'pending', 'model' => self::model(),
-        ]);
+        $reading = $this->reserve($user, ['envelope_id' => $envelope->id]);
         $envelope->forceFill(['ai_extraction' => ['status' => 'reading', 'reading_id' => $reading->id, 'started_at' => now()->toIso8601String()]])->save();
         ActivityLog::record('ai_requested', $envelope, [], 'Leitura dos destinatários pela IA');
 

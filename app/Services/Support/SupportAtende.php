@@ -6,8 +6,8 @@ use App\Models\Integration;
 use App\Support\Dates;
 
 /**
- * Atendimento no Libredesk (docs/integracoes/atendimento.md): o chat do site e do app e as ferramentas que o assistente de
- * IA de lá chama aqui. Nasce desligado e é configurado só pelo comando `support:atende`. Do token das ferramentas fica só
+ * Atendimento no Libredesk (docs/integracoes/atendimento.md): o chat do app e, com interruptor próprio, as ferramentas com que o
+ * assistente de IA de lá agiria na conta da pessoa (28/12/2026: ligar o chat nunca as abre). Nasce desligado e é configurado só pelo comando `support:atende`. Do token das ferramentas fica só
  * o hash SHA-256; o segredo da caixa (que assina o login da pessoa no chat) fica nas credenciais cifradas da integração.
  */
 class SupportAtende
@@ -19,9 +19,16 @@ class SupportAtende
         return Integration::active(self::TYPE);
     }
 
+    /** O chat no app. */
     public static function enabled(): bool
     {
         return self::integration() !== null;
+    }
+
+    /** As ferramentas da conta: só com o interruptor delas, além do chat. */
+    public static function toolsEnabled(): bool
+    {
+        return self::integration()?->credential('tools') === true;
     }
 
     public static function accepts(?string $token): bool

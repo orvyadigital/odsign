@@ -17,6 +17,13 @@ class ExpireImpersonation
     {
         if ($request->hasSession() && $request->session()->has('impersonator_id')) {
             $started = ImpersonationController::startedAt($request);
+            // Quem acessava perdeu o acesso, foi bloqueado ou teve as sessões encerradas: o "acessar como" acaba junto.
+            if (! ImpersonationController::allowed($request)) {
+                $redirect = ImpersonationController::end($request);
+                $message = 'O acesso como outro usuário terminou.';
+
+                return $request->expectsJson() && ! $request->header('X-Inertia') ? response()->json(['message' => $message], 409) : $redirect->with('status', $message);
+            }
             if (! $started) {
                 $request->session()->put('impersonation_started_at', now()->toIso8601String());
             } elseif ($started->diffInMinutes(now()) >= ImpersonationController::MINUTES) {

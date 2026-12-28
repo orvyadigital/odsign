@@ -12,7 +12,7 @@ trait CallsAtendeTools
 {
     protected function atendeOn(): void
     {
-        Integration::updateOrCreate(['type' => SupportAtende::TYPE], ['active' => true, 'credentials' => ['token_hash' => hash('sha256', 'token'), 'envelopes_from' => '2020-01-01']]);
+        Integration::updateOrCreate(['type' => SupportAtende::TYPE], ['active' => true, 'credentials' => ['tools' => true, 'token_hash' => hash('sha256', 'token'), 'envelopes_from' => '2020-01-01']]);
     }
 
     /** Mensagem da pessoa que o assistente está respondendo. */

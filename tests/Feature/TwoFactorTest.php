@@ -133,7 +133,7 @@ class TwoFactorTest extends TestCase
         $this->post(route('settings.two-factor.codes'), ['code' => $codes[1]])->assertSessionHas('two_factor_codes');
         $this->assertNotContains(hash_hmac('sha256', $codes[2], (string) config('app.key')), $user->fresh()->two_factor_recovery_codes, 'Os códigos antigos deixam de valer.');
 
-        $this->withSession(['impersonator_id' => 999])->delete(route('settings.two-factor.destroy'), ['code' => Totp::code($secret)])->assertForbidden();
+        $this->withSession(['impersonator_id' => User::factory()->superadmin()->create()->id])->delete(route('settings.two-factor.destroy'), ['code' => Totp::code($secret)])->assertForbidden();
         $this->withSession(['impersonator_id' => null]);
         session()->forget('impersonator_id');
 

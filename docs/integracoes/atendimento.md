@@ -26,6 +26,15 @@ que ele executa roda num contêiner isolado, sem rede, segredos, banco nem dados
 nem relatórios. As ferramentas da conta, descritas abaixo, continuam desligadas, e o app e a central seguem sem widget. Tirar do site:
 apagar o `<x-site.atendimento />` do `components/site/layout.blade.php`. A configuração fica no servidor, fora deste repositório.
 
+**Também no app do navegador (28/12/2026, por decisão do dono):** o mesmo widget e o mesmo assistente do site, sem acesso a contas. Fica no
+`WorkspaceLayout` dos clientes; não aparece no Superadmin, no "acessar como", na página de assinatura nem nos apps do celular. A
+pessoa entra identificada (JWT assinado com o segredo da caixa), para a equipe saber com quem fala. Ligar só depois de publicar as telas:
+`support:atende --on`. As ferramentas da conta têm interruptor próprio (`--ferramentas-on`), desligado.
+
+**Limites do assistente (28/12/2026):** não executa mais comandos (a consulta à cópia do código saiu) e a caixa não recebe anexos. Um freio
+no servidor do atendimento limita as mensagens por conversa, por conexão e no dia, só na caixa do ODSign. O teto de gasto do mês é o do
+console da Anthropic.
+
 **A central de ajuda não fica mais no Libredesk** (23/12/2026): é a da Hostinger, com as próprias páginas (`docs/site-e-ajuda.md`). Daqui é só o
 chat e o assistente.
 
@@ -105,7 +114,8 @@ risco aceito por ele, que só acaba com os textos novos e o aviso enviado (`docs
 
 ```bash
 php artisan support:atende                                   # situação
-php artisan support:atende --token-hash=<sha256> --url=https://atende.orvya.net --inbox=<uuid> --widget-secret=<segredo> --on
+php artisan support:atende --token-hash=<sha256> --url=https://atende.orvya.net --inbox=<uuid> --widget-secret=<segredo> --on   # só o chat
+php artisan support:atende --ferramentas-on                  # as ferramentas da conta, à parte; --ferramentas-off desliga
 php artisan support:atende --envelopes-from=aaaa-mm-dd       # a partir de quando valem; "nunca" fecha
 php artisan support:atende --off                             # desliga o chat no app e as ferramentas na hora
 ```

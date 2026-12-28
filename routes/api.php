@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AtendeToolsController;
 use App\Http\Controllers\Api\EnvelopeApiController;
 use App\Http\Controllers\Api\PublicSiteController;
 use App\Http\Controllers\Api\TemplateApiController;
+use App\Http\Controllers\CspReportController;
 use App\Http\Controllers\Mobile;
 use App\Http\Controllers\Superadmin;
 use App\Http\Middleware\EnsureAppVersion;
@@ -71,7 +72,7 @@ Route::prefix('app')->name('mobile.')->middleware(EnsureAppVersion::class)->grou
     Route::post('/auth/phone/verify', [Mobile\AuthController::class, 'phoneVerify'])->middleware('throttle:60,1')->name('auth.phone.verify');
     Route::post('/auth/google', [Mobile\AuthController::class, 'google'])->middleware('throttle:60,1')->name('auth.google');
     Route::post('/auth/apple', [Mobile\AuthController::class, 'apple'])->middleware('throttle:60,1')->name('auth.apple');
-    Route::post('/auth/password/code', [Mobile\AuthController::class, 'passwordCode'])->middleware('throttle:login')->name('auth.password.code');
+    Route::post('/auth/password/code', [Mobile\AuthController::class, 'passwordCode'])->middleware(['throttle:login', 'throttle:password-recovery'])->name('auth.password.code');
     Route::post('/auth/password/reset', [Mobile\AuthController::class, 'passwordReset'])->middleware('throttle:60,1')->name('auth.password.reset');
     Route::post('/auth/two-factor', [Mobile\AuthController::class, 'twoFactor'])->middleware('throttle:60,1')->name('auth.two-factor');
     Route::post('/auth/two-factor/whatsapp', [Mobile\AuthController::class, 'twoFactorWhatsApp'])->middleware('throttle:30,1')->name('auth.two-factor.whatsapp');
@@ -133,3 +134,6 @@ Route::prefix('app')->name('mobile.')->middleware(EnsureAppVersion::class)->grou
         Route::get('/reports', Mobile\ReportController::class)->name('reports');
     });
 });
+
+// O navegador relata o que a política de conteúdo barraria (App\Support\ContentPolicy), sem sessão nem CSRF.
+Route::post('/csp-relato', CspReportController::class)->middleware('throttle:60,1')->name('csp.report');

@@ -87,7 +87,11 @@ class PasswordController extends Controller
             if (! $user || $user->is_superadmin) {
                 throw new RuntimeException('invalid');
             }
-            $codes->verify('password', $user, (string) $request->input('code'));
+            $row = $codes->verify('password', $user, (string) $request->input('code'));
+            // Trocado o celular depois do envio, o código que foi para o número antigo não vale.
+            if (! $user->phone_verified_at || (string) $row->getAttribute('phone') !== (string) $user->phone) {
+                throw new RuntimeException('invalid');
+            }
         } catch (RuntimeException) {
             return back()->withErrors(['code' => 'Código incorreto ou expirado. Confira o código ou peça um novo.']);
         }

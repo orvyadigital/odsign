@@ -11,6 +11,7 @@ use App\Models\IdentityDocument;
 use App\Models\Recipient;
 use App\Models\WhatsappMessage;
 use App\Models\WhatsappSigning as SigningRecord;
+use App\Services\Abuse\MessageCeiling;
 use App\Services\AuditLogger;
 use App\Services\CompletionService;
 use App\Services\FeatureManager;
@@ -162,9 +163,10 @@ class WhatsAppSigning
 
             return;
         }
-        if (! $this->whatsapp->hasQuota($e->account)) {
+        $ceiling = $this->whatsapp->hasQuota($e->account) ? MessageCeiling::take('whatsapp', (string) $r->phone, $e->account) : 'Limite mensal de mensagens por WhatsApp do plano atingido.';
+        if ($ceiling) {
             WhatsappMessage::create(['action' => 'signing_whatsapp', 'to' => (string) $r->phone, 'account_id' => $e->account_id, 'recipient_id' => $r->id, 'envelope_id' => $e->id, 'user_id' => $e->sender_id,
-                'status' => 'skipped', 'error' => 'Limite mensal de mensagens por WhatsApp do plano atingido.']);
+                'status' => 'skipped', 'error' => $ceiling]);
 
             return;
         }

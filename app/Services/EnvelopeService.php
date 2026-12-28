@@ -21,6 +21,7 @@ use App\Services\Notifications\QueuedNotices;
 use App\Services\Notifications\SetNotices;
 use App\Services\Pdf\DocumentConverter;
 use App\Services\Pdf\PdfService;
+use App\Services\Pdf\TooManyPages;
 use App\Services\Proofs\ProofPackage;
 use App\Services\Sms\SmsCodes;
 use App\Services\Sms\SmsService;
@@ -111,6 +112,8 @@ class EnvelopeService
         try {
             try {
                 $info = $this->pdf->inspect($pdfPath);
+            } catch (TooManyPages $e) {
+                throw ValidationException::withMessages(['files' => $file->getClientOriginalName().' '.$e->getMessage()]);
             } catch (\Throwable $e) {
                 Log::info('Documento enviado que não pode ser montado', ['reason' => $e->getMessage()]);
                 throw ValidationException::withMessages(['files' => 'Não foi possível ler o arquivo '.$file->getClientOriginalName().'. Confira se ele abre no computador, salve de novo como PDF e envie outra vez.']);
@@ -298,6 +301,10 @@ class EnvelopeService
                 if (array_key_exists('access_code', $item)) {
                     $code = is_string($item['access_code']) ? trim($item['access_code']) : '';
                     $data['access_code'] = $code !== '' ? Hash::make($code) : null;
+                    // O rascunho que se guarda sozinho não fica com um código curto demais, que o envio recusaria.
+                    if ($code !== '' && mb_strlen($code) < Recipient::ACCESS_CODE_MIN) {
+                        unset($data['access_code'], $item['access_code']);
+                    }
                 }
                 // Celular (WhatsApp ou SMS): convite e lembretes também pelo celular; o código exige o celular.
                 if (array_key_exists('phone', $item)) {

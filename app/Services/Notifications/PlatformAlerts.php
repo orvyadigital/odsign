@@ -40,6 +40,7 @@ class PlatformAlerts
         'queue' => 'A fila ou o agendador do aplicativo parou: convites, avisos, lembretes e conclusões esperam. Confira Filas e Agendador no Painel.',
         'short_domain' => 'O domínio dos links curtos parou de responder: os convites e os links que já saíram por ele não abrem. Confira o DNS, o certificado e o nginx. Em Configurações gerais, os próximos podem voltar ao endereço do app.',
         'dependencies' => 'A auditoria de dependências encontrou um aviso ou não conseguiu concluir.',
+        'messages' => 'Uma conta ou um celular chegou ao teto de mensagens em 24 horas. Confira os envios em SMS e em WhatsApp.',
         'cli' => 'Alguém da equipe entrou no servidor como root pela CLI do Superadmin.',
         'cli_blocked' => 'A senha do root foi errada vezes demais na CLI do Superadmin, que ficou 15 minutos fechada.',
     ];

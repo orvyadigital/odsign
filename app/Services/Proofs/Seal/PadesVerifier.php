@@ -45,6 +45,10 @@ class PadesVerifier
         if (! $r['covers_whole_file']) {
             $r['errors'][] = $b2 + $b3 < $len ? 'O arquivo recebeu alterações depois do selo.' : 'Intervalo assinado maior que o arquivo: o arquivo foi alterado.';
         }
+        // O tamanho vem do arquivo enviado na página pública: além do fim, não há o que conferir, e o laço da cópia não teria fim.
+        if ($b3 > $len - $b2) {
+            return $r;
+        }
         $dictStart = strrpos($pdf, '<<', $b1 - 2 - $len);
         $dict = $dictStart !== false ? substr($pdf, $dictStart, $b1 - $dictStart) : '';
         $r['sub_filter'] = preg_match('/\/SubFilter\s*\/([A-Za-z0-9.]+)/', $dict, $sf) ? $sf[1] : null;

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
 use App\Models\User;
+use App\Support\SuperadminModules;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -66,8 +67,9 @@ class ImpersonationController extends Controller
         $session = $request->session();
         $id = $session->get('impersonator_id');
         $return = $session->get('impersonation_return');
+        $started = self::startedAt($request);
         $session->forget(self::SESSION);
-        if (! $id || ! ($admin = User::find($id)) || ! $admin->is_superadmin) {
+        if (! $id || ! ($admin = User::find($id)) || ! self::allowed($request, $admin, $started)) {
             Auth::guard('web')->logout();
             $session->invalidate();
             $session->regenerateToken();
@@ -86,6 +88,16 @@ class ImpersonationController extends Controller
 
         // Sem a tela de origem, o início do Superadmin: o Painel com o módulo Sistema; sem ele, a página Hoje.
         return redirect()->to(self::returnPath((string) $return) ?? route(feature('superadmin.system', $admin) ? 'superadmin.system.dashboard' : 'superadmin.dashboard'));
+    }
+
+    /** Quem acessa continua podendo: é da equipe, com o módulo, ativo e sem ter as sessões encerradas depois de começar. */
+    public static function allowed(Request $request, ?User $admin = null, ?Carbon $started = null): bool
+    {
+        $admin ??= User::find($request->session()->get('impersonator_id'));
+        $started ??= self::startedAt($request);
+
+        return $admin && $admin->is_superadmin && $admin->status === 'active' && SuperadminModules::any($admin, 'accounts', 'users')
+            && ! ($started && $admin->tokens_valid_after && $admin->tokens_valid_after->gt($started));
     }
 
     /** Desde quando o acesso em andamento vale (ou null fora dele). */

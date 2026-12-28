@@ -7,6 +7,7 @@ use App\Support\SuperadminModules;
 use App\Support\Tenant;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -15,17 +16,53 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class EnsureSuperadmin
 {
+    /** Quando a pessoa entrou e quando usou a área pela última vez, na sessão. */
+    protected const SINCE = 'superadmin.since';
+
+    protected const SEEN = 'superadmin.seen';
+
+    /** A entrada conferida (LoginHandoffs) começa a contar o tempo. */
+    public static function begin(Request $request): void
+    {
+        $request->session()->put([self::SINCE => time(), self::SEEN => time()]);
+    }
+
+    /** Sessão curta da equipe (config auth.superadmin_session): entrou há muitas horas ou deixou a área parada. */
+    protected static function stale(Request $request): bool
+    {
+        $hours = (int) config('auth.superadmin_session.hours', 0);
+        $idle = (int) config('auth.superadmin_session.idle_minutes', 0);
+
+        return ($hours > 0 && time() - (int) $request->session()->get(self::SINCE, 0) > $hours * 3600)
+            || ($idle > 0 && time() - (int) $request->session()->get(self::SEEN, 0) > $idle * 60);
+    }
+
     public function handle(Request $request, Closure $next, string ...$modules): Response
     {
         $user = $request->user();
         abort_unless($user && $user->is_superadmin && ! $request->session()->has('impersonator_id'), 403);
-        // Verificação em duas etapas obrigatória (app autenticador ou WhatsApp): sem ela, a área não abre e a pessoa vai ativar em Segurança.
+        if (self::stale($request)) {
+            Auth::guard('web')->logoutCurrentDevice();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+            $message = 'A sessão do Superadmin terminou. Entre de novo.';
+            if ($request->expectsJson() && ! $request->header('X-Inertia')) {
+                abort(401, $message);
+            }
+            if ($request->isMethod('GET')) {
+                $request->session()->put('url.intended', $request->fullUrl());
+            }
+
+            return redirect()->route('login')->with('status', $message);
+        }
+        $request->session()->put(self::SEEN, time());
+        // Verificação em duas etapas obrigatória (o app autenticador): sem ela, a área não abre e a pessoa vai ativar em Segurança.
         if (TwoFactor::missing($user)) {
             if ($request->expectsJson() && ! $request->header('X-Inertia')) {
                 abort(403, 'Ative a verificação em duas etapas em Configurações › Segurança para abrir o Superadmin.');
             }
 
-            return redirect()->route('settings.security')->with('error', 'Ative a verificação em duas etapas para abrir o Superadmin.');
+            return redirect()->route('settings.security')->with('error', TwoFactor::enabled($user) ? 'Troque a verificação em duas etapas para o app autenticador para abrir o Superadmin.' : 'Ative a verificação em duas etapas para abrir o Superadmin.');
         }
         if ($modules) {
             abort_unless(SuperadminModules::any($user, ...$modules), 403, 'Módulo desativado.');

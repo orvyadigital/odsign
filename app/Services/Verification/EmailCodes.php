@@ -13,7 +13,7 @@ use App\Services\Notifier;
 class EmailCodes extends VerificationCodes
 {
     /** Finalidade do código => modelo do e-mail. */
-    public const PURPOSES = ['signing' => 'signing_code', 'password' => 'password_code', 'signup' => 'signup_code'];
+    public const PURPOSES = ['signing' => 'signing_code', 'password' => 'password_code', 'signup' => 'signup_code', 'access' => 'access_code'];
 
     public function __construct(protected Notifier $notifier) {}
 
@@ -47,6 +47,7 @@ class EmailCodes extends VerificationCodes
         $values += ['minutos' => (string) self::TTL_MINUTES];
         match ($action) {
             'password_code' => $this->notifier->passwordCode($phone, $values),
+            'access_code' => $this->notifier->accessCode($phone, $values),
             'signup_code' => $this->notifier->signupCode($phone, $values),
             default => $this->notifier->signingCode($phone, $values),
         };

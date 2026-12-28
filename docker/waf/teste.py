@@ -272,6 +272,7 @@ def pedidos():
         yield 'senha', f'trocar o e-mail pelo app, {s}', js('POST', '/api/app/profile/email', {'email': 'nova@exemplo.com.br', 'current_password': s}, **app)
         yield 'senha', f'trocar o celular, {s}', js('PUT', '/configuracoes/celular', {'phone': '+55 11 98765-4321', 'current_password': s})
         yield 'senha', f'confirmar o celular, {s}', js('POST', '/confirmar-celular/enviar', {'phone': '+55 11 98765-4321', 'channel': 'whatsapp', 'current_password': s})
+        yield 'senha', f'confirmar que é você, {s}', js('POST', '/configuracoes/confirmar-acesso', {'current_password': s})
         yield 'senha', f'duas etapas, {s}', js('POST', '/configuracoes/seguranca/duas-etapas', {'code': s[:20]})
         yield 'senha', f'vincular o Google, {s}', js('POST', '/google/vincular/senha', {'password': s})
         yield 'código de acesso ao documento', s, js('POST', f'{a}/codigo', {'code': s[:12]})
@@ -350,6 +351,9 @@ def pedidos():
         yield 'domínio curto', caminho, ('GET', caminho, {'Host': 'curto.exemplo.test'}, None)
         yield 'domínio curto', f'{caminho}, prévia do WhatsApp', ('GET', caminho, {'Host': 'curto.exemplo.test', 'User-Agent': 'WhatsApp/2.23.20.0', 'Accept': '*/*', 'Range': 'bytes=0-65535'}, None)
         yield 'domínio curto', f'{caminho}, prévia da Meta', ('GET', caminho, {'Host': 'curto.exemplo.test', 'User-Agent': 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)', 'Accept': '*/*'}, None)
+    # O Chrome manda o relato com um tipo que o CRS não conhece.
+    relato = {'csp-report': {'document-uri': 'https://exemplo.test/envelopes', 'effective-directive': 'script-src-elem', 'blocked-uri': 'https://exemplo.com/a.js', 'original-policy': "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'"}}
+    yield 'relato da política de conteúdo', 'Chrome', ('POST', '/api/csp-relato', {'Content-Type': 'application/csp-report'}, json.dumps(relato).encode())
     for f in ['desc', '-created_at', 'nome']:
         yield 'filtros da lista', f, get('/envelopes', situacao='em-curso', ordem=f, de='2026-12-01', ate='2026-12-22', pasta='3', pagina='2')
 

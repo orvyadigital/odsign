@@ -46,8 +46,7 @@ class ReadUploadedDocuments implements ShouldQueue
             }
             $out = $extractor->read($documents, $reading->account_id, (string) $integration->credential('api_key'), AiReadings::model($integration));
         } catch (\Throwable $e) {
-            $reading->fill(['duration_ms' => (int) ((microtime(true) - $started) * 1000)]);
-            $this->giveUp($reading, $uploads, AiReadingFailed::reason($e));
+            $this->giveUp($reading, $uploads, $e, $started);
 
             return;
         }
@@ -62,14 +61,14 @@ class ReadUploadedDocuments implements ShouldQueue
     {
         $reading = AiReading::find($this->readingId);
         if ($reading?->status === 'pending') {
-            $this->giveUp($reading, app(UploadedReadings::class), 'A fila parou antes de a leitura terminar.');
+            $this->giveUp($reading, app(UploadedReadings::class), new AiReadingFailed('A fila parou antes de a leitura terminar.'));
         }
     }
 
-    protected function giveUp(AiReading $reading, UploadedReadings $uploads, string $reason): void
+    protected function giveUp(AiReading $reading, UploadedReadings $uploads, \Throwable $e, ?float $started = null): void
     {
-        Log::warning('Preencher com IA nos apps: leitura falhou', ['reading' => $reading->id, 'error' => Str::limit($reason, 300)]);
-        $reading->update(['status' => 'failed', 'error' => Str::limit($reason, 500)]);
+        Log::warning('Preencher com IA nos apps: leitura falhou', ['reading' => $reading->id, 'error' => Str::limit(AiReadingFailed::reason($e), 300)]);
+        $reading->giveUp($e, (string) $reading->model, $started ?? (float) $reading->created_at->getPreciseTimestamp(3) / 1000);
         $uploads->store($reading, ['status' => 'failed', 'error' => RecipientExtractor::GENERIC_ERROR]);
     }
 }

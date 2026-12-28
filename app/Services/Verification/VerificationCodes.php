@@ -4,6 +4,8 @@ namespace App\Services\Verification;
 
 use App\Models\Recipient;
 use App\Models\Signup;
+use App\Models\User;
+use App\Services\Auth\SecurityNotices;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\RateLimiter;
@@ -26,6 +28,8 @@ abstract class VerificationCodes
     public const RESEND_SECONDS = 60;
 
     public const MAX_PER_HOUR = 5;
+
+    public const MAX_PER_DAY = 20;
 
     /** @return array<string, string> finalidade => ação que envia a mensagem */
     abstract protected function purposes(): array;
@@ -109,6 +113,13 @@ abstract class VerificationCodes
     {
         if ($cooldown && ($wait = $this->cooldown($purpose, $subject))) {
             throw new RuntimeException("Aguarde {$wait} s para pedir um novo código.");
+        }
+        // Teto do dia: quem pede código após código para adivinhar um deles para aqui, e a dona da conta fica sabendo.
+        if ($this->query($purpose, $subject)->where('created_at', '>=', now()->subDay())->count() >= static::MAX_PER_DAY) {
+            if ($subject instanceof User) {
+                SecurityNotices::codesBlocked($subject);
+            }
+            throw new RuntimeException('Muitos códigos pedidos hoje. Tente de novo amanhã.');
         }
         $key = $this->channel().'-code:'.$purpose.':'.$this->type($subject).':'.$subject->getKey();
         $recent = $this->query($purpose, $subject)->where('created_at', '>=', now()->subHour())->count();

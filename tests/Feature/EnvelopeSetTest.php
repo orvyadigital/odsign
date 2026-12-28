@@ -460,10 +460,10 @@ class EnvelopeSetTest extends TestCase
 
     public function test_the_opening_code_is_proved_in_every_document_it_opens(): void
     {
-        [$env] = $this->sendSet([$this->person('Ana', 'ana@teste.test', null, ['access_code' => '4821'])]);
+        [$env] = $this->sendSet([$this->person('Ana', 'ana@teste.test', null, ['access_code' => '4821ab'])]);
         $t = $this->tokenFrom($this->mailsTo('ana@teste.test')->sole());
         auth()->logout();
-        $this->post(route('signing.code', $t), ['code' => '4821'])->assertSessionHasNoErrors();
+        $this->post(route('signing.code', $t), ['code' => '4821ab'])->assertSessionHasNoErrors();
         foreach ($this->envelopesOf($env) as $e) {
             $this->assertSame(1, AuditEvent::where('envelope_id', $e->id)->where('recipient_id', $e->recipients[0]->id)->where('action', 'access_code_verified')->count(), $e->subject);
         }

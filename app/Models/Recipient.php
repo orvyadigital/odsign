@@ -89,6 +89,9 @@ class Recipient extends Model
     /** Qualificações por pessoa (ex.: parte e fiador, como a Clicksign permite). */
     public const MAX_SIGN_AS = 3;
 
+    /** Tamanho mínimo de um código de acesso novo (28/12/2026). */
+    public const ACCESS_CODE_MIN = 6;
+
     /**
      * Papéis válidos, na ordem escolhida: só códigos conhecidos, sem repetir, uma ação sozinha ou até MAX_SIGN_AS
      * qualificações; "Outro" só com o texto ($label).

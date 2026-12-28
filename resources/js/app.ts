@@ -6,6 +6,8 @@ import { vTooltip } from '@/lib/tooltip';
 import { titleWithCount } from '@/lib/notifications';
 import { httpProblem } from '@/lib/http';
 import { toast } from '@/lib/toast';
+import { askConfirmation } from '@/lib/confirmAccess';
+import ConfirmAccess from '@/Components/Auth/ConfirmAccess.vue';
 
 const appName = document.title || 'ODSign';
 /** Endereço da tela que está abrindo: se o arquivo dela não chega (a conexão caiu, saiu versão nova), a página inteira é pedida de novo. */
@@ -27,7 +29,7 @@ createInertiaApp({
         });
     },
     setup({ el, App, props, plugin }) {
-        const app = createApp({ render: () => h(App, props) });
+        const app = createApp({ render: () => [h(App, props), h(ConfirmAccess)] });
         app.config.globalProperties.route = window.route;
         app.directive('tooltip', vTooltip);
         app.use(plugin).mount(el);
@@ -54,6 +56,7 @@ router.on('networkError', () => {
 });
 router.on('httpException', (event) => {
     const { status, headers, data } = event.detail.response;
+    if (status === 423 && askConfirmation(data)) return false;
     // A página de depuração do Laravel (APP_DEBUG) continua abrindo na janela do Inertia.
     if (status < 400 || headers['x-inertia'] || (status === 500 && String(data).includes('<html'))) return;
     if (asked) toast(httpProblem(status), 'error');

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Services\Auth\PhoneLogin;
+use App\Services\Auth\SecurityNotices;
 use App\Services\PhoneVerification;
 use App\Services\Verification\VerificationCodes;
 use App\Services\WhatsApp\WhatsAppMarketing;
@@ -113,6 +114,7 @@ class PhoneVerificationController extends Controller
         }
         $user->forceFill(['phone' => $row->phone, 'phone_verified_at' => now()])->save();
         $request->session()->forget('phone.channel');
+        SecurityNotices::phoneConfirmed($user, Phone::mask((string) $row->phone));
         $marketing = app(WhatsAppMarketing::class);
         if ($request->boolean('marketing') && $marketing->enabled()) {
             $marketing->choose($user, true, 'phone');

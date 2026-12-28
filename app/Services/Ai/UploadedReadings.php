@@ -47,7 +47,7 @@ class UploadedReadings
         // Antes de contar a leitura: o arquivo que não se lê é erro do arquivo.
         $documents = array_map(fn (UploadedFile $file) => $this->envelopes->readPdf($file)['pdf'], array_values($files));
 
-        $reading = AiReading::create(['account_id' => $user->account_id, 'user_id' => $user->id, 'status' => 'pending', 'model' => AiReadings::model()]);
+        $reading = $this->ai->reserve($user);
         $paths = [];
         try {
             foreach ($documents as $pdf) {

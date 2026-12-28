@@ -33,10 +33,10 @@ Route::middleware('guest')->group(function () {
     Route::post('/login/verificacao', [TwoFactorController::class, 'verify'])->middleware('throttle:60,1')->name('login.two-factor.verify');
     Route::post('/login/verificacao/whatsapp', [TwoFactorController::class, 'resend'])->middleware('throttle:30,1')->name('login.two-factor.whatsapp');
     Route::get('/esqueci-senha', [PasswordController::class, 'forgot'])->name('password.request');
-    Route::post('/esqueci-senha', [PasswordController::class, 'sendLink'])->middleware('throttle:login')->name('password.email');
+    Route::post('/esqueci-senha', [PasswordController::class, 'sendLink'])->middleware(['throttle:login', 'throttle:password-recovery'])->name('password.email');
     // Recuperação pelo WhatsApp ou SMS: código no celular confirmado leva à mesma tela de nova senha.
-    Route::post('/esqueci-senha/whatsapp', [PasswordController::class, 'sendWhatsApp'])->middleware('throttle:login')->name('password.whatsapp');
-    Route::post('/esqueci-senha/sms', [PasswordController::class, 'sendSms'])->middleware('throttle:login')->name('password.sms');
+    Route::post('/esqueci-senha/whatsapp', [PasswordController::class, 'sendWhatsApp'])->middleware(['throttle:login', 'throttle:password-recovery'])->name('password.whatsapp');
+    Route::post('/esqueci-senha/sms', [PasswordController::class, 'sendSms'])->middleware(['throttle:login', 'throttle:password-recovery'])->name('password.sms');
     Route::get('/esqueci-senha/codigo', [PasswordController::class, 'codeForm'])->name('password.code');
     Route::post('/esqueci-senha/codigo', [PasswordController::class, 'verifyCode'])->middleware('throttle:10,1')->name('password.code.verify');
     Route::get('/redefinir-senha/{token}', [PasswordController::class, 'resetForm'])->name('password.reset');

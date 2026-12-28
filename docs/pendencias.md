@@ -20,7 +20,7 @@ está na própria linha.
 | Documentos legais | Versão 2.18.6, de 26/12/2026, no site (links curtos, Google Web Risk e links grátis do site) |
 | Cadastro público | Ligado, com o Starter |
 | Cobrança em atraso | Conta suspensa depois de 7 dias. Com as decisões de 23/12/2026: só o envio para, 15 dias depois, com aviso por e-mail antes |
-| Atendimento | Chat e assistente ligados em 23/12/2026 por decisão do dono, com acesso completo à conta, também aos envelopes, antes dos textos legais (item 1) |
+| Atendimento | Chat e assistente ligados em 23/12/2026 por decisão do dono, com acesso completo à conta, também aos envelopes, antes dos textos legais (item 1). Desligado em 27/12; no site, de volta no mesmo dia com um assistente que não acessa contas; no app do navegador, pronto em 28/12, à espera da publicação e do `support:atende --on` |
 
 ### Planos
 
@@ -172,8 +172,9 @@ no site, nas lojas e nos textos legais: o roteiro do servidor (fora do repositó
 24. **API v1:** chave de idempotência, ambiente de testes, escopos de contatos e webhooks, assinatura incorporada e tela de
     cadastro de aplicativos no Superadmin (`integracoes/oauth.md`, `estrategia-concorrencia.md`).
 25. **Conta e segurança:** a conta criada pelo Orvya ainda não traz a versão dos Termos (o Orvya mostrar os Termos e mandar
-    `terms_version`, `integracoes/oauth.md`); aviso de novo acesso e lista de
-    sessões; CSP nas telas do app; rotação do segredo dos webhooks.
+    `terms_version`, `integracoes/oauth.md`); lista de
+    sessões; política de conteúdo: passar a parte de scripts, hoje só em relato, a barrar, depois de dias sem relatos
+    (`App\Support\ContentPolicy`); **Confirme que é você** nos apps do celular; rotação do segredo dos webhooks.
 26. **Dívida técnica:** dividir `Prepare.vue`, `Signing/Show.vue`, `EnvelopeService.php` e `WhatsAppService.php`; copiar para
     dentro das migrations os valores que elas leem de classes do app; testes de navegador do cadastro.
 27. **Não existe ainda:** pacote de envelopes extras, delegar a assinatura, assinatura presencial guiada, comentários e outros

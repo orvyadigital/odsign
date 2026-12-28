@@ -8,6 +8,7 @@ use App\Models\ApiToken;
 use App\Models\User;
 use App\Models\UserDevice;
 use App\Services\Auth\LoginHandoffs;
+use App\Services\Auth\SecurityNotices;
 use App\Support\Tenant;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -55,6 +56,7 @@ class DeviceSessions
             'app_version' => $device['app_version'] ?? null,
             'last_seen_at' => now(),
         ]);
+        SecurityNotices::signedIn($user, $method);
         $token->forceFill(['last_used_at' => now()])->saveQuietly();
         $user->forceFill(['last_login_at' => now()])->saveQuietly();
         $label = $method !== 'password' ? (LoginHandoffs::METHODS[$method] ?? null) : null;

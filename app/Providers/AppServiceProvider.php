@@ -13,6 +13,8 @@ use App\Services\Ai\DocumentReader;
 use App\Services\Ai\TextWriter;
 use App\Services\Auth\LoginAttempts;
 use App\Services\Auth\LoginHandoffs;
+use App\Services\Auth\SecurityNotices;
+use App\Services\Auth\TwoFactor;
 use App\Services\Billing\AsaasClient;
 use App\Services\FeatureManager;
 use App\Services\Git\GitRepository;
@@ -83,6 +85,10 @@ class AppServiceProvider extends ServiceProvider
         // não leva o e-mail (a senha que liga o Google), a pessoa é a sessão. Lido como texto (`strict`): com uma lista no lugar dele,
         // a recusa é a do formulário.
         RateLimiter::for('login', fn (Request $r) => Limit::perMinute(5)->by(($r->string('email', '', true)->lower()->value() ?: Phone::normalize($r->string('phone', '', true)->value()) ?: ($r->hasSession() ? $r->session()->getId() : '')).'|'.$r->ip()));
+        // Recuperar a senha: por conexão, para ninguém disparar códigos e links a muitos e-mails. A folga é de um escritório inteiro.
+        RateLimiter::for('password-recovery', fn (Request $r) => Limit::perHour(20)->by('recuperar:'.Network::prefix($r->ip())));
+        // Avisos dos provedores (Asaas e Meta), por endereço de quem manda: muito acima do que eles mandam.
+        RateLimiter::for('webhooks', fn (Request $r) => Limit::perMinute(1200)->by('webhook:'.$r->ip()));
         // Foto do documento, CPF e documentos pedidos na assinatura: conferir custa mais que abrir a página, então o limite é
         // menor, mas de cada link e de cada coisa. Quem assina ao lado pela mesma internet não conta para ele, e o teto por
         // rede protege o servidor.
@@ -123,7 +129,11 @@ class AppServiceProvider extends ServiceProvider
             $method = request()->attributes->get('login_method');
             ActivityLog::record('login', $e->user, [], is_string($method) && $method !== 'password' && isset(LoginHandoffs::METHODS[$method]) ? $e->user->activityLabel().' ('.LoginHandoffs::METHODS[$method].')' : null);
         });
-        Event::listen(PasswordReset::class, fn (PasswordReset $e) => app(LoginAttempts::class)->passwordCreated((string) $e->user->email, request()->ip()));
+        Event::listen(PasswordReset::class, function (PasswordReset $e) {
+            app(LoginAttempts::class)->passwordCreated((string) $e->user->email, request()->ip());
+            TwoFactor::passwordCreated($e->user);
+            SecurityNotices::passwordChanged($e->user);
+        });
         Event::listen([Logout::class, CurrentDeviceLogout::class], fn (Logout|CurrentDeviceLogout $e) => $e->user ? ActivityLog::record('logout', $e->user) : null);
     }
 }

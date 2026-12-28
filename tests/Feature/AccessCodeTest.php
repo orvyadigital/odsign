@@ -36,7 +36,7 @@ class AccessCodeTest extends TestCase
     }
 
     /** Envia o envelope e devolve um link válido do signatário (sem login). */
-    protected function sentWithCode(string $code = '4821'): array
+    protected function sentWithCode(string $code = '4821ab'): array
     {
         $sender = User::factory()->create();
         $env = $this->draft($sender, ['access_code' => $code]);
@@ -50,11 +50,11 @@ class AccessCodeTest extends TestCase
     public function test_code_is_stored_only_as_hash_and_never_exposed(): void
     {
         $sender = User::factory()->create();
-        $env = $this->draft($sender, ['access_code' => '4821']);
+        $env = $this->draft($sender, ['access_code' => '4821ab']);
         $r = $env->recipients[0];
 
-        $this->assertNotSame('4821', $r->access_code);
-        $this->assertTrue(Hash::check('4821', $r->access_code));
+        $this->assertNotSame('4821ab', $r->access_code);
+        $this->assertTrue(Hash::check('4821ab', $r->access_code));
         $this->assertArrayNotHasKey('access_code', $r->toArray());
         $this->get(route('envelopes.prepare', $env))->assertInertia(fn ($p) => $p
             ->where('accessCodeEnabled', true)
@@ -64,7 +64,7 @@ class AccessCodeTest extends TestCase
         // Sem a chave mantém o código; nulo remove.
         $payload = ['type' => 'signer', 'name' => 'Ana Signatária', 'email' => 'ana@teste.test', 'id' => $r->id];
         $this->put(route('envelopes.update', $env), ['recipients' => [$payload]])->assertSessionHasNoErrors();
-        $this->assertTrue(Hash::check('4821', $r->fresh()->access_code));
+        $this->assertTrue(Hash::check('4821ab', $r->fresh()->access_code));
         $this->put(route('envelopes.update', $env), ['recipients' => [$payload + ['access_code' => null]]])->assertSessionHasNoErrors();
         $this->assertNull($r->fresh()->access_code);
 
@@ -87,18 +87,18 @@ class AccessCodeTest extends TestCase
         Feature::where('key', 'access_code')->update(['default_enabled' => false]);
         app(FeatureManager::class)->flush();
         $sender = User::factory()->create();
-        $env = $this->draft($sender, ['access_code' => '4821']);
+        $env = $this->draft($sender, ['access_code' => '4821ab']);
 
         $this->assertNull($env->recipients[0]->access_code);
         $this->get(route('envelopes.prepare', $env))->assertInertia(fn ($p) => $p->where('accessCodeEnabled', false));
 
         // Código que já existia (modelo/cópia, ou plano anterior): não pode ser trocado, mas pode ser removido.
         $r = $env->recipients[0];
-        $r->update(['access_code' => Hash::make('4821')]);
+        $r->update(['access_code' => Hash::make('4821ab')]);
         $payload = ['id' => $r->id, 'type' => 'signer', 'name' => 'Ana Signatária', 'email' => 'ana@teste.test'];
         $this->get(route('envelopes.prepare', $env))->assertInertia(fn ($p) => $p->where('envelope.recipients.0.has_access_code', true));
-        $this->put(route('envelopes.update', $env), ['recipients' => [$payload + ['access_code' => '9999']]])->assertSessionHasNoErrors();
-        $this->assertTrue(Hash::check('4821', $r->fresh()->access_code));
+        $this->put(route('envelopes.update', $env), ['recipients' => [$payload + ['access_code' => '9999ab']]])->assertSessionHasNoErrors();
+        $this->assertTrue(Hash::check('4821ab', $r->fresh()->access_code));
         $this->put(route('envelopes.update', $env), ['recipients' => [$payload + ['access_code' => null]]])->assertSessionHasNoErrors();
         $this->assertNull($r->fresh()->access_code);
     }
@@ -121,7 +121,7 @@ class AccessCodeTest extends TestCase
         $this->post(route('signing.finish', $t))->assertSessionHasErrors('access_code');
         $this->post(route('signing.code', $t), ['code' => str_repeat('1', 51)])->assertSessionHasErrors('code');
 
-        $this->post(route('signing.code', $t), ['code' => '4821'])->assertRedirect(route('signing.show', $t));
+        $this->post(route('signing.code', $t), ['code' => '4821ab'])->assertRedirect(route('signing.show', $t));
         $this->assertTrue(AuditEvent::where('envelope_id', $env->id)->where('action', 'access_code_verified')->where('recipient_id', $r->id)->exists());
         $this->get(route('signing.show', $t))->assertInertia(fn ($p) => $p
             ->where('needsCode', false)->has('documents', 1)->whereNot('recipient.signature_image', null));
@@ -138,39 +138,39 @@ class AccessCodeTest extends TestCase
         $this->assertSame(SigningService::ACCESS_CODE_MAX_ATTEMPTS, AuditEvent::where('envelope_id', $env->id)->where('action', 'access_code_failed')->count());
 
         // Bloqueado: nem o código certo passa (e não conta nova falha na trilha).
-        $this->post(route('signing.code', $t), ['code' => '4821'])->assertSessionHasErrors('code');
+        $this->post(route('signing.code', $t), ['code' => '4821ab'])->assertSessionHasErrors('code');
         $this->assertStringContainsString('Muitas tentativas', session('errors')->first('code'));
         $this->get(route('signing.show', $t))->assertInertia(fn ($p) => $p->where('needsCode', true));
         $this->assertSame(SigningService::ACCESS_CODE_MAX_ATTEMPTS, AuditEvent::where('envelope_id', $env->id)->where('action', 'access_code_failed')->count());
 
         // O bloqueio é do destinatário: vale também com outro link (novo token) do mesmo destinatário.
         $t2 = $r->fresh()->issueToken();
-        $this->post(route('signing.code', $t2), ['code' => '4821'])->assertSessionHasErrors('code');
+        $this->post(route('signing.code', $t2), ['code' => '4821ab'])->assertSessionHasErrors('code');
 
         // Passado o prazo, libera.
         $this->travel(SigningService::ACCESS_CODE_DECAY + 1)->seconds();
-        $this->post(route('signing.code', $t2), ['code' => '4821'])->assertRedirect(route('signing.show', $t2));
+        $this->post(route('signing.code', $t2), ['code' => '4821ab'])->assertRedirect(route('signing.show', $t2));
         $this->get(route('signing.show', $t2))->assertInertia(fn ($p) => $p->where('needsCode', false));
     }
 
     public function test_changing_the_code_requires_the_new_one_in_the_same_session(): void
     {
-        [$env, $r, $t, $sender] = $this->sentWithCode('4821');
-        $this->post(route('signing.code', $t), ['code' => '4821'])->assertRedirect(route('signing.show', $t));
+        [$env, $r, $t, $sender] = $this->sentWithCode('4821ab');
+        $this->post(route('signing.code', $t), ['code' => '4821ab'])->assertRedirect(route('signing.show', $t));
         $this->get(route('signing.show', $t))->assertInertia(fn ($p) => $p->where('needsCode', false));
 
         // Correção: o remetente troca o código e reenvia.
         $this->actingAs($sender)->post(route('envelopes.correct', $env))->assertSessionHasNoErrors();
         $this->put(route('envelopes.update', $env), ['recipients' => [
-            ['id' => $r->id, 'type' => 'signer', 'name' => 'Ana Signatária', 'email' => 'ana@teste.test', 'routing_order' => 1, 'access_code' => '7777'],
+            ['id' => $r->id, 'type' => 'signer', 'name' => 'Ana Signatária', 'email' => 'ana@teste.test', 'routing_order' => 1, 'access_code' => '7777ab'],
         ]])->assertSessionHasNoErrors();
         $this->post(route('envelopes.send', $env))->assertSessionHasNoErrors();
         auth()->logout();
 
         $t = $r->fresh()->issueToken();
         $this->get(route('signing.show', $t))->assertInertia(fn ($p) => $p->where('needsCode', true)->where('documents', []));
-        $this->post(route('signing.code', $t), ['code' => '4821'])->assertSessionHasErrors('code');
-        $this->post(route('signing.code', $t), ['code' => '7777'])->assertRedirect(route('signing.show', $t));
+        $this->post(route('signing.code', $t), ['code' => '4821ab'])->assertSessionHasErrors('code');
+        $this->post(route('signing.code', $t), ['code' => '7777ab'])->assertRedirect(route('signing.show', $t));
         $this->get(route('signing.show', $t))->assertInertia(fn ($p) => $p->where('needsCode', false));
     }
 
@@ -185,26 +185,26 @@ class AccessCodeTest extends TestCase
         $this->assertNull($r->fresh()->consent_at);
         $this->assertFalse(AuditEvent::where('envelope_id', $env->id)->where('action', 'consented')->exists());
 
-        $this->post(route('signing.code', $t), ['code' => '4821'])->assertRedirect(route('signing.show', $t));
+        $this->post(route('signing.code', $t), ['code' => '4821ab'])->assertRedirect(route('signing.show', $t));
         $this->post(route('signing.consent', $t))->assertSessionHasNoErrors();
         $this->assertNotNull($r->fresh()->consent_at);
     }
 
     public function test_retyping_the_same_code_in_a_correction_keeps_it(): void
     {
-        [$env, $r, $t, $sender] = $this->sentWithCode('4821');
-        $this->post(route('signing.code', $t), ['code' => '4821'])->assertRedirect(route('signing.show', $t));
+        [$env, $r, $t, $sender] = $this->sentWithCode('4821ab');
+        $this->post(route('signing.code', $t), ['code' => '4821ab'])->assertRedirect(route('signing.show', $t));
         $hash = $r->fresh()->access_code;
 
         $this->actingAs($sender)->post(route('envelopes.correct', $env))->assertSessionHasNoErrors();
         $payload = ['id' => $r->id, 'type' => 'signer', 'name' => 'Ana Signatária', 'email' => 'ana@teste.test', 'routing_order' => 1];
-        $this->put(route('envelopes.update', $env), ['recipients' => [$payload + ['access_code' => ' 4821 ']]])->assertSessionHasNoErrors();
+        $this->put(route('envelopes.update', $env), ['recipients' => [$payload + ['access_code' => ' 4821ab ']]])->assertSessionHasNoErrors();
         $this->assertSame($hash, $r->fresh()->access_code, 'o mesmo código não gera hash novo');
         $this->assertFalse(app(SigningService::class)->needsAccessCode($r->fresh()), 'a liberação do mesmo navegador continua valendo');
         $this->assertFalse(AuditEvent::where('envelope_id', $env->id)->where('action', 'recipient_corrected')->exists(), 'sem troca registrada na trilha');
 
         // Trocar registra "trocado"; remover registra uma vez só (remover de novo não é mudança).
-        $this->put(route('envelopes.update', $env), ['recipients' => [$payload + ['access_code' => '7777']]])->assertSessionHasNoErrors();
+        $this->put(route('envelopes.update', $env), ['recipients' => [$payload + ['access_code' => '7777ab']]])->assertSessionHasNoErrors();
         $this->assertStringContainsString('código de acesso trocado', AuditEvent::where('envelope_id', $env->id)->where('action', 'recipient_corrected')->latest('id')->value('description'));
         $this->put(route('envelopes.update', $env), ['recipients' => [$payload + ['access_code' => null]]])->assertSessionHasNoErrors();
         $this->put(route('envelopes.update', $env), ['recipients' => [$payload + ['access_code' => null]]])->assertSessionHasNoErrors();
@@ -215,12 +215,12 @@ class AccessCodeTest extends TestCase
     public function test_code_confirmation_appears_in_method_label_and_survives_template_copy(): void
     {
         $sender = User::factory()->create();
-        $env = $this->draft($sender, ['access_code' => '4821']);
+        $env = $this->draft($sender, ['access_code' => '4821ab']);
         $this->assertStringContainsString('código de acesso', $env->recipients[0]->methodLabel());
 
         $this->post(route('envelopes.save-template', $env))->assertRedirect();
         $tpl = Envelope::templates()->latest()->latest('id')->first();
-        $this->assertTrue(Hash::check('4821', $tpl->recipients[0]->access_code), 'o modelo mantém o hash, sem refazer');
+        $this->assertTrue(Hash::check('4821ab', $tpl->recipients[0]->access_code), 'o modelo mantém o hash, sem refazer');
         $this->assertSame(Recipient::where('envelope_id', $env->id)->value('access_code'), $tpl->recipients[0]->access_code);
     }
 }

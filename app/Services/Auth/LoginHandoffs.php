@@ -2,6 +2,7 @@
 
 namespace App\Services\Auth;
 
+use App\Http\Middleware\EnsureSuperadmin;
 use App\Models\User;
 use App\Services\OAuth\OAuthServer;
 use Illuminate\Http\Request;
@@ -54,8 +55,12 @@ class LoginHandoffs
             return $apps->complete($request, $app, $user, $method);
         }
         $request->attributes->set('login_method', $method);
-        Auth::guard('web')->login($user, $remember);
+        SecurityNotices::signedIn($user, $method);
+        // A equipe do Superadmin entra a cada sessão: sem "Manter conectado", mesmo com a caixa marcada (28/12/2026).
+        Auth::guard('web')->login($user, $remember && ! $user->is_superadmin);
         $request->session()->regenerate();
+        AccessConfirmation::mark($request);
+        $user->is_superadmin && EnsureSuperadmin::begin($request);
         foreach ($flash as $key => $message) {
             $request->session()->flash($key, $message);
         }

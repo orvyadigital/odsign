@@ -10,7 +10,7 @@ comprovante ("... com código de acesso").
 | Onde | O quê |
 |---|---|
 | `Envelopes/Prepare.vue` (tela Preparar, envelopes e modelos) | Coluna **Código de acesso** por destinatário: digitar define/troca, vazio mantém ("•••••• (manter atual)"), **Remover código** envia `null`. Com a funcionalidade desligada só aparece para quem já tem código, bloqueada e com **Remover código**. |
-| `PUT /envelopes/{envelope}` → `EnvelopeController::update` | Valida `recipients.*.access_code` (`nullable|string|max:50`). Sem `feature('access_code')` descarta definir/trocar e aceita só remover (`null`). |
+| `PUT /envelopes/{envelope}` → `EnvelopeController::update` | Valida `recipients.*.access_code` (de 6 a 50 caracteres, `Recipient::ACCESS_CODE_MIN`, desde 28/12/2026; o já definido continua valendo, e no rascunho o código curto espera sem ser guardado). Sem `feature('access_code')` descarta definir/trocar e aceita só remover (`null`). |
 | `EnvelopeService::syncRecipients` | Grava `Hash::make(trim(código))`; chave ausente = mantém; vazio/nulo = remove; o mesmo código digitado de novo (ou remover de quem não tem) não muda nada (`sameAccessCode`). Destinatário que já concluiu não é alterado. |
 | `EnvelopeService::logCorrection` | Na correção, "código de acesso definido", "trocado" ou "removido" na trilha (só quando muda de fato). |
 | `EnvelopeService::duplicateInTransaction` | Cópia, salvar como modelo e usar modelo copiam o **hash** (sem refazer). |

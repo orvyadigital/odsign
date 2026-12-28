@@ -13,7 +13,8 @@ class ScanUploads
     public function handle(Request $request, Closure $next): Response
     {
         $socket = config('services.clamav.socket');
-        if ($socket) {
+        // Os webhooks não guardam arquivo nenhum: sem isto, qualquer um poria o antivírus para trabalhar antes de o remetente ser conferido.
+        if ($socket && ! $request->is('webhooks/*')) {
             foreach (Arr::flatten($request->allFiles()) as $file) {
                 if ($file instanceof UploadedFile && $file->isValid()) {
                     $stream = @fopen($file->getPathname(), 'rb');

@@ -28,6 +28,11 @@ return [
     // Leituras por mês: esta proporção do limite de envelopes do plano, arredondada para cima (decisão de 11/12/2026).
     'readings_per_envelope' => 1.5,
 
+    // Freios contra abuso, em 24 horas corridas (28/12/2026): leituras pedidas por conta, com as que falharam, em qualquer plano, e
+    // o gasto estimado de todas as contas, em US$. Acima de um deles, a IA fica indisponível até o uso sair da janela.
+    'daily_readings' => (int) env('AI_DAILY_READINGS', 60),
+    'daily_budget_usd' => (float) env('AI_DAILY_BUDGET_USD', 10),
+
     // Leitura sem resposta há mais que isto (minutos) conta como falha (worker reiniciado no meio, por exemplo).
     'stale_minutes' => 5,
 
@@ -43,6 +48,7 @@ return [
     'prices' => [
         'claude-haiku-5-5' => [0.10, 0.50],
         'claude-sonnet-5-5' => [2.00, 10.00],
+        'claude-sonnet-5-6' => [2.00, 10.00],
         'claude-opus-5-5' => [4.00, 20.00],
     ],
 ];

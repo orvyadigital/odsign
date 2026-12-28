@@ -20,7 +20,7 @@ class HelpCenterOffTest extends TestCase
     {
         parent::setUp();
         config(['site.domain' => 'odsign.com.br', 'site.docs_domain' => 'ajuda.odsign.com.br']);
-        Integration::updateOrCreate(['type' => SupportAtende::TYPE], ['active' => true, 'credentials' => ['token_hash' => hash('sha256', 'chave'), 'url' => 'https://atende.exemplo.test', 'inbox_uuid' => '11111111-1111-1111-1111-111111111111', 'widget_secret' => 's']]);
+        Integration::updateOrCreate(['type' => SupportAtende::TYPE], ['active' => true, 'credentials' => ['tools' => true, 'token_hash' => hash('sha256', 'chave'), 'url' => 'https://atende.exemplo.test', 'inbox_uuid' => '11111111-1111-1111-1111-111111111111', 'widget_secret' => 's']]);
     }
 
     public function test_switching_off_removes_the_chat_and_the_tools(): void

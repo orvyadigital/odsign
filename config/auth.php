@@ -117,6 +117,17 @@ return [
     // Verificação em duas etapas (App\Services\Auth\TwoFactor): obrigatória para o Superadmin abrir a área dele.
     'two_factor' => [
         'superadmin' => (bool) env('SUPERADMIN_TWO_FACTOR', true),
+        // Para a equipe, só o app autenticador: o código pelo WhatsApp vai embora com o chip (28/12/2026).
+        'superadmin_totp' => (bool) env('SUPERADMIN_TWO_FACTOR', true),
     ],
+
+    // Minutos em que a identidade confirmada vale para as ações sensíveis (App\Services\Auth\AccessConfirmation); 0 desliga.
+    'confirm_minutes' => (int) env('AUTH_CONFIRM_MINUTES', 15),
+
+    // Sessão do Superadmin: horas desde a entrada e minutos parada até pedir a entrada de novo; 0 desliga (EnsureSuperadmin).
+    'superadmin_session' => ['hours' => (int) env('SUPERADMIN_SESSION_HOURS', 12), 'idle_minutes' => (int) env('SUPERADMIN_IDLE_MINUTES', 90)],
+
+    // Avisos de segurança por e-mail à própria pessoa (App\Services\Auth\SecurityNotices).
+    'security_notices' => (bool) env('AUTH_SECURITY_NOTICES', true),
 
 ];

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\Auth\EmailChanges;
 use App\Services\Auth\PasswordLinks;
+use App\Services\Auth\SecurityNotices;
 use App\Services\Auth\TwoFactor;
 use App\Services\Auth\UserSessions;
 use App\Services\Notifier;
@@ -120,6 +121,7 @@ class ProfileController extends Controller
         }
         $user->update(['password' => $data['password']]);
         $sessions->endOthers($request, $user);
+        SecurityNotices::passwordChanged($user);
 
         return response()->json(['message' => 'Senha alterada. Os outros navegadores e aparelhos precisam entrar de novo.']);
     }

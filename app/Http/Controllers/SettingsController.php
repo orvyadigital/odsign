@@ -17,6 +17,7 @@ use App\Services\Auth\EmailChanges;
 use App\Services\Auth\GoogleOAuth;
 use App\Services\Auth\PasswordLinks;
 use App\Services\Auth\PhoneLogin;
+use App\Services\Auth\SecurityNotices;
 use App\Services\Auth\TwoFactor;
 use App\Services\Auth\UserSessions;
 use App\Services\Docs\OpenApiSpec;
@@ -39,6 +40,7 @@ use App\Support\RecentPassword;
 use App\Support\TaxId;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -252,6 +254,7 @@ class SettingsController extends Controller
         ], ['current_password.current_password' => 'Senha atual incorreta.']);
         $request->user()->update(['password' => $data['password']]);
         $sessions->endOthers($request, $request->user());
+        SecurityNotices::passwordChanged($request->user());
 
         return back()->with('success', 'Senha alterada. Os outros navegadores e aparelhos precisam entrar de novo.');
     }
@@ -385,6 +388,12 @@ class SettingsController extends Controller
             'email' => ['required', 'email:filter', 'max:190', 'unique:users,email'],
             'role' => ['required', Rule::in(array_keys(User::ROLES))],
         ]);
+        // Convite é e-mail para quem não pediu: um teto por conta em 24 horas, que excluir o usuário não devolve.
+        $key = 'user-invites:'.$account->id;
+        if (RateLimiter::tooManyAttempts($key, (int) config('limits.user_invites', 50))) {
+            return back()->with('error', 'A conta já convidou muitas pessoas hoje. Tente de novo amanhã.');
+        }
+        RateLimiter::hit($key, 86400);
         // Senha aleatória até a pessoa criar a dela pelo link do convite (ninguém a conhece).
         $user = User::create($data + ['account_id' => $account->id, 'status' => 'active', 'password' => Str::random(40)]);
         $links->send($user, $request->user());
@@ -560,6 +569,7 @@ class SettingsController extends Controller
         $this->apiAccountId($request);
         $data = $request->validate(['name' => ['required', 'string', 'max:60']], [], ['name' => 'nome do token']);
         [, $plain] = ApiToken::issue($request->user(), $data['name']);
+        SecurityNotices::tokenCreated($request->user(), $data['name']);
 
         // Token exibido uma única vez, num aviso fixo da página (não em toast, que some antes de copiar).
         return $this->toApi()->with('success', 'Token criado. Copie agora: ele não será exibido de novo.')->with('newToken', $plain);

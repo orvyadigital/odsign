@@ -174,7 +174,18 @@ switch ($argv[1] ?? '') {
         $service->send($envelope->fresh());
         break;
 
+    case 'unconfirm':
+        // Como 15 minutos depois de entrar: o servidor volta a pedir "Confirme que é você" nas sessões da pessoa.
+        $id = User::where('email', $argv[2])->valueOrFail('id');
+        foreach (glob(storage_path('framework/sessions/*')) as $file) {
+            $data = (string) file_get_contents($file);
+            if (preg_match('/login_web_[0-9a-f]+"(;i:|:)'.$id.'\D/', $data)) {
+                file_put_contents($file, preg_replace('/(access_confirmed_at"(?:;i:|:))\d{10}/', '${1}1000000000', $data));
+            }
+        }
+        break;
+
     default:
-        fwrite(STDERR, "Uso: php tests/Browser/app.php install | envelope '<json>' | correct <token> <documento|papel|prazo>\n");
+        fwrite(STDERR, "Uso: php tests/Browser/app.php install | unconfirm <e-mail> | envelope '<json>' | correct <token> <documento|papel|prazo>\n");
         exit(1);
 }

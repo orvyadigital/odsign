@@ -37,6 +37,9 @@ class TwoFactor
     /** Tentativas erradas por pessoa antes de esperar (a cada 5 minutos). */
     public const MAX_ATTEMPTS = 5;
 
+    /** Erros por pessoa em 24 horas; só a nova senha zera antes. */
+    public const MAX_ERRORS_PER_DAY = 30;
+
     public const RECOVERY_CODES = 8;
 
     private const SETUP_SESSION = 'two_factor.setup';
@@ -79,7 +82,7 @@ class TwoFactor
      */
     public function whatsappAvailable(User $user): bool
     {
-        return feature('two_factor.whatsapp', $user) && $user->phone && $user->phone_verified_at && $this->whatsapp->ready('two_factor_code');
+        return ! self::totpOnly($user) && feature('two_factor.whatsapp', $user) && $user->phone && $user->phone_verified_at && $this->whatsapp->ready('two_factor_code');
     }
 
     private static function storedMethod(User $user): string
@@ -93,10 +96,16 @@ class TwoFactor
         return $user->is_superadmin && (bool) config('auth.two_factor.superadmin', true);
     }
 
-    /** Obrigatória e ainda não ativada. */
+    /** A equipe do Superadmin usa só o app autenticador (28/12/2026): quem ainda usa o WhatsApp entra com ele e troca em Segurança. */
+    public static function totpOnly(User $user): bool
+    {
+        return self::required($user) && (bool) config('auth.two_factor.superadmin_totp', false);
+    }
+
+    /** Obrigatória e ainda não ativada na forma que vale para a pessoa. */
     public static function missing(User $user): bool
     {
-        return self::required($user) && ! self::enabled($user);
+        return self::required($user) && (! self::enabled($user) || (self::totpOnly($user) && self::method($user) !== self::TOTP));
     }
 
     // ── Ativar (Configurações › Segurança) ───────────────────────────────────────────────────────────────────────────
@@ -435,6 +444,10 @@ class TwoFactor
 
     private function throttle(User $user): void
     {
+        // Sem o teto do dia, cinco erros a cada cinco minutos dariam mais de mil palpites por dia.
+        if (RateLimiter::tooManyAttempts('two-factor-day:'.$user->id, self::MAX_ERRORS_PER_DAY)) {
+            throw ValidationException::withMessages(['code' => 'Muitos códigos errados hoje. Tente amanhã ou crie uma nova senha para liberar agora.']);
+        }
         $key = 'two-factor:'.$user->id;
         if (RateLimiter::tooManyAttempts($key, self::MAX_ATTEMPTS)) {
             $minutes = max(1, (int) ceil(RateLimiter::availableIn($key) / 60));
@@ -445,6 +458,16 @@ class TwoFactor
     private function failed(User $user): void
     {
         RateLimiter::hit('two-factor:'.$user->id, 300);
+        if (RateLimiter::hit('two-factor-day:'.$user->id, 86400) === self::MAX_ERRORS_PER_DAY) {
+            SecurityNotices::codesBlocked($user);
+        }
+    }
+
+    /** Nova senha: quem errava os códigos com a senha antiga não chega mais a eles. */
+    public static function passwordCreated(User $user): void
+    {
+        RateLimiter::clear('two-factor:'.$user->id);
+        RateLimiter::clear('two-factor-day:'.$user->id);
     }
 
     private function cleared(User $user): void

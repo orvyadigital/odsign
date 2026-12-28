@@ -32,6 +32,11 @@ export function loadSupportChat(chat: SupportChat): void {
     document.head.appendChild(s);
 }
 
+/** O widget sobrevive à troca de página do Inertia: some onde o chat não vale (Superadmin, "acessar como" e assinatura). */
+export function showSupportChat(on: boolean): void {
+    document.body.toggleAttribute('data-ods-chat', on);
+}
+
 export function openSupportChat(): void {
     widget()?.show();
 }

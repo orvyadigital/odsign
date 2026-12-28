@@ -190,6 +190,9 @@ no fim da primeira tabela e mude a regra no `CLAUDE.md` e no documento do assunt
 | 27/12/2026 | O repositório passa a ser `orvyadigital/odsign`, no lugar de `viniciusluconi/odsign`, e o painel e o git do servidor entram no GitHub só com token fine-grained da conta `orvyadigital`. | `docs/integracoes/github.md` |
 | 27/12/2026 | O chat volta, só no site, com um assistente de IA que responde pela base de conhecimento e por uma cópia do código, em ambiente isolado, sem acesso às contas. No app e na central, segue sem widget | `docs/integracoes/atendimento.md`, `docs/site-e-ajuda.md` |
 | 28/12/2026 | Avisos de conta e de modelos dos escritórios do Orvya, que usam o mesmo aplicativo da Meta, passam a ser repassados ao Orvya; nada da conta do ODSign nem mensagem alguma sai, e nada das contas de lá é lido ou guardado aqui | `docs/integracoes/whatsapp.md` |
+| 28/12/2026 | O botão do chat também no app do navegador, com o mesmo assistente do site, que não acessa contas. O chat e as ferramentas da conta passam a ter interruptores separados, e o assistente deixa de executar comandos e de receber anexos, com limite de mensagens por pessoa e por dia | `docs/integracoes/atendimento.md` |
+| 28/12/2026 | Revisão de segurança do aplicativo: **Confirme que é você** nas ações sensíveis; o Superadmin só com o app autenticador e com sessão curta; avisos por e-mail de novo acesso, senha, celular e token; tetos diários de mensagens, códigos, convites e leituras da IA; até 1.000 páginas por PDF; política de conteúdo e permissões do navegador nas telas | `docs/estrategia-login.md`, `docs/integracoes/anthropic.md`, `docs/iso-27001.md` |
+| 28/12/2026 | Código de acesso com pelo menos 6 caracteres; o que já foi definido continua valendo | `docs/modulos/access-code.md` |
 
 ## Decisões substituídas
 
@@ -203,7 +206,7 @@ Para não seguir uma linha antiga por engano. Na dúvida, vale a decisão mais n
 | Ícones das telas | 18/11 (Hugeicons), 19/11 (Bootstrap Icons), 01/12 (Lucide) | 04/12: Material Symbols; Bootstrap Icons só nas marcas e nos PDFs; e-mails sem ícones (11/12) |
 | Design system | 26/11 (volta ao desenho anterior), 01/12 (preset shadcn-vue) | 04/12 e 08/12: Material 3 do console do Firebase, com componentes próprios |
 | Apps do celular | 30/11 e 04/12 (telas próprias, Material 3), 05/12 (Liquid Glass no iPhone), 02/12 (Superadmin no iPhone, fora desde 07/12), "nenhum plano no app" (30/11) | 16/12: layout do app web nos dois, com Plano e cobrança pela página do site |
-| Verificação em duas etapas | 04/12 (por SMS) e 07/12 (só o app autenticador) | 11/12: app autenticador (03/12 e 07/12) ou código pelo WhatsApp, uma forma por vez |
+| Verificação em duas etapas | 04/12 (por SMS) e 07/12 (só o app autenticador) | 11/12: app autenticador (03/12 e 07/12) ou código pelo WhatsApp, uma forma por vez; 28/12: para o Superadmin, só o app autenticador |
 | Códigos por SMS | 04/12 (Firebase em todos), 04/12 (senha e entrada só pela SMS Mais), 04/12, 07/12 e 23/12 (Firebase nos códigos, também no do signatário a partir de 07/01/2027), 25/12 (com provedor de reserva nos códigos da conta) | 25/12 (última do dia): só a SMS Mais, em todo SMS, sem provedor de reserva; o Firebase saiu no mesmo dia |
 | Última linha do SMS dos códigos (`@endereço #código`) | 13/11 (em todos), 08/12 (em nenhum), 25/12 (de volta nos códigos da conta) | 25/12 (última do dia): em nenhum |
 | Cadastro | Celular e confirmação pelo WhatsApp ou por SMS (antes de 07/12) | 07/12: só o e-mail e o código enviado a ele |
@@ -218,6 +221,6 @@ Para não seguir uma linha antiga por engano. Na dúvida, vale a decisão mais n
 | Últimos envelopes no Início | 02/12; 12/12 (fora do site) e 16/12 (fora dos apps) | 24/12: de volta no site, com os da conta toda; os apps seguem sem eles |
 | Funcionalidades que nasceram desligadas | `referral` (02/12), `envelopes.ai_recipients` e `whatsapp_signing` (11/12), `two_factor.whatsapp` (11/12), WhatsApp por QR Code e texto comum com a conversa aberta (15/12), `auth.firebase.web` e `auth.firebase.apps` (16/12) | Todas ligadas na produção (`whatsapp_signing` ficou desligada de 24 a 25/12/2026, e o WhatsApp por QR Code saiu de uso em 25/12/2026); `auth.firebase.*` deixaram de existir, e `login.sms` está desligada desde 25/12/2026 |
 | Convite a quem assinou sem conta | 02/12 (na tela e numa linha do e-mail de concluído) | 07/12: só na tela depois de assinar, porque as mensagens servem só ao funcionamento do aplicativo |
-| Atendimento | 11/12 (chat, assistente e central no Libredesk) | 22/12: tudo desligado; 23/12: chat e assistente de volta, e a central só na Hostinger; 27/12: chat e assistente desligados (`docs/integracoes/atendimento.md`, `docs/site-e-ajuda.md`) |
+| Atendimento | 11/12 (chat, assistente e central no Libredesk) | 22/12: tudo desligado; 23/12: chat e assistente de volta, e a central só na Hostinger; 27/12: desligados e, no mesmo dia, de volta só no site, sem acesso às contas; 28/12: também no app do navegador (`docs/integracoes/atendimento.md`, `docs/site-e-ajuda.md`) |
 | Backup do banco | 01/12 (cópia de 14 dias no servidor, além do S3) | 27/12: só no S3, conferida |
 | Verificações no GitHub | 24/12 (Actions a cada push na `main`) | 27/12: só em pull request, tag ou à mão; agentes não usam o Actions |

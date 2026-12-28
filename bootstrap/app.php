@@ -6,6 +6,7 @@ use App\Http\Middleware\AppHeaders;
 use App\Http\Middleware\AuthenticateToken;
 use App\Http\Middleware\CompleteForm;
 use App\Http\Middleware\ComposeAccents;
+use App\Http\Middleware\ConfirmAccess;
 use App\Http\Middleware\EnsureAppVersion;
 use App\Http\Middleware\EnsureFeature;
 use App\Http\Middleware\EnsureInstalled;
@@ -127,6 +128,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->encryptCookies(except: [SuperadminViteDevServer::COOKIE, 'laravel_maintenance']);
         $middleware->alias([
             'superadmin' => EnsureSuperadmin::class,
+            'confirm' => ConfirmAccess::class,
             'feature' => EnsureFeature::class,
             'tenant' => SetTenant::class,
             'auth.token' => AuthenticateToken::class,

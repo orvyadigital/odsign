@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AsaasWebhookController;
+use App\Http\Controllers\Auth\AccessConfirmationController;
 use App\Http\Controllers\Auth\EmailChangeController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PhoneVerificationController;
@@ -111,7 +112,7 @@ Route::get('/marca/logo', [BrandingController::class, 'logo'])->name('branding.l
 Route::get('/marca/logo-superadmin', [BrandingController::class, 'superadminLogo'])->name('branding.superadmin_logo');
 Route::get('/marca/favicon', [BrandingController::class, 'favicon'])->name('branding.favicon');
 Route::get('/marca/favicon-superadmin', [BrandingController::class, 'superadminFavicon'])->name('branding.superadmin_favicon');
-Route::post('/webhooks/asaas', AsaasWebhookController::class)->name('webhooks.asaas');
+Route::post('/webhooks/asaas', AsaasWebhookController::class)->middleware('throttle:webhooks')->name('webhooks.asaas');
 Route::post('/webhooks/teste', WebhookTestController::class)->middleware('throttle:30,1')->name('webhooks.test-receiver');
 // Conversões offline do Google Ads (lidas pela importação programada): usuário e senha da integração, só com ela ligada
 // (ConversionFeeds).
@@ -119,7 +120,7 @@ Route::get('/conversoes/{destination}.csv', [ConversionFeedController::class, 's
 Route::get('/conversoes/{destination}-{event}.csv', [ConversionFeedController::class, 'show'])->whereIn('destination', ['google'])->whereIn('event', ConversionDestinations::EVENTS)->middleware('throttle:30,1')->name('conversions.feed.event');
 // WhatsApp (Meta): GET verifica o endereço; POST traz status das mensagens e mudanças em modelos/números.
 Route::get('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'verify'])->name('webhooks.whatsapp.verify');
-Route::post('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'handle'])->name('webhooks.whatsapp');
+Route::post('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'handle'])->middleware('throttle:webhooks')->name('webhooks.whatsapp');
 // WhatsApp por QR Code (WAHA): situação da sessão e das mensagens, com HMAC SHA-512 (nunca o que chega ao número).
 Route::post('/webhooks/whatsapp-qr', WhatsAppQrWebhookController::class)->middleware('throttle:240,1')->name('webhooks.whatsapp-qr');
 // Descadastro em um clique dos avisos por e-mail.
@@ -137,8 +138,11 @@ Route::middleware('throttle:20,1')->group(function () {
 // ---------------------------------------------------------------- confirmação do celular (convite do Início, Meu perfil ou, se obrigatória, antes de liberar o app)
 Route::middleware('auth')->group(function () {
     Route::get('/confirmar-celular', [PhoneVerificationController::class, 'show'])->name('phone.show');
-    Route::post('/confirmar-celular/enviar', [PhoneVerificationController::class, 'send'])->middleware('throttle:10,1')->name('phone.send');
+    Route::post('/confirmar-celular/enviar', [PhoneVerificationController::class, 'send'])->middleware(['throttle:10,1', 'confirm:phone'])->name('phone.send');
     Route::post('/confirmar-celular', [PhoneVerificationController::class, 'verify'])->middleware('throttle:10,1')->name('phone.verify');
+    // "Confirme que é você" (middleware `confirm`): o código e a conferência, na janela que abre antes de uma ação sensível.
+    Route::post('/configuracoes/confirmar-acesso/codigo', [AccessConfirmationController::class, 'code'])->middleware('throttle:5,1')->name('access.code');
+    Route::post('/configuracoes/confirmar-acesso', [AccessConfirmationController::class, 'store'])->middleware('throttle:10,1')->name('access.confirm');
 });
 
 // ---------------------------------------------------------------- app autenticado
@@ -164,11 +168,11 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
 
     // Envelopes
     Route::get('/envelopes', [EnvelopeController::class, 'index'])->name('envelopes.index');
-    Route::post('/envelopes', [EnvelopeController::class, 'store'])->middleware('can:send')->name('envelopes.store');
+    Route::post('/envelopes', [EnvelopeController::class, 'store'])->middleware(['can:send', 'throttle:60,1'])->name('envelopes.store');
     // Aceite via WhatsApp (12/12/2026): a página do item do menu lateral; o documento enviado nela abre Preparar no modo WhatsApp.
     Route::get('/aceite-via-whatsapp', WhatsAppAcceptController::class)->middleware('can:send')->name('whatsapp-accept');
     Route::post('/envelopes/lote', [EnvelopeController::class, 'bulk'])->middleware('feature:bulk_actions')->name('envelopes.bulk');
-    Route::get('/envelopes/exportar', [EnvelopeController::class, 'export'])->name('envelopes.export');
+    Route::get('/envelopes/exportar', [EnvelopeController::class, 'export'])->middleware('throttle:20,1')->name('envelopes.export');
     Route::get('/envelopes/{envelope}', [EnvelopeController::class, 'show'])->name('envelopes.show');
     Route::post('/envelopes/{envelope}/assinar-agora', [EnvelopeController::class, 'signNow'])->name('envelopes.sign-now');
     Route::get('/envelopes/{envelope}/preparar', [EnvelopeController::class, 'prepare'])->name('envelopes.prepare');
@@ -179,8 +183,8 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
     Route::put('/envelopes/{envelope}', [EnvelopeController::class, 'update'])->name('envelopes.update');
     Route::put('/envelopes/{envelope}/rascunho', [EnvelopeController::class, 'autosave'])->middleware('throttle:120,1')->name('envelopes.autosave');
     Route::get('/envelopes/{envelope}/campos', [EnvelopeController::class, 'editor'])->name('envelopes.editor');
-    Route::post('/envelopes/{envelope}/enviar', [EnvelopeController::class, 'send'])->middleware('can:send')->name('envelopes.send');
-    Route::post('/envelopes/{envelope}/reenviar', [EnvelopeController::class, 'resend'])->name('envelopes.resend');
+    Route::post('/envelopes/{envelope}/enviar', [EnvelopeController::class, 'send'])->middleware(['can:send', 'throttle:60,1'])->name('envelopes.send');
+    Route::post('/envelopes/{envelope}/reenviar', [EnvelopeController::class, 'resend'])->middleware('throttle:20,1')->name('envelopes.resend');
     Route::post('/envelopes/{envelope}/anular', [EnvelopeController::class, 'void'])->name('envelopes.void');
     // Corrigir pausa as assinaturas até as correções saírem, e enviá-las pede o portão send: sem ele, o envelope ficaria parado.
     Route::post('/envelopes/{envelope}/corrigir', [EnvelopeController::class, 'correct'])->middleware('can:send')->name('envelopes.correct');
@@ -189,7 +193,7 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
     Route::post('/envelopes/{envelope}/destinatarios/{recipient}/lembrar', [EnvelopeController::class, 'remind'])->middleware('throttle:20,1')->name('envelopes.recipients.remind');
     Route::post('/envelopes/{envelope}/destinatarios/{recipient}/link', [EnvelopeController::class, 'shareLink'])->middleware('throttle:30,1')->name('envelopes.recipients.link');
     Route::put('/envelopes/{envelope}/pasta', [EnvelopeController::class, 'move'])->name('envelopes.move');
-    Route::post('/envelopes/{envelope}/copiar', [EnvelopeController::class, 'duplicate'])->middleware('can:send')->name('envelopes.duplicate');
+    Route::post('/envelopes/{envelope}/copiar', [EnvelopeController::class, 'duplicate'])->middleware(['can:send', 'throttle:30,1'])->name('envelopes.duplicate');
     Route::post('/envelopes/{envelope}/salvar-modelo', [EnvelopeController::class, 'saveAsTemplate'])->middleware(['feature:templates', 'can:send'])->name('envelopes.save-template');
     Route::delete('/envelopes/{envelope}', [EnvelopeController::class, 'destroy'])->name('envelopes.destroy');
     Route::get('/envelopes/{envelope}/baixar/{kind}', [EnvelopeController::class, 'download'])->name('envelopes.download');
@@ -198,7 +202,7 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
     Route::post('/envelopes/{envelope}/provas/{kind}/reprocessar', [EnvelopeController::class, 'retryProof'])->middleware('throttle:20,1')->name('envelopes.proofs.retry');
 
     // Documentos do envelope
-    Route::post('/envelopes/{envelope}/documentos', [DocumentController::class, 'store'])->name('documents.store');
+    Route::post('/envelopes/{envelope}/documentos', [DocumentController::class, 'store'])->middleware('throttle:60,1')->name('documents.store');
     Route::put('/envelopes/{envelope}/documentos/ordem', [DocumentController::class, 'reorder'])->name('documents.reorder');
     Route::get('/envelopes/{envelope}/documentos/{document}', [DocumentController::class, 'show'])->name('documents.show');
     Route::get('/envelopes/{envelope}/documentos/{document}/enviado', [DocumentController::class, 'uploaded'])->name('documents.uploaded');
@@ -220,7 +224,7 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
     Route::get('/envios-em-massa/{batch}', [BatchController::class, 'show'])->whereNumber('batch')->name('batches.show');
     Route::post('/envios-em-massa/{batch}/cancelar', [BatchController::class, 'cancel'])->whereNumber('batch')->name('batches.cancel');
     Route::post('/envios-em-massa/{batch}/anular', [BatchController::class, 'void'])->whereNumber('batch')->name('batches.void');
-    Route::get('/envios-em-massa/{batch}/relatorio', [BatchController::class, 'report'])->whereNumber('batch')->name('batches.report');
+    Route::get('/envios-em-massa/{batch}/relatorio', [BatchController::class, 'report'])->whereNumber('batch')->middleware('throttle:20,1')->name('batches.report');
     Route::middleware(['feature:templates', 'feature:bulk_send', 'can:send'])->group(function () {
         Route::get('/envios-em-massa/modelos', [BatchController::class, 'templates'])->middleware('throttle:120,1')->name('batches.templates');
         Route::get('/modelos/{template}/envio-em-massa', [BatchController::class, 'create'])->name('batches.create');
@@ -251,7 +255,7 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
     Route::delete('/links-curtos/{link}', [ShortUrlController::class, 'destroy'])->name('links.destroy');
 
     Route::get('/relatorios', ReportController::class)->middleware('feature:reports')->name('reports.index');
-    Route::get('/relatorios/exportar', [ReportController::class, 'export'])->middleware('feature:reports')->name('reports.export');
+    Route::get('/relatorios/exportar', [ReportController::class, 'export'])->middleware(['feature:reports', 'throttle:20,1'])->name('reports.export');
 
     // Configurações
     Route::prefix('configuracoes')->name('settings.')->group(function () {
@@ -267,14 +271,14 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
         Route::get('/seguranca', [SettingsController::class, 'security'])->name('security');
         // Verificação em duas etapas (App\Services\Auth\TwoFactor): ativar ou trocar para o app autenticador (QR Code) ou o
         // WhatsApp, desativar e códigos de recuperação.
-        Route::post('/seguranca/duas-etapas', [TwoFactorSettingsController::class, 'start'])->middleware('throttle:10,1')->name('two-factor.start');
-        Route::post('/seguranca/duas-etapas/whatsapp', [TwoFactorSettingsController::class, 'startWhatsApp'])->middleware('throttle:5,1')->name('two-factor.whatsapp');
+        Route::post('/seguranca/duas-etapas', [TwoFactorSettingsController::class, 'start'])->middleware(['throttle:10,1', 'confirm:two-factor'])->name('two-factor.start');
+        Route::post('/seguranca/duas-etapas/whatsapp', [TwoFactorSettingsController::class, 'startWhatsApp'])->middleware(['throttle:5,1', 'confirm:two-factor'])->name('two-factor.whatsapp');
         Route::post('/seguranca/duas-etapas/whatsapp/codigo', [TwoFactorSettingsController::class, 'sendCode'])->middleware('throttle:5,1')->name('two-factor.whatsapp-code');
         Route::delete('/seguranca/duas-etapas/ativacao', [TwoFactorSettingsController::class, 'cancel'])->name('two-factor.cancel');
         Route::post('/seguranca/duas-etapas/confirmar', [TwoFactorSettingsController::class, 'confirm'])->middleware('throttle:10,1')->name('two-factor.confirm');
         Route::post('/seguranca/duas-etapas/codigos', [TwoFactorSettingsController::class, 'codes'])->middleware('throttle:10,1')->name('two-factor.codes');
         Route::delete('/seguranca/duas-etapas', [TwoFactorSettingsController::class, 'destroy'])->middleware('throttle:10,1')->name('two-factor.destroy');
-        Route::put('/senha', [SettingsController::class, 'updatePassword'])->name('password.update');
+        Route::put('/senha', [SettingsController::class, 'updatePassword'])->middleware('throttle:10,1')->name('password.update');
         // "Não sabe a senha atual?": o link para criar uma nova, no e-mail da pessoa (App\Services\Auth\PasswordLinks).
         Route::post('/senha/link', [SettingsController::class, 'sendOwnPasswordLink'])->middleware('throttle:5,1')->name('password.link');
         Route::put('/celular', [SettingsController::class, 'updatePhone'])->name('phone.update');
@@ -319,14 +323,14 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
             Route::get('/conta', [SettingsController::class, 'account'])->name('account');
             Route::put('/conta', [SettingsController::class, 'updateAccount'])->name('account.update');
             Route::get('/usuarios', [SettingsController::class, 'users'])->name('users');
-            Route::post('/usuarios', [SettingsController::class, 'storeUser'])->name('users.store');
+            Route::post('/usuarios', [SettingsController::class, 'storeUser'])->middleware('throttle:20,1')->name('users.store');
             Route::put('/usuarios/{user}', [SettingsController::class, 'updateUser'])->name('users.update');
             // Reenviar convite (quem nunca entrou) ou "Enviar link para criar nova senha" (quem já entrou).
             Route::post('/usuarios/{user}/link-de-senha', [SettingsController::class, 'sendPasswordLink'])->middleware('throttle:20,1')->name('users.password-link');
             Route::delete('/usuarios/{user}', [SettingsController::class, 'destroyUser'])->name('users.destroy');
             // API: tokens de acesso (pessoais) e webhooks de saída (da conta) na mesma página, em abas (?tab=webhooks).
             Route::get('/api', [SettingsController::class, 'api'])->name('api');
-            Route::post('/api/tokens', [SettingsController::class, 'storeToken'])->name('tokens.store');
+            Route::post('/api/tokens', [SettingsController::class, 'storeToken'])->middleware(['throttle:10,1', 'confirm'])->name('tokens.store');
             Route::delete('/api/tokens/{apiToken}', [SettingsController::class, 'destroyToken'])->name('tokens.destroy');
             Route::delete('/api/aplicativos/{oauthConnection}', [SettingsController::class, 'destroyConnection'])->name('connections.destroy');
             Route::middleware('feature:webhooks')->group(function () {
@@ -345,7 +349,7 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
         Route::get('/', Superadmin\DashboardController::class)->name('dashboard');
         Route::get('/recursos', [Superadmin\DashboardController::class, 'resources'])->middleware('superadmin:system')->name('resources');
         // O módulo da tela onde o botão está: Contas (Acessar como admin) ou Usuários.
-        Route::post('/acessar-como/{user}', [ImpersonationController::class, 'start'])->middleware('superadmin:accounts,users')->name('impersonate');
+        Route::post('/acessar-como/{user}', [ImpersonationController::class, 'start'])->middleware(['superadmin:accounts,users', 'confirm'])->name('impersonate');
 
         Route::middleware('superadmin:accounts')->group(function () {
             Route::get('/contas', [Superadmin\AccountController::class, 'index'])->name('accounts.index');
@@ -353,32 +357,32 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
             Route::get('/contas/{account}', [Superadmin\AccountController::class, 'show'])->name('accounts.show');
             Route::put('/contas/{account}', [Superadmin\AccountController::class, 'update'])->name('accounts.update');
             Route::post('/contas/{account}/status', [Superadmin\AccountController::class, 'setStatus'])->name('accounts.status');
-            Route::delete('/contas/{account}', [Superadmin\AccountController::class, 'destroy'])->name('accounts.destroy');
-            Route::post('/contas/lote', [Superadmin\AccountController::class, 'bulk'])->name('accounts.bulk');
+            Route::delete('/contas/{account}', [Superadmin\AccountController::class, 'destroy'])->middleware('confirm')->name('accounts.destroy');
+            Route::post('/contas/lote', [Superadmin\AccountController::class, 'bulk'])->middleware('confirm')->name('accounts.bulk');
             // Links curtos dos clientes: achar de quem é e bloquear.
             Route::get('/links-curtos', [Superadmin\ShortUrlController::class, 'index'])->name('short-links.index');
             Route::post('/links-curtos/{link}/bloqueio', [Superadmin\ShortUrlController::class, 'block'])->whereNumber('link')->name('short-links.block');
         });
         Route::middleware('superadmin:users')->group(function () {
             Route::get('/usuarios', [Superadmin\UserController::class, 'index'])->name('users.index');
-            Route::post('/usuarios', [Superadmin\UserController::class, 'store'])->name('users.store');
-            Route::post('/usuarios/lote', [Superadmin\UserController::class, 'bulk'])->name('users.bulk');
+            Route::post('/usuarios', [Superadmin\UserController::class, 'store'])->middleware('confirm')->name('users.store');
+            Route::post('/usuarios/lote', [Superadmin\UserController::class, 'bulk'])->middleware('confirm')->name('users.bulk');
             // Um usuário: quem é da equipe só com o módulo Equipe (gate manage-user).
             Route::middleware('can:manage-user,user')->group(function () {
                 Route::get('/usuarios/{user}', [Superadmin\UserController::class, 'show'])->name('users.show');
-                Route::put('/usuarios/{user}', [Superadmin\UserController::class, 'update'])->name('users.update');
-                Route::post('/usuarios/{user}/senha-link', [Superadmin\UserController::class, 'sendReset'])->name('users.reset-link');
+                Route::put('/usuarios/{user}', [Superadmin\UserController::class, 'update'])->middleware('confirm')->name('users.update');
+                Route::post('/usuarios/{user}/senha-link', [Superadmin\UserController::class, 'sendReset'])->middleware('confirm')->name('users.reset-link');
                 Route::post('/usuarios/{user}/encerrar-sessoes', [Superadmin\UserController::class, 'logoutSessions'])->name('users.sessions');
-                Route::delete('/usuarios/{user}', [Superadmin\UserController::class, 'destroy'])->name('users.destroy');
-                Route::put('/usuarios/{user}/funcionalidades', [Superadmin\UserController::class, 'features'])->name('users.features');
+                Route::delete('/usuarios/{user}', [Superadmin\UserController::class, 'destroy'])->middleware('confirm')->name('users.destroy');
+                Route::put('/usuarios/{user}/funcionalidades', [Superadmin\UserController::class, 'features'])->middleware('confirm')->name('users.features');
             });
         });
         Route::middleware('superadmin:team')->group(function () {
             Route::get('/equipe', [Superadmin\TeamController::class, 'index'])->name('team.index');
             Route::get('/equipe/candidatos', [Superadmin\TeamController::class, 'candidates'])->name('team.candidates');
-            Route::post('/equipe', [Superadmin\TeamController::class, 'store'])->name('team.store');
-            Route::put('/equipe/{user}/permissoes', [Superadmin\TeamController::class, 'permissions'])->name('team.permissions');
-            Route::post('/equipe/{user}/revogar', [Superadmin\TeamController::class, 'revoke'])->name('team.revoke');
+            Route::post('/equipe', [Superadmin\TeamController::class, 'store'])->middleware('confirm')->name('team.store');
+            Route::put('/equipe/{user}/permissoes', [Superadmin\TeamController::class, 'permissions'])->middleware('confirm')->name('team.permissions');
+            Route::post('/equipe/{user}/revogar', [Superadmin\TeamController::class, 'revoke'])->middleware('confirm')->name('team.revoke');
         });
         Route::middleware('superadmin:plans')->group(function () {
             Route::get('/planos', [Superadmin\PlanController::class, 'index'])->name('plans.index');
@@ -410,7 +414,7 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
             Route::post('/cobrancas/uso/{invoice}/dispensar', [Superadmin\UsageBillingController::class, 'waive'])->name('usage-billing.waive');
             Route::post('/cobrancas/uso/conta/{account}/cobrar', [Superadmin\UsageBillingController::class, 'settle'])->middleware('throttle:10,1')->name('usage-billing.settle');
             Route::post('/cobrancas/{payment}/cancelar', [Superadmin\BillingController::class, 'cancel'])->name('billing.cancel');
-            Route::post('/cobrancas/{payment}/pagar', [Superadmin\BillingController::class, 'markPaid'])->name('billing.paid');
+            Route::post('/cobrancas/{payment}/pagar', [Superadmin\BillingController::class, 'markPaid'])->middleware('confirm')->name('billing.paid');
             Route::post('/cobrancas/{payment}/reenviar', [Superadmin\BillingController::class, 'resendLink'])->name('billing.resend');
             Route::put('/cobrancas/config', [Superadmin\BillingController::class, 'settings'])->name('billing.settings');
             Route::put('/cobrancas/lembretes', [Superadmin\BillingController::class, 'reminders'])->name('billing.reminders');
@@ -423,26 +427,26 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
             Route::get('/origem/conversoes/{destination}.csv', [Superadmin\OriginController::class, 'feed'])->whereIn('destination', ['google'])->name('origin.feed');
         });
         Route::get('/funcionalidades', [Superadmin\FeatureController::class, 'index'])->name('features.index');
-        Route::put('/funcionalidades', [Superadmin\FeatureController::class, 'update'])->name('features.update');
+        Route::put('/funcionalidades', [Superadmin\FeatureController::class, 'update'])->middleware('confirm')->name('features.update');
         Route::middleware('superadmin:integrations')->group(function () {
             Route::get('/integracoes', [Superadmin\IntegrationController::class, 'index'])->name('integrations.index');
-            Route::put('/integracoes/{type}', [Superadmin\IntegrationController::class, 'update'])->name('integrations.update');
-            Route::post('/integracoes/oauth/{oauthClient}/ativo', [Superadmin\OAuthClientController::class, 'toggle'])->name('integrations.oauth.toggle');
+            Route::put('/integracoes/{type}', [Superadmin\IntegrationController::class, 'update'])->middleware('confirm')->name('integrations.update');
+            Route::post('/integracoes/oauth/{oauthClient}/ativo', [Superadmin\OAuthClientController::class, 'toggle'])->middleware('confirm')->name('integrations.oauth.toggle');
             Route::post('/integracoes/{type}/testar', [Superadmin\IntegrationController::class, 'test'])->middleware('throttle:30,1')->name('integrations.test');
             // Selo eletrônico ICP-Brasil: certificado .pfx/.p12 da operadora (multipart) e PDF de exemplo do teste.
-            Route::post('/integracoes/selo/certificado', [Superadmin\SealCertificateController::class, 'store'])->middleware('throttle:10,1')->name('integrations.seal.store');
-            Route::delete('/integracoes/selo/certificado', [Superadmin\SealCertificateController::class, 'destroy'])->name('integrations.seal.destroy');
+            Route::post('/integracoes/selo/certificado', [Superadmin\SealCertificateController::class, 'store'])->middleware(['throttle:10,1', 'confirm'])->name('integrations.seal.store');
+            Route::delete('/integracoes/selo/certificado', [Superadmin\SealCertificateController::class, 'destroy'])->middleware('confirm')->name('integrations.seal.destroy');
             Route::get('/integracoes/selo/teste.pdf', [Superadmin\SealCertificateController::class, 'sample'])->name('integrations.seal.sample');
             // WhatsApp da plataforma: números, modelos, modelo de cada ação e histórico de envios.
             Route::get('/whatsapp', [Superadmin\WhatsAppController::class, 'index'])->name('whatsapp.index');
             Route::post('/whatsapp/sincronizar', [Superadmin\WhatsAppController::class, 'sync'])->middleware('throttle:20,1')->name('whatsapp.sync');
             Route::post('/whatsapp/webhook', [Superadmin\WhatsAppController::class, 'subscribe'])->middleware('throttle:10,1')->name('whatsapp.subscribe');
             // Conexão pela tela da Meta (Login do Facebook para Empresas): ida, volta, escolha do número e desistência.
-            Route::post('/whatsapp/meta/conectar', [Superadmin\WhatsAppMetaController::class, 'start'])->middleware('throttle:10,1')->name('whatsapp.meta.start');
+            Route::post('/whatsapp/meta/conectar', [Superadmin\WhatsAppMetaController::class, 'start'])->middleware(['throttle:10,1', 'confirm'])->name('whatsapp.meta.start');
             Route::get('/whatsapp/meta/retorno', [Superadmin\WhatsAppMetaController::class, 'callback'])->middleware('throttle:20,1')->name('whatsapp.meta.callback');
             Route::post('/whatsapp/meta/concluir', [Superadmin\WhatsAppMetaController::class, 'finish'])->middleware('throttle:10,1')->name('whatsapp.meta.finish');
             Route::delete('/whatsapp/meta', [Superadmin\WhatsAppMetaController::class, 'cancel'])->name('whatsapp.meta.cancel');
-            Route::post('/whatsapp/numeros/{id}/usar', [Superadmin\WhatsAppController::class, 'useNumber'])->name('whatsapp.numbers.use');
+            Route::post('/whatsapp/numeros/{id}/usar', [Superadmin\WhatsAppController::class, 'useNumber'])->middleware('confirm')->name('whatsapp.numbers.use');
             Route::post('/whatsapp/numeros/{id}/registrar', [Superadmin\WhatsAppController::class, 'register'])->middleware('throttle:5,1')->name('whatsapp.numbers.register');
             Route::post('/whatsapp/modelos', [Superadmin\WhatsAppController::class, 'storeTemplate'])->middleware('throttle:30,1')->name('whatsapp.templates.store');
             Route::post('/whatsapp/modelos/recomendados', [Superadmin\WhatsAppController::class, 'recommended'])->middleware('throttle:5,1')->name('whatsapp.templates.recommended');
@@ -474,7 +478,7 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
             // SMS da plataforma (SMS Mais): provedores e ordem de envio, saldo, texto de cada ação e histórico de envios.
             Route::get('/sms', [Superadmin\SmsController::class, 'index'])->name('sms.index');
             Route::post('/sms/atualizar', [Superadmin\SmsController::class, 'refresh'])->middleware('throttle:20,1')->name('sms.refresh');
-            Route::put('/sms/provedores', [Superadmin\SmsController::class, 'providers'])->name('sms.providers.update');
+            Route::put('/sms/provedores', [Superadmin\SmsController::class, 'providers'])->middleware('confirm')->name('sms.providers.update');
             Route::post('/sms/provedores/{provider}/retomar', [Superadmin\SmsController::class, 'resume'])->whereIn('provider', ['smsmais'])->name('sms.providers.resume');
             Route::post('/sms/mensagens/{smsMessage}/consultar', [Superadmin\SmsController::class, 'check'])->middleware('throttle:30,1')->name('sms.messages.check');
             Route::put('/sms/configuracoes', [Superadmin\SmsController::class, 'settings'])->name('sms.settings');
@@ -501,9 +505,9 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
             Route::get('/configuracoes/apps', [Superadmin\AppVersionController::class, 'show'])->name('settings.apps');
             Route::put('/configuracoes/apps', [Superadmin\AppVersionController::class, 'update'])->name('settings.apps.update');
             Route::get('/configuracoes/vps/status', [Superadmin\SettingsController::class, 'status'])->name('settings.vps.status');
-            Route::post('/configuracoes/vps/nome-do-host', [Superadmin\SettingsController::class, 'hostname'])->middleware('throttle:10,1')->name('settings.vps.hostname');
-            Route::post('/configuracoes/vps/dns', [Superadmin\SettingsController::class, 'dns'])->middleware('throttle:10,1')->name('settings.vps.dns');
-            Route::post('/sistema/versoes', [Superadmin\ReleaseController::class, 'store'])->name('system.releases.store');
+            Route::post('/configuracoes/vps/nome-do-host', [Superadmin\SettingsController::class, 'hostname'])->middleware(['throttle:10,1', 'confirm'])->name('settings.vps.hostname');
+            Route::post('/configuracoes/vps/dns', [Superadmin\SettingsController::class, 'dns'])->middleware(['throttle:10,1', 'confirm'])->name('settings.vps.dns');
+            Route::post('/sistema/versoes', [Superadmin\ReleaseController::class, 'store'])->middleware('confirm')->name('system.releases.store');
             Route::post('/sistema/versoes/ia', [Superadmin\ReleaseController::class, 'write'])->middleware('throttle:10,1')->name('system.releases.write');
             Route::get('/sistema/git', [Superadmin\ReleaseController::class, 'git'])->name('system.git');
             Route::post('/sistema/versoes/{release}/cancelar', [Superadmin\ReleaseController::class, 'cancel'])->name('system.releases.cancel');

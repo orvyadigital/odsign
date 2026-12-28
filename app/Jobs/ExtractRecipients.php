@@ -54,8 +54,7 @@ class ExtractRecipients implements ShouldQueue
             }
             $out = $extractor->extract($envelope, (string) $integration->credential('api_key'), AiReadings::model($integration));
         } catch (\Throwable $e) {
-            $reading->fill(['duration_ms' => (int) ((microtime(true) - $started) * 1000)]);
-            $this->giveUp($reading, $envelope, AiReadingFailed::reason($e));
+            $this->giveUp($reading, $envelope, $e, $started);
 
             return;
         }
@@ -72,14 +71,14 @@ class ExtractRecipients implements ShouldQueue
         $reading = AiReading::find($this->readingId);
         $envelope = $reading ? Envelope::withoutGlobalScopes()->find($reading->envelope_id) : null;
         if ($envelope && $reading->status === 'pending') {
-            $this->giveUp($reading, $envelope, 'A fila parou antes de a leitura terminar.');
+            $this->giveUp($reading, $envelope, new AiReadingFailed('A fila parou antes de a leitura terminar.'));
         }
     }
 
-    protected function giveUp(AiReading $reading, Envelope $envelope, string $reason): void
+    protected function giveUp(AiReading $reading, Envelope $envelope, \Throwable $e, ?float $started = null): void
     {
-        Log::warning('Preencher com IA: leitura falhou', ['reading' => $reading->id, 'envelope' => $envelope->id, 'error' => Str::limit($reason, 300)]);
-        $reading->update(['status' => 'failed', 'error' => Str::limit($reason, 500)]);
+        Log::warning('Preencher com IA: leitura falhou', ['reading' => $reading->id, 'envelope' => $envelope->id, 'error' => Str::limit(AiReadingFailed::reason($e), 300)]);
+        $reading->giveUp($e, (string) $reading->model, $started ?? (float) $reading->created_at->getPreciseTimestamp(3) / 1000);
         $this->store($envelope, $reading, ['status' => 'failed', 'error' => RecipientExtractor::GENERIC_ERROR]);
     }
 

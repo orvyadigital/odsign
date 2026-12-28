@@ -27,7 +27,7 @@ class AtendeToolsTest extends TestCase
 
     protected function turnOn(?string $envelopesFrom = '2020-01-01', array $more = []): void
     {
-        Integration::updateOrCreate(['type' => SupportAtende::TYPE], ['active' => true, 'credentials' => ['token_hash' => hash('sha256', self::TOKEN), 'envelopes_from' => $envelopesFrom] + $more]);
+        Integration::updateOrCreate(['type' => SupportAtende::TYPE], ['active' => true, 'credentials' => ['tools' => true, 'token_hash' => hash('sha256', self::TOKEN), 'envelopes_from' => $envelopesFrom] + $more]);
     }
 
     /**
@@ -254,5 +254,19 @@ class AtendeToolsTest extends TestCase
         $this->tool('odsign_resumo_da_conta', contact: $this->appContact($superadmin))->assertJsonPath('identificacao_necessaria', true);
 
         $this->actingAs($user)->get(route('home'))->assertOk();
+    }
+
+    public function test_turning_the_chat_on_never_opens_the_account_tools(): void
+    {
+        $this->artisan('support:atende', ['--url' => 'https://atende.teste', '--inbox' => '7f1c2c4e-1111-4a3b-9c1d-123456789abc', '--token-hash' => hash('sha256', self::TOKEN), '--on' => true])->assertSuccessful();
+        $this->assertNotNull(SupportChat::for(User::factory()->create()));
+        $this->withToken(self::TOKEN)->getJson('/api/atende/ferramentas')->assertNotFound();
+
+        $this->artisan('support:atende', ['--ferramentas-on' => true])->assertSuccessful();
+        $this->withToken(self::TOKEN)->getJson('/api/atende/ferramentas')->assertOk();
+
+        $this->artisan('support:atende', ['--off' => true])->assertSuccessful();
+        $this->artisan('support:atende', ['--on' => true])->assertSuccessful();
+        $this->withToken(self::TOKEN)->getJson('/api/atende/ferramentas')->assertNotFound();
     }
 }

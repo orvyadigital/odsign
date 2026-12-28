@@ -642,3 +642,20 @@
         .ods-nav-item { min-height: 48px; }
     }
 }
+
+/* Chat do atendimento (Libredesk, resources/js/lib/supportChat.ts): fora das camadas, porque o widget põe o próprio estilo no elemento.
+   O botão fica abaixo da barra de ações em lote, do menu e das janelas, e some onde o chat não vale. */
+div:has(> [aria-controls^='libredesk-widget-']) { z-index: 17 !important; }
+[aria-controls^='libredesk-widget-'] {
+    filter: none !important;
+    box-shadow: var(--elevation-2) !important;
+}
+[aria-controls^='libredesk-widget-'] svg path { stroke: var(--primary-foreground) !important; }
+[aria-controls^='libredesk-widget-'] img { filter: brightness(0) invert(1); }
+body:not([data-ods-chat]) :is([aria-controls^='libredesk-widget-'], iframe[id^='libredesk-widget-']),
+body:has(.ods-bulk-bar) [aria-controls^='libredesk-widget-'] { display: none !important; }
+/* O fim da página rola até acima do botão, que não cobre a paginação nem as ações. */
+body[data-ods-chat] .ods-content { padding-bottom: 5.5rem; }
+@media print {
+    :is([aria-controls^='libredesk-widget-'], iframe[id^='libredesk-widget-']) { display: none !important; }
+}

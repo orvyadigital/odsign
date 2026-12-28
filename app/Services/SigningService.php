@@ -341,6 +341,9 @@ class SigningService
             return $field; // preenchidos pelo sistema
         }
         $value = $value === null ? null : mb_substr($value, 0, $field->max_length ?: 4000);
+        if ($value !== null && $value !== '' && $field->type === 'dropdown' && ! in_array($value, (array) $field->options, true)) {
+            throw ValidationException::withMessages(['value' => 'Escolha uma das opções.']);
+        }
         if ($value !== null && $value !== '' && $msg = $this->validationError($field, $value)) {
             throw ValidationException::withMessages(['value' => $msg]);
         }

@@ -265,6 +265,9 @@ class PdfService
         if (! $count = $pdf->setSourceFile($path)) {
             throw new RuntimeException('PDF sem nenhuma página.');
         }
+        if ($count > $limit = (int) config('limits.pdf_pages', 1000)) {
+            throw new TooManyPages($limit);
+        }
         $sizes = [];
         for ($i = 1; $i <= $count; $i++) {
             $s = $this->importPage($pdf, $i);

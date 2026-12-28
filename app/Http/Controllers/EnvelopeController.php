@@ -590,7 +590,8 @@ class EnvelopeController extends Controller implements HasMiddleware
             'recipients.*.email' => ['nullable', $unfinished ? 'string' : 'email', 'max:190'],
             'recipients.*.role_name' => ['nullable', 'string', 'max:100'],
             'recipients.*.routing_order' => ['nullable', 'integer', 'min:1', 'max:50'],
-            'recipients.*.access_code' => ['nullable', 'string', 'max:50'],
+            // Curto, dá para adivinhar tentando: o mínimo vale para o código novo, e os que já existem continuam (28/12/2026).
+            'recipients.*.access_code' => ['nullable', 'string', ...($unfinished ? [] : ['min:'.Recipient::ACCESS_CODE_MIN]), 'max:50'],
             'recipients.*.phone' => ['nullable', 'string', 'max:30', ...($unfinished ? [] : [Phone::rule()])],
             'recipients.*.whatsapp_auth' => ['nullable', 'boolean'],
             'recipients.*.sms_auth' => ['nullable', 'boolean'],

@@ -169,7 +169,7 @@ class TwoFactorWhatsAppTest extends TestCase
 
         $this->travel(61)->seconds();
         $this->post(route('settings.two-factor.whatsapp-code'));
-        $this->withSession(['impersonator_id' => 999])->delete(route('settings.two-factor.destroy'), ['code' => end($this->codes)])->assertForbidden();
+        $this->withSession(['impersonator_id' => User::factory()->superadmin()->create()->id])->delete(route('settings.two-factor.destroy'), ['code' => end($this->codes)])->assertForbidden();
         session()->forget('impersonator_id');
         $this->delete(route('settings.two-factor.destroy'), ['code' => end($this->codes)])->assertSessionHasNoErrors();
         $user->refresh();

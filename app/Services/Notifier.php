@@ -532,6 +532,32 @@ class Notifier
     }
 
     /**
+     * Código da janela "Confirme que é você" (AccessConfirmation), para quem não usa as duas etapas. Sai na hora: a pessoa espera na tela.
+     *
+     * @param  array<string, string|null>  $values  codigo, nome, minutos
+     */
+    public function accessCode(string $to, array $values): void
+    {
+        $app = config('app.name');
+        try {
+            Mail::to($to)->send(new EnvelopeNotification(
+                'Código para confirmar que é você: '.$values['codigo'],
+                'Confirme que é você',
+                ['Se você não pediu, alguém pode estar com a sua conta aberta: crie uma nova senha em Esqueci minha senha.'],
+                note: 'A equipe do '.$app.' nunca pede este código por telefone, e-mail ou WhatsApp.',
+                icon: 'codigo',
+                lead: 'Digite este código no '.$app.' para continuar. Ele vale por '.($values['minutos'] ?? VerificationCodes::TTL_MINUTES).' minutos.',
+                code: (string) $values['codigo'],
+                noteTitle: 'Não compartilhe este código',
+            ));
+        } catch (\Throwable $e) {
+            Log::warning('Falha ao enviar o código de confirmação por e-mail', ['error' => self::safeError($e)]);
+
+            throw new \RuntimeException('Não foi possível enviar o código por e-mail agora. Tente de novo em instantes.');
+        }
+    }
+
+    /**
      * Código do chat do atendimento (Libredesk), para a pessoa confirmar que a conta é dela (AtendeIdentity). Sai na hora:
      * a resposta no chat é sempre a mesma, então a falha só fica no log.
      *

@@ -16,7 +16,7 @@ use Throwable;
  * Ferramentas do assistente de IA do atendimento no Libredesk (docs/integracoes/atendimento.md), uma rota por ferramenta.
  * Agem como a pessoa identificada pelos cabeçalhos que o servidor do Libredesk acrescenta (AtendeIdentity), nunca por um
  * argumento do modelo. Respondem 200 com `ok`: o Libredesk entrega o corpo ao modelo, que lê `erro` como orientação. Com
- * a integração desligada, 404, como se não existissem.
+ * as ferramentas desligadas (SupportAtende::toolsEnabled), 404, como se não existissem.
  */
 class AtendeToolsController extends Controller
 {
@@ -73,7 +73,7 @@ class AtendeToolsController extends Controller
 
     private function guard(Request $request): void
     {
-        abort_unless(SupportAtende::enabled(), 404);
+        abort_unless(SupportAtende::toolsEnabled(), 404);
         abort_unless(SupportAtende::accepts($request->bearerToken()), 401, 'Não autenticado.');
     }
 

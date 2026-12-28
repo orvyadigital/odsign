@@ -113,7 +113,7 @@ class WhatsAppNewsInviteTest extends TestCase
         $this->assertSame(0, ActivityLog::where('action', 'updated')->where('target_id', (string) $u->id)->count());
 
         $u->forceFill(['whatsapp_marketing_dismissed_at' => null])->save();
-        $this->withSession(['impersonator_id' => 1])->post(route('home.news'), ['accept' => true])->assertForbidden();
+        $this->withSession(['impersonator_id' => User::factory()->superadmin()->create()->id])->post(route('home.news'), ['accept' => true])->assertForbidden();
         $this->flushSession()->actingAs($u)->post(route('home.news'), ['accept' => true])->assertSessionHas('success');
         $this->assertSame('home', $u->fresh()->whatsapp_marketing_source);
         $asks(false);
