@@ -89,6 +89,26 @@ class ShortUrlSafetyTest extends TestCase
         $this->assertSame(['https://www.exemplo.com.br/pagina', 2, 2], [$custom->fresh()->url, ShortUrl::count(), ShortUrlRecord::count()], 'o recusado não gasta o limite');
     }
 
+    /** A página que só leva a outro endereço esconde o destino do Google, que recebe só o domínio e o caminho. */
+    public function test_an_address_that_only_leads_to_another_is_refused(): void
+    {
+        foreach (['https://www.google.com/url?q=https://golpe.com.br', 'https://www.youtube.com/redirect?q=https://golpe.com.br', 'https://l.facebook.com/l.php?u=https://golpe.com.br'] as $url) {
+            $this->actingAs($this->user)->post(route('links.store'), ['url' => $url])->assertSessionHasErrors('url');
+        }
+        $this->post(route('links.store'), ['url' => 'https://www.google.com/maps/place/loja'])->assertSessionHasNoErrors();
+    }
+
+    /** A página de golpe leva uns dias para entrar na lista do Google: o link novo é conferido todo dia na primeira semana. */
+    public function test_a_new_link_is_checked_every_day_in_the_first_week(): void
+    {
+        $this->google();
+        $link = $this->short($this->user, 'https://virou-golpe.com.br/');
+        Carbon::setTestNow(now()->addDay()->addMinute());
+        $this->dangerous = ['virou-golpe.com.br'];
+        $this->check();
+        $this->visit($link)->assertStatus(410);
+    }
+
     /** Desligada, fora do ar ou recusando a chave, ela nunca impede a criação: o link é conferido depois. */
     public function test_without_an_answer_the_link_is_created_and_checked_later(): void
     {

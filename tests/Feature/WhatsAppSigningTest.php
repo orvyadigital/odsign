@@ -555,8 +555,8 @@ class WhatsAppSigningTest extends TestCase
         $this->assertSame('signed', $env->recipients()->where('name', 'Ana Primeira')->value('status'));
 
         $this->travel(2)->days();
-        $second = $second->fresh();
-        app(SigningService::class)->finish($second->setRelation('envelope', $env->fresh()));
+        app(SigningService::class)->consent($second->fresh());
+        app(SigningService::class)->finish($second->fresh()->setRelation('envelope', $env->fresh()));
         $this->assertSame('completed', $env->fresh()->status);
         $signed = collect($this->sent)->firstWhere('template.name', 'odsign_assinado');
         $this->assertNotNull($signed, 'conversa fechada: vai o modelo');
@@ -578,6 +578,7 @@ class WhatsAppSigningTest extends TestCase
         $before = WhatsappMessage::countingQuota($env->account_id)->count();
         $this->travel(2)->days();
         $this->useQueue();
+        app(SigningService::class)->consent($second->fresh());
         app(SigningService::class)->finish($second->fresh()->setRelation('envelope', $env->fresh()));
         for ($i = 0; $i < 6; $i++) {
             $this->work();

@@ -266,6 +266,10 @@ class SigningService
         if (! $r->access_code) {
             return true;
         }
+        // A tentativa conta antes da conferência: pedidos simultâneos não passam do limite.
+        if (RateLimiter::hit($this->accessCodeKey($r), self::ACCESS_CODE_DECAY) > self::ACCESS_CODE_MAX_ATTEMPTS) {
+            return false;
+        }
         // Valor gravado fora do formato bcrypt (registro antigo/corrompido) não derruba a tela: conta como incorreto.
         try {
             $ok = Hash::check($code, $r->access_code);
@@ -273,7 +277,6 @@ class SigningService
             $ok = false;
         }
         if (! $ok) {
-            RateLimiter::hit($this->accessCodeKey($r), self::ACCESS_CODE_DECAY);
             $this->audit->log($r->envelope, 'access_code_failed', "Código de acesso incorreto informado por {$r->name}", $r);
 
             return false;
@@ -358,8 +361,12 @@ class SigningService
             'email' => filter_var($v, FILTER_VALIDATE_EMAIL) ? null : 'Informe um e-mail válido.',
             'number' => $this->isNumber($v) ? null : self::BAD_NUMBER,
             'letters' => preg_match('/^[\pL\s]+$/u', $v) ? null : 'Informe apenas letras.',
-            'date' => preg_match('#^\d{2}/\d{2}/\d{4}$#', $v) ? null : 'Use o formato dd/mm/aaaa.',
-            'cpf' => preg_match('/^\d{3}\.?\d{3}\.?\d{3}-?\d{2}$/', $v) ? null : 'CPF inválido.',
+            'date' => match (true) {
+                ! preg_match('#^(\d{2})/(\d{2})/(\d{4})$#', $v, $d) => 'Use o formato dd/mm/aaaa.',
+                ! checkdate((int) $d[2], (int) $d[1], (int) $d[3]) => 'Esta data não existe. Confira o dia e o mês.',
+                default => null,
+            },
+            'cpf' => TaxId::kind($v) === 'cpf' && TaxId::valid($v) ? null : 'CPF inválido. Confira os números.',
             default => $f->type === 'number' && ! $this->isNumber($v) ? self::BAD_NUMBER : null,
         };
     }
@@ -468,7 +475,8 @@ class SigningService
         if ($rubricate && ! $initials) {
             throw ValidationException::withMessages(['initials' => 'Confirme a rubrica das páginas para assinar.']);
         }
-        if ($rubricate && ! $r->consent_at) {
+        // Com forma de autenticação, o servidor também exige o aceite: a caixa da página não é a única barreira.
+        if (($rubricate || $r->authMethods()) && ! $r->consent_at) {
             throw ValidationException::withMessages(['consent' => 'Aceite o termo de uso de assinatura eletrônica antes de assinar.']);
         }
         $this->authenticate($r, $code, $origin, $confirmed);

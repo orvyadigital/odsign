@@ -1,15 +1,15 @@
 # Fontes do ODSign
 
-Desde 23/12/2026 o app, o Superadmin, as páginas de assinatura e as páginas públicas usam a **Google Sans Flex** (Google,
-fonte variável, SIL Open Font License 1.1: uso e distribuição livres, inclusive comercial), com a **Roboto Mono** (Apache
-2.0) nos códigos. Vêm dos pacotes `@fontsource-variable/google-sans-flex` (corte `wght`) e `@fontsource/roboto-mono` (400),
+Desde 28/12/2026 o app, o Superadmin, as páginas de assinatura e as páginas públicas usam a **Inter** (Rasmus Andersson, fonte
+variável, SIL Open Font License 1.1: uso e distribuição livres, inclusive comercial), com a **Roboto Mono** (Apache
+2.0) nos códigos. Vêm dos pacotes `@fontsource-variable/inter` (corte `wght`) e `@fontsource/roboto-mono` (400),
 importados em `resources/css/fonts.css` e publicados com hash pelo Vite: tudo sai do próprio app.
 
-O app do Android usa a mesma família, na TTF variável oficial do repositório google/fonts, sem alteração
+O app do Android segue com a **Google Sans Flex** (OFL 1.1), na TTF variável oficial do repositório google/fonts, sem alteração
 (`android/app/src/main/res/font/google_sans_flex.ttf`). O app do iPhone usa a SF Pro do sistema, com o Dynamic Type, desde
 05/12/2026 (`docs/modulos/app-ios.md`).
 
-Os e-mails seguem com a **Inter** (Rasmus Andersson, <https://github.com/rsms/inter>, versão 4.1),
+Os e-mails usam a **Inter** estática (<https://github.com/rsms/inter>, versão 4.1),
 desta pasta, no texto e nos títulos; de 27/11 a 04/12/2026 ela também era a fonte do app, com a **Inter Display** nos títulos.
 Vieram do `Inter-4.1.zip` da página de versões oficial (SHA-256
 `9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e`).
@@ -26,7 +26,7 @@ pilhas). Nenhum arquivo vem de serviço externo: tudo sai desta pasta ou dos pac
 (`@fontsource/dancing-script`, `great-vibes`, `allura`, `sacramento` e `caveat`, importadas em `resources/css/app.css`) só
 desenham a assinatura digitada. O site e a central de ajuda ficam fora deste repositório.
 
-Antes: HubSpot Sans na web, com a licença assumida pelo dono (16 a 23/12/2026); Google Sans Flex na web (04 a 16/12/2026); Inter no app (27/11 a 04/12/2026); Amazon Ember (Display nos títulos) em tudo, com a licença assumida pelo dono (25 a 27/11/2026); Inter Tight,
+Antes: Google Sans Flex na web (23 a 28/12/2026); HubSpot Sans na web, com a licença assumida pelo dono (16 a 23/12/2026); Google Sans Flex na web (04 a 16/12/2026); Inter no app (27/11 a 04/12/2026); Amazon Ember (Display nos títulos) em tudo, com a licença assumida pelo dono (25 a 27/11/2026); Inter Tight,
 Sanchez e Slabo no app, Arial nos e-mails e Arimo nos PDFs (algumas horas de 25/11/2026); SF Pro no app e Roboto nos
 e-mails e PDFs (23 a 25/11/2026); Roboto em tudo (22 a 23/11/2026); pilha do sistema na web e DejaVu Sans nos PDFs (19 a
 22/11/2026); antes ainda Commissioner, DM Sans, Museo Sans, Mona Sans, Inter e Outfit
@@ -36,8 +36,8 @@ e-mails e PDFs (23 a 25/11/2026); Roboto em tudo (22 a 23/11/2026); pilha do sis
 
 Os WOFF2 estáticos da pasta `web/` da versão, sem alteração, cerca de 110 KB cada, com algarismos tabulares (`tnum`). Os
 e-mails usam quatro: `Inter-Regular` (400), `Inter-Medium` (500), `Inter-SemiBold` (600) e `Inter-Bold` (700). A
-`Inter-Italic` e as quatro `InterDisplay-*` são de quando a Inter era a fonte do app e não entram mais em nenhum lugar. A Inter
-não está em `resources/css/fonts.css`: as pilhas das telas são `--font-family` (Google Sans Flex) e `--font-family-mono` (Roboto
+`Inter-Italic` e as quatro `InterDisplay-*` são de 27/11 a 04/12/2026 e não entram mais em nenhum lugar. As telas
+usam a Inter variável do pacote, e não estes arquivos: as pilhas delas são `--font-family` (Inter) e `--font-family-mono` (Roboto
 Mono), em `resources/css/tokens.css`, e a dos e-mails fica no próprio modelo.
 
 As faces declaram métricas verticais fixas (`line-gap-override: 0%`, `ascent-override: 96.875%` e

@@ -44,6 +44,7 @@ class CorrectedContactTest extends TestCase
         $this->correctPhone($env, $ana, $code);
 
         $page = $this->openPage($t);
+        $this->post(route('signing.consent', $t), [], $page);
         $this->post(route('signing.finish', $t), ['code' => $old], $page)->assertSessionHasErrors(['code' => 'Peça um código para continuar.']);
         $this->assertNotContains($ana->fresh()->status, ['signed', 'completed']);
         $this->travel(2)->minutes();

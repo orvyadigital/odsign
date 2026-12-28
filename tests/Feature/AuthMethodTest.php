@@ -557,6 +557,24 @@ class AuthMethodTest extends TestCase
         $this->assertSame('created', $env->fresh()->status);
     }
 
+    /** O aceite é conferido no servidor: a página que o deu por feito, sem ele gravado, não conclui a assinatura. */
+    public function test_nobody_signs_without_accepting_the_term(): void
+    {
+        $sender = User::factory()->create();
+        $env = $this->draft($sender);
+        $this->sendFromPrepare($env, [$this->signer(['auth_method' => 'link'])])->assertSessionHasNoErrors();
+        $r = $env->recipients()->first();
+        $t = $r->issueToken();
+        auth()->logout();
+        $this->get(route('signing.show', $t))->assertOk();
+
+        $this->post(route('signing.finish', $t))->assertSessionHasErrors('consent');
+        $this->assertNull($r->fresh()->signed_at);
+        $this->post(route('signing.consent', $t));
+        $this->post(route('signing.finish', $t))->assertSessionHasNoErrors();
+        $this->assertNotNull($r->fresh()->signed_at);
+    }
+
     public function test_personal_link_signs_with_the_link_alone(): void
     {
         $sender = User::factory()->create();

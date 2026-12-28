@@ -217,15 +217,15 @@ class CompletionService
     }
 
     /**
-     * Os links sem validade (envelope sem prazo) e os que venceram entre a assinatura e a conclusão, o do convite e o copiado por quem
-     * enviou, passam a valer pelos dias do documento concluído, agora só para baixá-lo. De todos: quem enviou e também assina e quem
-     * divide o contato com outra pessoa não recebem um link novo.
+     * Os links sem validade (envelope sem prazo) e os que venceriam antes, o do convite e o copiado por quem enviou, passam a valer
+     * pelos dias do documento concluído, agora só para baixá-lo. De todos: quem recebeu pelo WhatsApp, quem enviou e também assina e
+     * quem divide o contato com outra pessoa não recebem um link novo.
      */
     protected function extendLinks(Envelope $envelope): CarbonInterface
     {
         $until = Dates::local($envelope->completed_at->copy()->addDays(self::LINK_DAYS))->endOfDay()->utc();
         foreach (['token', 'share_token'] as $link) {
-            Recipient::where('envelope_id', $envelope->id)->whereNotNull("{$link}_hash")->where(fn ($q) => $q->whereNull("{$link}_expires_at")->orWhere("{$link}_expires_at", '<', now()))
+            Recipient::where('envelope_id', $envelope->id)->whereNotNull("{$link}_hash")->where(fn ($q) => $q->whereNull("{$link}_expires_at")->orWhere("{$link}_expires_at", '<', $until))
                 ->update(["{$link}_expires_at" => $until]);
         }
 

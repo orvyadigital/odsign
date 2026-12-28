@@ -323,19 +323,19 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
             Route::get('/conta', [SettingsController::class, 'account'])->name('account');
             Route::put('/conta', [SettingsController::class, 'updateAccount'])->name('account.update');
             Route::get('/usuarios', [SettingsController::class, 'users'])->name('users');
-            Route::post('/usuarios', [SettingsController::class, 'storeUser'])->middleware('throttle:20,1')->name('users.store');
-            Route::put('/usuarios/{user}', [SettingsController::class, 'updateUser'])->name('users.update');
+            Route::post('/usuarios', [SettingsController::class, 'storeUser'])->middleware(['throttle:20,1', 'confirm'])->name('users.store');
+            Route::put('/usuarios/{user}', [SettingsController::class, 'updateUser'])->middleware('confirm')->name('users.update');
             // Reenviar convite (quem nunca entrou) ou "Enviar link para criar nova senha" (quem já entrou).
-            Route::post('/usuarios/{user}/link-de-senha', [SettingsController::class, 'sendPasswordLink'])->middleware('throttle:20,1')->name('users.password-link');
-            Route::delete('/usuarios/{user}', [SettingsController::class, 'destroyUser'])->name('users.destroy');
+            Route::post('/usuarios/{user}/link-de-senha', [SettingsController::class, 'sendPasswordLink'])->middleware(['throttle:20,1', 'confirm'])->name('users.password-link');
+            Route::delete('/usuarios/{user}', [SettingsController::class, 'destroyUser'])->middleware('confirm')->name('users.destroy');
             // API: tokens de acesso (pessoais) e webhooks de saída (da conta) na mesma página, em abas (?tab=webhooks).
             Route::get('/api', [SettingsController::class, 'api'])->name('api');
             Route::post('/api/tokens', [SettingsController::class, 'storeToken'])->middleware(['throttle:10,1', 'confirm'])->name('tokens.store');
             Route::delete('/api/tokens/{apiToken}', [SettingsController::class, 'destroyToken'])->name('tokens.destroy');
             Route::delete('/api/aplicativos/{oauthConnection}', [SettingsController::class, 'destroyConnection'])->name('connections.destroy');
             Route::middleware('feature:webhooks')->group(function () {
-                Route::post('/api/webhooks', [SettingsController::class, 'storeWebhook'])->name('webhooks.store');
-                Route::put('/api/webhooks/{webhook}', [SettingsController::class, 'updateWebhook'])->name('webhooks.update');
+                Route::post('/api/webhooks', [SettingsController::class, 'storeWebhook'])->middleware('confirm')->name('webhooks.store');
+                Route::put('/api/webhooks/{webhook}', [SettingsController::class, 'updateWebhook'])->middleware('confirm')->name('webhooks.update');
                 Route::delete('/api/webhooks/{webhook}', [SettingsController::class, 'destroyWebhook'])->name('webhooks.destroy');
                 Route::post('/api/webhooks/{webhook}/testar', [SettingsController::class, 'testWebhook'])->middleware('throttle:10,1')->name('webhooks.test');
             });
@@ -469,12 +469,12 @@ Route::middleware(['auth', 'phone.verified'])->group(function () {
             Route::post('/whatsapp/marketing/campanhas/{whatsappCampaign}/{move}', [Superadmin\WhatsAppMarketingController::class, 'move'])->whereIn('move', ['pausar', 'retomar', 'cancelar'])->name('whatsapp.marketing.move');
             Route::delete('/whatsapp/marketing/campanhas/{whatsappCampaign}', [Superadmin\WhatsAppMarketingController::class, 'destroy'])->name('whatsapp.marketing.destroy');
             // WhatsApp por QR Code (WAHA): configuração, conectar (QR Code ou código de pareamento), situação e desconectar.
-            Route::put('/whatsapp/qr', [Superadmin\WhatsAppQrController::class, 'update'])->name('whatsapp.qr.update');
+            Route::put('/whatsapp/qr', [Superadmin\WhatsAppQrController::class, 'update'])->middleware('confirm')->name('whatsapp.qr.update');
             Route::post('/whatsapp/qr/conectar', [Superadmin\WhatsAppQrController::class, 'start'])->middleware('throttle:10,1')->name('whatsapp.qr.start');
             Route::get('/whatsapp/qr/situacao', [Superadmin\WhatsAppQrController::class, 'status'])->middleware('throttle:60,1')->name('whatsapp.qr.status');
             Route::post('/whatsapp/qr/codigo', [Superadmin\WhatsAppQrController::class, 'code'])->middleware('throttle:5,1')->name('whatsapp.qr.code');
             Route::post('/whatsapp/qr/retomar', [Superadmin\WhatsAppQrController::class, 'resume'])->name('whatsapp.qr.resume');
-            Route::post('/whatsapp/qr/desconectar', [Superadmin\WhatsAppQrController::class, 'logout'])->middleware('throttle:5,1')->name('whatsapp.qr.logout');
+            Route::post('/whatsapp/qr/desconectar', [Superadmin\WhatsAppQrController::class, 'logout'])->middleware(['throttle:5,1', 'confirm'])->name('whatsapp.qr.logout');
             // SMS da plataforma (SMS Mais): provedores e ordem de envio, saldo, texto de cada ação e histórico de envios.
             Route::get('/sms', [Superadmin\SmsController::class, 'index'])->name('sms.index');
             Route::post('/sms/atualizar', [Superadmin\SmsController::class, 'refresh'])->middleware('throttle:20,1')->name('sms.refresh');

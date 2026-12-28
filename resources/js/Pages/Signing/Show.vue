@@ -142,7 +142,10 @@ function ensureConsent(then: () => void) {
         preserveState: true,
         onStart: () => (consenting.value = true),
         onFinish: () => (consenting.value = false),
-        onSuccess: () => {
+        // Uma recusa passageira (muitos pedidos, sessão vencida) também volta como página, só com o aviso: sem o aceite gravado, a
+        // caixa continua ali, em vez de sumir e prender a pessoa no passo seguinte.
+        onSuccess: (page) => {
+            if (page.props.needsConsent) return;
             consented.value = true;
             then();
         },
@@ -238,10 +241,12 @@ const codeForm = useForm({ code: '' });
 const waForm = useForm({ code: '' });
 const waSending = ref(false);
 const waError = ref<string | null>(null);
-const { wait: waWait } = useCountdown(() => props.whatsapp?.resend_in);
+const { wait: waWait, restart: restartWaWait } = useCountdown(() => props.whatsapp?.resend_in);
 
 // Todos assinaram e o documento final está sendo gerado: a página se atualiza sozinha até ele ficar pronto (até ~5 min).
 const FINALIZE_POLLS = 100;
+/** Limite de pedidos da rede ou servidor fora do ar por um instante: não é motivo para trocar esta página pela de erro. */
+const passing = (status: number) => status === 429 || status >= 500;
 const finalizePolls = ref(0);
 let finalizeTimer: ReturnType<typeof setTimeout> | undefined;
 function pollFinalizing() {
@@ -249,7 +254,8 @@ function pollFinalizing() {
     if (props.state !== 'finalizing' || finalizePolls.value >= FINALIZE_POLLS) return;
     finalizeTimer = setTimeout(() => {
         finalizePolls.value++;
-        router.reload({ onFinish: pollFinalizing });
+        // Falha passageira: a página fica, e a próxima consulta tenta de novo.
+        router.reload({ onFinish: pollFinalizing, onHttpException: (response) => (passing(response.status) ? false : undefined) });
     }, 3000);
 }
 onMounted(pollFinalizing);
@@ -259,6 +265,8 @@ function sendWhatsAppCode() {
     router.post(route('signing.whatsapp.send', props.token), {}, {
         preserveScroll: true,
         onStart: () => ((waSending.value = true), (waError.value = null)),
+        // O intervalo novo pode ser igual ao de antes (59 e 59): a contagem recomeça pelo envio, não pela mudança do número.
+        onSuccess: (page) => restartWaWait((page.props as unknown as typeof props).whatsapp?.resend_in),
         onError: (e) => (waError.value = (e.whatsapp as string) ?? 'Não foi possível enviar o código. Tente de novo em instantes.'),
         onFinish: () => (waSending.value = false),
     });
@@ -267,11 +275,12 @@ function sendWhatsAppCode() {
 const smsForm = useForm({ code: '' });
 const smsSending = ref(false);
 const smsError = ref<string | null>(null);
-const { wait: smsWait } = useCountdown(() => props.sms?.resend_in);
+const { wait: smsWait, restart: restartSmsWait } = useCountdown(() => props.sms?.resend_in);
 function sendSmsCode() {
     router.post(route('signing.sms.send', props.token), {}, {
         preserveScroll: true,
         onStart: () => ((smsSending.value = true), (smsError.value = null)),
+        onSuccess: (page) => restartSmsWait((page.props as unknown as typeof props).sms?.resend_in),
         onError: (e) => (smsError.value = (e.sms as string) ?? 'Não foi possível enviar o código. Tente de novo em instantes.'),
         onFinish: () => (smsSending.value = false),
     });
@@ -391,8 +400,8 @@ function onCaptureClose() {
     captureOpen.value = false;
     selfieOpen.value = false;
     // Fotos aceitas ficam no servidor: a página passa a saber dos lados já reconhecidos (e, se a assinatura terminou no
-    // celular, da nova situação, com os downloads).
-    router.reload({ only: ['auth', 'state', 'envelope'] });
+    // celular, da nova situação, com os downloads e, no conjunto, a de cada documento).
+    router.reload({ only: ['auth', 'state', 'envelope', 'set'] });
 }
 /** Câmera concluída: na última etapa, assina; senão, segue para a próxima (a selfie, o código). */
 function onDocDone() {
@@ -737,7 +746,7 @@ function finish() {
 }
 function submitFinish(code?: string) {
     // Um envio por vez: o Enter repetido no código ou o toque duplo no botão final não mandam a assinatura duas vezes.
-    if (finishing.value) return;
+    if (finishing.value || unknown.value) return;
     finishing.value = true;
     if (props.set) expectChange(); // um documento que não foi assinado fica na página, sem dizer que o remetente o corrigiu
     // A rubrica (quando pedida) vai na mesma confirmação: a janela final mostrou a rubrica.
@@ -758,6 +767,13 @@ function submitFinish(code?: string) {
                 linkConfirmOpen.value = false;
                 continueAfterTaxId.value = true;
                 taxIdOpen.value = true;
+            } else if (e.consent) {
+                // O servidor não tem o aceite: a caixa volta, e a pessoa o dá de novo.
+                tokenOpen.value = false;
+                linkConfirmOpen.value = false;
+                consented.value = false;
+                agreed.value = false;
+                askAgreement();
             } else if (e.document) captureOpen.value = true;
             else if (e.selfie) selfieOpen.value = true;
             else if (!e.version) toast(Object.values(e)[0] as string, 'error');
@@ -787,7 +803,7 @@ function ask(what: 'assinatura' | 'recusa') {
         onSuccess: () => answered(`A conexão caiu e a sua ${what} ainda não foi registrada. Tente de novo.`),
         onError: (errors) => answered(Object.values(errors)[0] as string),
         onNetworkError: later,
-        onHttpException: (response) => (response.headers['x-inertia'] ? undefined : later()),
+        onHttpException: (response) => (response.headers['x-inertia'] && !passing(response.status) ? undefined : later()),
     });
 }
 onBeforeUnmount(() => clearTimeout(asking));
@@ -825,7 +841,7 @@ const setInfo = computed(() => {
     const some = (...states: string[]) => props.set!.items.some((i) => states.includes(i.state));
     if (props.state === 'sign') return null;
     if (some('finalizing') && finalizePolls.value < FINALIZE_POLLS) return { icon: null, tone: '', title: 'Finalizando os documentos…', text: 'Estamos gerando os documentos assinados; eles aparecem aqui em instantes.' };
-    if (some('finalizing', 'signed')) return { icon: CircleCheck, tone: 'text-success-600', title: 'Pronto! Você concluiu sua parte.', text: 'Quando todos concluírem, você receberá os documentos assinados.' };
+    if (some('finalizing', 'signed')) return { icon: CircleCheck, tone: 'text-success-600', title: 'Pronto! Você concluiu sua parte.', text: 'Quando todos concluírem, os documentos assinados ficam disponíveis neste mesmo link.' };
     if (some('correcting')) return { icon: Clock, tone: 'text-on-surface-variant', title: 'Documento em correção', text: 'O remetente está corrigindo um dos documentos. Você receberá um novo aviso quando ele terminar.' };
     if (some('completed')) return { icon: CircleCheck, tone: 'text-success-600', title: 'Documentos concluídos', text: 'Cada documento tem o próprio arquivo assinado, com a trilha de assinaturas no final.' };
     if (some('waiting')) return { icon: Clock, tone: 'text-on-surface-variant', title: 'Ainda não é a sua vez', text: 'Você receberá um aviso quando os documentos estiverem prontos para você.' };
@@ -839,9 +855,9 @@ const doneInfo = computed(() => {
     // Só com cópias ou quem visualiza, ninguém assinou nada.
     const [all, file] = props.envelope.has_signers ? ['Todos assinaram. ', 'documento assinado'] : ['', 'documento'];
     switch (props.state) {
-        case 'signed': return { icon: CircleCheck, tone: 'text-success-600', title: 'Pronto! Você concluiu sua parte.', text: 'Quando todos concluírem, você receberá o documento assinado.' };
+        case 'signed': return { icon: CircleCheck, tone: 'text-success-600', title: 'Pronto! Você concluiu sua parte.', text: 'Quando todos concluírem, o documento assinado fica disponível neste mesmo link.' };
         case 'finalizing': return finalizePolls.value >= FINALIZE_POLLS
-            ? { icon: Clock, tone: 'text-on-surface-variant', title: 'Finalizando o documento', text: 'Está demorando mais que o normal. Você receberá o documento assinado assim que ele ficar pronto.' }
+            ? { icon: Clock, tone: 'text-on-surface-variant', title: 'Finalizando o documento', text: 'Está demorando mais que o normal. O documento assinado fica disponível neste mesmo link assim que ficar pronto.' }
             : { icon: null, tone: '', title: 'Finalizando o documento…', text: `${all}Estamos gerando o ${file}; ele aparece aqui em instantes.` };
         case 'completed': return { icon: CircleCheck, tone: 'text-success-600', title: 'Documento concluído', text: props.envelope.final_url ? `${all}Baixe o ${file} ou confira abaixo.` : props.envelope.has_final ? `${all}Baixe o ${file}.` : all.trim() };
         case 'declined': return { icon: CircleX, tone: 'text-danger-600', title: 'Documento recusado', text: 'Este documento foi recusado e não pode mais ser assinado.' };
@@ -1212,11 +1228,11 @@ const captureConfirm = computed(() => (initialsPending.value || (props.signAs &&
         />
 
         <!-- Documentos pedidos pelo remetente: enviados antes de assinar; aberta pelo botão de assinar, segue para a assinatura -->
-        <UiModal v-if="requests.length" v-model:open="requestsOpen" :title="requests.length === 1 ? 'Envie o documento pedido' : 'Envie os documentos pedidos'" size="md" @update:open="(v) => !v && (continueAfterRequests = false)">
+        <UiModal v-if="requests.length" v-model:open="requestsOpen" :title="requests.length === 1 ? 'Envie o documento pedido' : 'Envie os documentos pedidos'" size="md" :dismissible="!requestsBusy" @update:open="(v) => !v && (continueAfterRequests = false)">
             <p class="mb-4 text-sm text-on-surface-variant">{{ envelope.sender.name }} pediu {{ requests.length === 1 ? 'este documento' : 'estes documentos' }}. Envie em PDF, JPG ou PNG, até 10 MB por arquivo; só o remetente e os administradores da conta dele abrem os arquivos.</p>
             <SignerRequests v-model="requests" v-model:busy="requestsBusy" :token="token" />
             <template #footer>
-                <UiButton variant="ghost" @click="requestsOpen = false">{{ continueAfterRequests ? 'Cancelar' : 'Fechar' }}</UiButton>
+                <UiButton variant="ghost" :disabled="requestsBusy" @click="requestsOpen = false">{{ continueAfterRequests ? 'Cancelar' : 'Fechar' }}</UiButton>
                 <UiTooltip v-if="continueAfterRequests" :text="requestsBusy ? 'Espere o envio do arquivo terminar.' : missingRequests.length ? `Envie ${missingRequests.map((q) => q.name).join(', ')} para continuar.` : null">
                     <UiButton variant="primary" class="max-sm:w-full" :disabled="!!missingRequests.length || requestsBusy" @click="requestsDone">Continuar</UiButton>
                 </UiTooltip>
@@ -1241,7 +1257,7 @@ const captureConfirm = computed(() => (initialsPending.value || (props.signAs &&
                 </UiTooltip>
             </template>
         </UiModal>
-        <div v-if="finishing || unknown" class="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-surface/80 p-6 text-center" role="status">
+        <div v-if="finishing || unknown" :class="unknown ? 'z-[60]' : 'z-50'" class="fixed inset-0 flex flex-col items-center justify-center gap-4 bg-surface/80 p-6 text-center" role="status">
             <UiSpinner size="lg" decorative />
             <p class="font-medium text-on-surface">{{ unknown ? `A conexão caiu. Conferindo se a sua ${unknown} foi registrada…` : 'Finalizando a sua assinatura…' }}</p>
         </div>

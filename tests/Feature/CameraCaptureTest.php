@@ -364,6 +364,7 @@ class CameraCaptureTest extends TestCase
         $this->post(route('signing.attachments.store', $token), ['request_id' => 'abcd1234', 'file' => $this->fixturePdf()], ['Accept' => 'application/json'])->assertOk();
         $file = RecipientAttachment::sole();
         $stale = Recipient::find($r->id); // a página do outro aparelho, aberta antes
+        $this->post(route('signing.consent', $token));
         $this->post(route('signing.finish', $token))->assertSessionHasNoErrors();
 
         $this->assertThrows(fn () => app(SignerAttachments::class)->delete($stale, $file), ValidationException::class);
@@ -390,6 +391,7 @@ class CameraCaptureTest extends TestCase
         foreach (['user' => 'câmera frontal do navegador', 'environment' => 'câmera do navegador'] as $facing => $camera) {
             [$e, $r, $token] = $this->link('selfie');
             $this->send($token, 'selfie', $this->image('selfie_pele_clara'), ['facing' => $facing], 'cnh')->assertJson(['accepted' => true, 'recognized' => 'CNH']);
+            $this->post(route('signing.consent', $token));
             $this->post(route('signing.finish', $token))->assertSessionHasNoErrors();
             $texts = [
                 AuditEvent::where('envelope_id', $e->id)->where('action', 'identity_document_captured')->value('description'),

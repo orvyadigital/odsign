@@ -11,6 +11,7 @@ use App\Services\Auth\TwoFactor;
 use App\Services\Auth\UserSessions;
 use App\Services\Notifier;
 use App\Support\Phone;
+use App\Support\RecentPassword;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -69,9 +70,7 @@ class ProfileController extends Controller
             'email' => ['required', 'email:filter', 'max:190', Rule::unique('users')->ignore($user->id)],
             'current_password' => ['required', 'string'],
         ], ['current_password.required' => 'Confirme com a sua senha atual.', 'email.unique' => 'Este e-mail já é usado por outra conta.'], ['email' => 'e-mail']);
-        if (! auth()->guard('web')->getProvider()->validateCredentials($user, ['password' => $data['current_password']])) {
-            throw ValidationException::withMessages(['current_password' => 'Senha atual incorreta.']);
-        }
+        RecentPassword::check($user, $data['current_password']);
         if (Notifier::sameEmail($data['email'], $user->email)) {
             throw ValidationException::withMessages(['email' => 'Este já é o seu e-mail de login.']);
         }
@@ -116,9 +115,7 @@ class ProfileController extends Controller
             'password' => ['required', 'confirmed', Password::defaults()],
         ], ['current_password.required' => 'Digite a senha atual.', 'password.confirmed' => 'As senhas não conferem.'], ['password' => 'senha nova']);
         $user = $request->user();
-        if (! auth()->guard('web')->getProvider()->validateCredentials($user, ['password' => $data['current_password']])) {
-            throw ValidationException::withMessages(['current_password' => 'Senha atual incorreta.']);
-        }
+        RecentPassword::check($user, $data['current_password']);
         $user->update(['password' => $data['password']]);
         $sessions->endOthers($request, $user);
         SecurityNotices::passwordChanged($user);

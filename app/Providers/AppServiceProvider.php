@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Auth\EmailUserProvider;
+use App\Http\Controllers\ImpersonationController;
 use App\Http\Middleware\SiteApiKey;
 use App\Models\ActivityLog;
 use App\Models\ApiToken;
@@ -124,6 +125,10 @@ class AppServiceProvider extends ServiceProvider
         ]));
 
         Event::listen(Login::class, function (Login $e) {
+            // "Acessar como" (ida e volta): ninguém entrou.
+            if (request()->attributes->get(ImpersonationController::QUIET)) {
+                return;
+            }
             $e->user->forceFill(['last_login_at' => now()])->saveQuietly();
             // A forma de entrar (Google, código por SMS, cadastro) vem do LoginHandoffs; a senha fica como antes.
             $method = request()->attributes->get('login_method');

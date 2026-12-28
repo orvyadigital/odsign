@@ -287,8 +287,10 @@ class ShortUrls
     public static function reserved(string $code, bool $house = false): bool
     {
         $list = (array) config('links.reserved');
-        // "nub4nk" e "1tau" passam por nubank e itau aos olhos de quem recebe.
-        foreach (array_unique([$code, strtr($code, ['0' => 'o', '1' => 'i', '3' => 'e', '4' => 'a', '5' => 's', '7' => 't'])]) as $text) {
+        // "nub4nk", "1tau", "ltau" e "rnercadopago" passam por nubank, itau e mercadopago aos olhos de quem recebe.
+        $digits = ['0' => 'o', '3' => 'e', '4' => 'a', '5' => 's', '7' => 't'];
+        $looks = [$code, strtr($code, $digits + ['1' => 'i']), strtr($code, $digits + ['1' => 'l']), strtr($code, $digits + ['1' => 'i', 'l' => 'i'])];
+        foreach (array_unique([...$looks, ...array_map(fn (string $look) => str_replace('rn', 'm', $look), $looks)]) as $text) {
             $plain = str_replace('-', '', $text);
             if (in_array($plain, $list['whole'], true) || array_intersect([$plain, ...explode('-', $text)], $list['words'])
                 || array_any([...$list['anywhere'], ...($house ? [] : $list['house'])], fn (string $name) => str_contains($plain, $name))) {
@@ -532,8 +534,8 @@ class ShortUrls
 
     /**
      * Confere de novo os destinos (links:check, de hora em hora): os que nasceram sem resposta do Google e os conferidos há mais de
-     * RECHECK_DAYS dias, os mais atrasados antes, e o próprio domínio curto. O grátis do site é conferido todo dia nos primeiros RECHECK_DAYS: quem
-     * o criou é anônimo, e uma página de golpe costuma levar uns dias para entrar na lista do Google. O que a equipe
+     * RECHECK_DAYS dias, os mais atrasados antes, e o próprio domínio curto. O link novo é conferido todo dia nos primeiros RECHECK_DAYS:
+     * uma página de golpe costuma levar uns dias para entrar na lista do Google. O que a equipe
      * desbloqueou segue os RECHECK_DAYS, como diz o unblock. O perigoso é bloqueado, com o aviso aos administradores da conta e à equipe. Sem
      * resposta várias vezes seguidas, para e continua na próxima hora.
      *
@@ -550,8 +552,8 @@ class ShortUrls
         }
         $links = ShortUrl::withoutGlobalScopes()->with('account')->whereNull('blocked_at')
             ->where(fn (Builder $q) => $q->whereNull('checked_at')->orWhere('checked_at', '<', now()->subDays(self::RECHECK_DAYS))
-                // Só a equipe muda um link grátis (bloquear e desbloquear), e a conferência não mexe no updated_at.
-                ->orWhere(fn (Builder $free) => $free->whereNull('account_id')->whereColumn('updated_at', 'created_at')->where('created_at', '>', now()->subDays(self::RECHECK_DAYS))->where('checked_at', '<', now()->subDay())))
+                // O link que alguém mudou (destino trocado, desbloqueado) sai desta conta, e a conferência não mexe no updated_at.
+                ->orWhere(fn (Builder $new) => $new->whereColumn('updated_at', 'created_at')->where('created_at', '>', now()->subDays(self::RECHECK_DAYS))->where('checked_at', '<', now()->subDay())))
             ->orderByRaw('case when checked_at is null then 0 else 1 end')->orderBy('checked_at')->orderByDesc('id')->limit(self::CHECKS_AN_HOUR)->get();
         $silent = 0;
         foreach ($links as $link) {

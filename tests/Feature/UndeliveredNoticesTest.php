@@ -178,18 +178,18 @@ class UndeliveredNoticesTest extends TestCase
     public function test_unavailable_channel_reaches_the_sender(): void
     {
         $this->whatsappReady();
-        $env = $this->sent($this->sender, [$this->person('Ana', 'ana@teste.test'), $this->person('Bruno', null, '(11) 98765-4321', ['routing_order' => 2])], ['subject' => 'Proposta', 'signing_order_enabled' => true]);
+        $env = $this->sent($this->sender, [$this->person('Ana', 'ana@teste.test'), $this->person('Bruno', null, '(11) 98765-4321', ['routing_order' => 2]), $this->person('Caio', null, '(21) 98765-4321', ['type' => 'cc'])], ['subject' => 'Proposta', 'signing_order_enabled' => true]);
         WhatsappAction::query()->update(['active' => false]);
         app(WhatsAppService::class)->forget();
         $this->signAs($env->recipients->firstWhere('name', 'Ana')->shareToken());
         $this->work();
         $this->assertStringStartsWith('O convite de “Proposta” não chegou a Bruno | Por WhatsApp: não conseguimos enviar agora.', $this->bell()[0]);
 
-        // O documento concluído também: não há o que reenviar.
+        // A cópia do documento concluído também: não há o que reenviar.
         $this->signAs($env->recipients->firstWhere('name', 'Bruno')->shareToken());
         $this->work();
         $this->assertSame('completed', $env->fresh()->status);
-        $this->assertSame('O documento concluído “Proposta” não chegou a Bruno | Por WhatsApp: não conseguimos enviar agora. Baixe o documento no envelope e mande a essa pessoa.', $this->bell()[1]);
+        $this->assertSame('O documento concluído “Proposta” não chegou a Caio | Por WhatsApp: não conseguimos enviar agora. Baixe o documento no envelope e mande a essa pessoa.', $this->bell()[1]);
     }
 
     // ---------------------------------------------------------------- parado na fila

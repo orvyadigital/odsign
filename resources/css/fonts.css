@@ -1,12 +1,11 @@
 /*
- * Google Sans Flex (Google, SIL Open Font License 1.1; "Google Sans Flex" é marca do Google LLC), a família do ODSign
- * desde 23/12/2026, no lugar da HubSpot Sans (já tinha sido de 04 a 16/12/2026): a versão aberta da Google Sans do
- * console do Firebase. Servida pelo próprio app (nenhum serviço externo) a partir do pacote
- * @fontsource-variable/google-sans-flex, sem alteração: o corte variável do eixo de peso (wght 1–1000), com o eixo
- * óptico no padrão. Pesos usados: 400 e 500 (600 só em números de destaque).
+ * Inter (Rasmus Andersson, SIL Open Font License 1.1), a família das telas desde 28/12/2026, no lugar da Google Sans Flex (já
+ * tinha sido de 27/11 a 04/12/2026). Servida pelo próprio app (nenhum serviço externo) a partir do pacote
+ * @fontsource-variable/inter, sem alteração: o corte variável do eixo de peso (wght 100–900), com o eixo óptico no padrão.
+ * Pesos usados: 400 e 500 (600 só em números de destaque). As métricas do arquivo já centram as maiúsculas na linha.
  * Roboto Mono (Apache 2.0, @fontsource/roboto-mono) nos códigos, como o Firebase.
  */
-@import '@fontsource-variable/google-sans-flex/wght.css';
+@import '@fontsource-variable/inter/wght.css';
 @import '@fontsource/roboto-mono/400.css';
 
 /* Ms Madi (Robert Leuschke, SIL Open Font License 1.1), só no nome da rubrica (InitialsNote), como no PDF. */

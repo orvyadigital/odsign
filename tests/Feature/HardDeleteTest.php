@@ -138,6 +138,7 @@ class HardDeleteTest extends TestCase
             $env = $this->sent($admin, [$this->person('Bia', 'bia@teste.test', null, ['auth_method' => 'signature', 'auth_methods' => ['signature']])]);
             $token = $this->tokenFrom($this->mailsTo('bia@teste.test')->last());
             $this->actingAs($bia)->postJson(route('signing.adopt', $token), ['type' => 'draw', 'full_name' => 'Bia', 'initials' => 'B', 'signature' => $image($width)])->assertOk();
+            $this->post(route('signing.consent', $token));
             $this->post(route('signing.finish', $token))->assertSessionHasNoErrors();
 
             return $env->fresh();

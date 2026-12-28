@@ -26,7 +26,8 @@ use Illuminate\Support\Facades\URL;
 /**
  * Envia as notificações por e-mail do ciclo de vida do envelope e, para quem tem WhatsApp ou SMS como forma de
  * envio, só o essencial pelo celular: convite (também no reenvio e na correção), lembrete (também o aviso de que o
- * prazo está acabando, que troca o link) e documento concluído para quem não tem e-mail. Recusa, anulação,
+ * prazo está acabando, que troca o link) e documento concluído para quem não tem e-mail (pelo WhatsApp, só a quem
+ * ainda não tem o link: opensByLink). Recusa, anulação,
  * expiração e os avisos ao remetente vão só por e-mail: cada mensagem custa e enche o celular da pessoa.
  * Falhas de envio não interrompem o fluxo.
  */
@@ -287,9 +288,19 @@ class Notifier
         } catch (\Throwable $ex) {
             Log::warning('Falha ao preparar o documento assinado pelo WhatsApp', ['recipient' => $r->id, 'error' => $ex->getMessage()]);
         }
-        if (! $r->email) {
+        if (! $r->email && ! self::opensByLink($r)) {
             $this->mobile('envelope_completed', $e, $r, $token, QueuedNotices::of(QueuedNotices::COMPLETED, $e));
         }
+    }
+
+    /**
+     * Quem recebeu o documento pelo WhatsApp e o abriu pelo link (para assinar, aprovar ou só ver) não recebe a mensagem de
+     * conclusão (28/12/2026): baixa a via assinada no mesmo link, que passa a valer por CompletionService::LINK_DAYS dias. Quem
+     * só recebe a cópia não teve link nenhum antes, e quem assinou na conversa fica com o PDF ou, se ele não sair, com o link.
+     */
+    protected static function opensByLink(Recipient $r): bool
+    {
+        return $r->channel() === 'whatsapp' && $r->type !== 'cc' && ! $r->signedByWhatsApp();
     }
 
     public function completed(Envelope $e, ?Recipient $r, ?string $url, ?string $token = null): void

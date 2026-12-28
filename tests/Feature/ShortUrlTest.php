@@ -215,7 +215,7 @@ class ShortUrlTest extends TestCase
     /** O domínio é de todos: um final que parece de banco, de órgão público ou da casa serve para golpe. */
     public function test_reserved_endings_are_refused_and_common_words_are_not(): void
     {
-        foreach (['senha', 'Pix', 'boleto', 'brand', 'build', 'login', 'minha-senha', 'itau', 'fatura-itau', '1tau', 'nubankfatura', 'nub4nk-premio', 'receita-federal', 'inss', 'whats-app', 'gov-br', 'odsign', 'suporte-odsign', 'orvya'] as $ending) {
+        foreach (['senha', 'Pix', 'boleto', 'brand', 'build', 'login', 'minha-senha', 'itau', 'fatura-itau', '1tau', 'nubankfatura', 'nub4nk-premio', 'ltau', 'rnercadopago', 'receita-federal', 'inss', 'whats-app', 'gov-br', 'odsign', 'suporte-odsign', 'orvya'] as $ending) {
             $this->assertTrue(ShortUrls::reserved(str_replace(' ', '-', mb_strtolower($ending))), $ending);
         }
         foreach (['promocao', 'natal2026', 'receita-de-bolo', 'amazonas-turismo', 'internet', 'safra-2026', 'cartorio-silva', 'pix-da-ana', 'cardapio', 'clinica-boa-vista', 'curriculo'] as $ending) {

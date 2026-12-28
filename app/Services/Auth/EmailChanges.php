@@ -8,6 +8,7 @@ use App\Services\Notifier;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Troca do e-mail de login em Meu perfil (janela Alterar e-mail, 03/12/2026): o e-mail é também o canal da recuperação
@@ -32,6 +33,9 @@ class EmailChanges
 
     /** Tentativas erradas antes de o código deixar de valer. */
     public const MAX_ATTEMPTS = 5;
+
+    /** Pedidos de troca por pessoa em 24 horas: cada um manda um e-mail a um endereço que pode ser de outra pessoa. */
+    public const MAX_PER_DAY = 10;
 
     protected static function codeKey(User $user): string
     {
@@ -62,6 +66,9 @@ class EmailChanges
         if (RateLimiter::tooManyAttempts($key, 1)) {
             return false;
         }
+        if (RateLimiter::hit('email-change-day:'.$user->getKey(), 86400) > self::MAX_PER_DAY) {
+            throw ValidationException::withMessages(['email' => 'Muitos pedidos de troca hoje. Tente de novo amanhã.']);
+        }
         RateLimiter::hit($key, self::COOLDOWN);
         $user->forceFill(['pending_email' => $email, 'pending_email_at' => now()])->save();
         ActivityLog::record('email_change_requested', $user, [], $user->activityLabel().' ('.$user->email.' → '.$email.')');
@@ -73,7 +80,7 @@ class EmailChanges
     protected function sendCode(User $user, string $email): void
     {
         $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-        Cache::put(self::codeKey($user), ['hash' => hash_hmac('sha256', $code, (string) config('app.key')), 'stamp' => self::stamp($user), 'attempts' => 0], now()->addMinutes(self::CODE_MINUTES));
+        Cache::put(self::codeKey($user), ['hash' => hash_hmac('sha256', $code, (string) config('app.key')), 'stamp' => self::stamp($user)], now()->addMinutes(self::CODE_MINUTES));
         $app = (string) config('app.name');
         $minutes = self::CODE_MINUTES;
         $this->notifier->plainNow(
@@ -123,14 +130,19 @@ class EmailChanges
         if (! $user->pending_email || ! is_array($entry) || ! hash_equals((string) $entry['stamp'], self::stamp($user))) {
             return 'invalid';
         }
+        // Conta antes de conferir: pedidos simultâneos não passam do limite. O carimbo muda a cada pedido, e a conta recomeça com ele.
+        $tries = RateLimiter::hit('email-change-code:'.$entry['stamp'], self::CODE_MINUTES * 60);
+        if ($tries > self::MAX_ATTEMPTS) {
+            Cache::forget(self::codeKey($user));
+
+            return 'invalid';
+        }
         if (! hash_equals((string) $entry['hash'], hash_hmac('sha256', $code, (string) config('app.key')))) {
-            $entry['attempts'] = (int) $entry['attempts'] + 1;
-            if ($entry['attempts'] >= self::MAX_ATTEMPTS) {
+            if ($tries === self::MAX_ATTEMPTS) {
                 Cache::forget(self::codeKey($user));
 
                 return 'invalid';
             }
-            Cache::put(self::codeKey($user), $entry, $user->pending_email_at?->copy()->addMinutes(self::CODE_MINUTES) ?? now());
 
             return 'wrong';
         }

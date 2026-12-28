@@ -16,7 +16,7 @@ let poll: ReturnType<typeof setInterval> | undefined;
 onMounted(() => {
     poll = setInterval(() => {
         router.reload({
-            only: ['auth', 'state', 'envelope'],
+            only: ['auth', 'state', 'envelope', 'set'],
             // Falha passageira (limite de pedidos da rede, servidor ou internet): o QR Code fica, e a próxima consulta tenta de
             // novo. As demais (link que não vale mais) aparecem como em qualquer página.
             onHttpException: (response) => (response.status === 429 || response.status >= 500 ? false : undefined),

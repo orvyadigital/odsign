@@ -20,6 +20,9 @@ class ImpersonationController extends Controller
     /** Duração máxima de um acesso. */
     public const MINUTES = 60;
 
+    /** Marca do pedido que troca a pessoa da sessão. */
+    public const QUIET = 'impersonation_switch';
+
     /** Chaves da sessão: quem acessa, desde quando e a tela do Superadmin de onde saiu. */
     public const SESSION = ['impersonator_id', 'impersonation_started_at', 'impersonation_return'];
 
@@ -35,10 +38,20 @@ class ImpersonationController extends Controller
         $data = $request->validate(['reason' => ['nullable', 'string', 'max:300']], [], ['reason' => 'motivo']);
         $return = self::returnPath((string) url()->previous());
         ActivityLog::record('impersonate_start', $user, array_filter(['motivo' => trim((string) ($data['reason'] ?? '')) ?: null]), "{$admin->name} acessou como {$user->name}");
-        Auth::login($user);
+        self::quietLogin($request, $user);
         $request->session()->put(['impersonator_id' => $admin->id, 'impersonation_started_at' => now()->toIso8601String(), 'impersonation_return' => $return]);
 
         return redirect()->route('home')->with('success', "Você está acessando como {$user->name}, só para consulta. O acesso termina sozinho em ".self::MINUTES.' minutos.');
+    }
+
+    /**
+     * Troca a pessoa da sessão sem contar como entrada dela (AppServiceProvider, evento Login): nem último acesso, nem registro de
+     * entrada, nem rede conhecida. O acesso da equipe já fica em Atividades, com o próprio nome.
+     */
+    protected static function quietLogin(Request $request, User $user): void
+    {
+        $request->attributes->set(self::QUIET, true);
+        Auth::login($user);
     }
 
     /** Por que não dá para acessar como a pessoa agora (null: dá). */
@@ -79,11 +92,11 @@ class ImpersonationController extends Controller
         $user = $request->user();
         if ($expired) {
             // Fim pelo tempo: fica no log em nome de quem acessava.
-            Auth::login($admin);
+            self::quietLogin($request, $admin);
             ActivityLog::record('impersonate_expired', $user, ['minutos' => self::MINUTES]);
         } else {
             ActivityLog::record('impersonate_stop', $user);
-            Auth::login($admin);
+            self::quietLogin($request, $admin);
         }
 
         // Sem a tela de origem, o início do Superadmin: o Painel com o módulo Sistema; sem ele, a página Hoje.

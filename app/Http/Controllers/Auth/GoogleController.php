@@ -12,9 +12,9 @@ use App\Services\Auth\LoginHandoffs;
 use App\Services\Sms\SmsCodes;
 use App\Services\Sms\SmsService;
 use App\Support\Phone;
+use App\Support\RecentPassword;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -121,9 +121,7 @@ class GoogleController extends Controller
             return redirect()->route('login')->with('error', 'A confirmação expirou. Entre de novo com o Google.');
         }
         $request->validate(['password' => ['required', 'string']], [], ['password' => 'senha']);
-        if (! Hash::check((string) $request->input('password'), (string) $user->password)) {
-            throw ValidationException::withMessages(['password' => 'Senha incorreta.']);
-        }
+        RecentPassword::check($user, (string) $request->input('password'), 'password', 'Senha incorreta.');
 
         return $this->confirmLink($request, $user, $profile);
     }

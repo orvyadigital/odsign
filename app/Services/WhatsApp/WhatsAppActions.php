@@ -13,7 +13,7 @@ use App\Support\ShortLink;
  * recebe o token do link pessoal ("link": APP_URL/assinar/{{1}}, o curto APP_URL/s/{{1}} ou o do domínio curto, ods.li/s/{{1}}).
  *
  * Para destinatários, só o essencial, como nos serviços de assinatura do mercado: códigos de verificação, convite,
- * lembrete e documento concluído para quem não tem e-mail. O resto vai só por e-mail (cada mensagem custa e enche o
+ * lembrete e documento concluído para quem ainda não tem o link dele. O resto vai só por e-mail (cada mensagem custa e enche o
  * celular da pessoa).
  */
 final class WhatsAppActions
@@ -155,7 +155,7 @@ final class WhatsAppActions
         'envelope_completed' => [
             'group' => 'signing',
             'label' => 'Documento concluído',
-            'description' => 'Só para quem recebe pelo celular (sem e-mail), inclusive quem é apenas cópia: o botão baixa a via assinada.',
+            'description' => 'Só para quem recebe apenas a cópia pelo WhatsApp (sem e-mail) e para quem assinou na conversa, se o PDF não puder ir por ela. Quem assina pelo link não recebe: baixa a via assinada no mesmo link.',
             'category' => 'UTILITY',
             'variables' => ['nome', 'remetente', 'empresa', 'documento', 'link'],
             'quota' => true,

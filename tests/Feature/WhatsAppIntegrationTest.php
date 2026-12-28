@@ -693,8 +693,8 @@ class WhatsAppIntegrationTest extends TestCase
         $this->post(route('envelopes.send', $byEmail))->assertSessionHasNoErrors();
         $this->assertSame(0, WhatsappMessage::count());
 
-        // Só pelo celular: convite, reenvio (mesmo modelo do convite), aviso de expiração (como lembrete, com o novo
-        // link) e documento concluído. Anulação e recusa não vão pelo WhatsApp, nem ao remetente.
+        // Só pelo celular: convite, reenvio (mesmo modelo do convite) e aviso de expiração (como lembrete, com o novo
+        // link). Conclusão (quem assina baixa no mesmo link), anulação e recusa não vão pelo WhatsApp, nem ao remetente.
         $env = $this->sentEnvelope($sender, ['email' => null, 'phone' => '(11) 98765-4321']);
         $this->post(route('envelopes.send', $env))->assertSessionHasNoErrors();
         $this->travel(6)->minutes(); // um aviso por pessoa a cada 5 minutos
@@ -710,7 +710,7 @@ class WhatsAppIntegrationTest extends TestCase
 
         auth()->logout();
         $this->post(route('signing.decline', $r->issueToken()), ['reason' => 'Valor errado'])->assertRedirect();
-        $this->assertSame(['signing_invite', 'signing_invite', 'signing_reminder', 'envelope_completed'], WhatsappMessage::orderBy('id')->pluck('action')->all());
+        $this->assertSame(['signing_invite', 'signing_invite', 'signing_reminder'], WhatsappMessage::orderBy('id')->pluck('action')->all());
         $this->assertFalse(WhatsappMessage::where('to', '5521999998888')->exists(), 'remetente não recebe avisos pelo WhatsApp');
     }
 

@@ -124,15 +124,16 @@ Pague pelo uso em destaque.
 
 O domínio é um só: um link de golpe de um cliente, ou de quem passou pelo site, atinge os convites de todos.
 
-- **Ao criar** (`LinkTarget`): só http e https com nome de site; ficam fora IP, rede interna, usuário e senha no endereço, outros encurtadores, o
-  próprio `ods.li` e o endereço do app.
+- **Ao criar** (`LinkTarget`): só http e https com nome de site; ficam fora IP, rede interna, usuário e senha no endereço, outros encurtadores, as
+  páginas que só levam a outro endereço (`links.redirectors`: `google.com/url`, `youtube.com/redirect` e outras, 28/12/2026), porque o destino fica
+  depois do `?`, que não vai ao Google, o próprio `ods.li` e o endereço do app. Um redirecionador desconhecido ainda passa.
 - **Google Web Risk** (integração `web_risk`, ligada em 26/12/2026; `App\Services\Links\WebRisk`): endereço na lista de golpe ou vírus do Google é
   recusado na hora. Vai ao Google só o domínio e o caminho, sem o que vem depois do `?`. Sem resposta em 2 s, o link do cliente nasce e é
   conferido depois; o grátis do site é recusado.
   Precisa de uma chave da Web Risk API, num projeto do Google Cloud com o faturamento ligado; até 100 mil consultas por mês não têm custo. A da
   produção só serve para essa API e só a partir do servidor: se o endereço de saída dele mudar, troque-o em Google Cloud › APIs e serviços ›
   Credenciais; sem isso, o Google recusa a consulta e os links grátis do site param.
-- `links:check`, de hora em hora, confere de novo cada link a cada 7 dias (o grátis do site, todo dia na primeira semana, menos o que a equipe desbloqueou), até 100 por vez, e o
+- `links:check`, de hora em hora, confere de novo cada link a cada 7 dias (o novo, todo dia na primeira semana, menos o que a equipe desbloqueou ou o que trocou de destino), até 100 por vez, e o
   próprio `ods.li`. O perigoso é bloqueado, com aviso aos administradores da conta (`account.link_blocked`) e à equipe (`platform.short_links`).
 - **Equipe:** Superadmin › Contas e usuários › **Links curtos**, com a pesquisa por link, destino ou conta, o filtro **Grátis no site** e Bloquear ou
   Desbloquear, que ficam em Atividades; o bloqueio avisa os administradores da conta (26/12/2026). A pesquisa por um código já excluído diz de que conta ele era.

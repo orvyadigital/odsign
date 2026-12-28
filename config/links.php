@@ -46,7 +46,16 @@ return [
     'shorteners' => [
         'bit.ly', 'bitly.com', 'tinyurl.com', 'tiny.cc', 't.co', 'goo.gl', 'ow.ly', 'is.gd', 'v.gd', 'buff.ly', 'cutt.ly', 'rebrand.ly', 'rb.gy', 'shorturl.at',
         'short.io', 'shorte.st', 'adf.ly', 'bl.ink', 't.ly', 'tny.im', 'x.gd', 's.id', 'dub.sh', 'dub.co', 'lnk.to', 'lnkd.in', 'encurtador.com.br', 'encurta.net',
-        'abre.ai', 'l1nk.dev', 'l1nq.com', 'lnkd.dev', 'urlzs.com', 'shre.ink', 'migre.me', 'kutt.it', 'qr.ae', 'trib.al', 'soo.gd', 'clck.ru', 'u.to',
+        'abre.ai', 'l1nk.dev', 'l1nq.com', 'lnkd.dev', 'urlzs.com', 'shre.ink', 'migre.me', 'kutt.it', 'qr.ae', 'trib.al', 'soo.gd', 'clck.ru', 'u.to', 'shorturl.asia',
+        // Os que as redes sociais e os e-mails põem na frente do endereço de verdade.
+        'l.facebook.com', 'lm.facebook.com', 'l.instagram.com', 'l.messenger.com', 'safelinks.protection.outlook.com', 'urldefense.com', 'urldefense.proofpoint.com',
+        'googleadservices.com',
+    ],
+
+    // Páginas de sites conhecidos que só levam a outro endereço (domínio e começo do caminho): o Google Web Risk recebe o domínio e o caminho, e
+    // o destino de verdade fica depois do "?", sem conferência.
+    'redirectors' => [
+        'google.com/url', 'google.com.br/url', 'youtube.com/redirect', 'linkedin.com/redir', 'linkedin.com/safety/go', 'duckduckgo.com/l', 'bing.com/ck',
     ],
 
     // Finais de domínio que só existem dentro de uma rede.

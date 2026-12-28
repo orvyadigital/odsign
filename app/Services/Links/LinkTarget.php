@@ -7,7 +7,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * O destino de um link curto: confere e arruma o que a pessoa digitou. Só entra um endereço público da internet (http ou https, com domínio);
- * ficam fora o número de IP, a rede interna, usuário e senha no endereço, os outros encurtadores e o próprio domínio curto. O que vem depois do
+ * ficam fora o número de IP, a rede interna, usuário e senha no endereço, os outros encurtadores, as páginas que só levam a outro
+ * endereço e o próprio domínio curto. O que vem depois do
  * "?" e do "#" fica como veio.
  */
 final class LinkTarget
@@ -40,6 +41,9 @@ final class LinkTarget
             self::refuse('O endereço não pode ter usuário e senha.');
         }
         $host = self::host((string) $parts['host']);
+        if (array_any((array) config('links.redirectors'), fn (string $from) => self::within($host, [strstr($from, '/', true)]) && preg_match('#^/*'.preg_quote(ltrim((string) strstr($from, '/'), '/'), '#').'(?:/|$)#i', rawurldecode($parts['path'] ?? '')))) {
+            self::refuse('Este endereço só leva a outro. Use o endereço final da página.');
+        }
         $rest = ($parts['path'] ?? '').(isset($parts['query']) ? '?'.$parts['query'] : '').(isset($parts['fragment']) ? '#'.$parts['fragment'] : '');
         // Letra com acento, aspas e sinais que o navegador trocaria sozinho já ficam como vão no endereço.
         $rest = preg_replace_callback('/[^\x21-\x7E]|["<>^`{|}]/', fn (array $m) => rawurlencode($m[0]), $rest);

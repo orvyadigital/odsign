@@ -25,6 +25,12 @@ entrega (decisão do dono de 23/12/2026). A central "odsign" do Libredesk não e
 - **Links no app:** seguem desligados desde 22/12/2026 (`DOCS_DOMAIN` vazio), e a ajuda dentro do app é o Fale conosco. Ligar é decisão do
   dono.
 
+### Fontes do site (publicadas em 28/12/2026)
+
+**Bricolage Grotesque** em todos os títulos (h1 a h4) e **Inter** em todo o restante, no lugar da HubSpot Serif e da Google Sans Flex. As
+duas são variáveis, de licença OFL e servidas pelo próprio site (`media/site/fonts`), sem serviço externo; as famílias ficam em `--ods-font-display` e
+`--ods-font-family` (`resources/css/tokens.css` do site). A central de ajuda não muda.
+
 ### Redes sociais no rodapé, e nenhum widget (27/12/2026)
 
 O rodapé do site e o da central levam YouTube (`@od-sign`), Instagram (`@odsign.com.br`), Facebook (`odsign.br`) e WhatsApp, o (45) 3224-5101 (`wa.me/554532245101`), que não

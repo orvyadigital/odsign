@@ -111,6 +111,7 @@ class SigningVersionTest extends TestCase
 
             $page = $this->openPage($t);
             $this->post(route('signing.finish', $t), ['initials' => true], $page)->assertSessionHasErrors();
+            $this->post(route('signing.consent', $t), [], $page);
             $this->postJson(route('signing.adopt', $t), $draw, $page)->assertOk();
             $this->post(route('signing.finish', $t), ['initials' => true], $page)->assertSessionHasNoErrors();
             $this->assertSame(['consented', 'consented'], AuditEvent::where('envelope_id', $env->id)->where('action', 'consented')->pluck('action')->all(), $what);
@@ -154,6 +155,7 @@ class SigningVersionTest extends TestCase
     {
         [$env, , $t] = $this->sentTo();
         auth()->logout();
+        $this->post(route('signing.consent', $t));
         $this->post(route('signing.finish', $t))->assertSessionHasNoErrors();
         $this->assertSame('completed', $env->fresh()->status);
 

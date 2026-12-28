@@ -116,17 +116,35 @@ class CompletionQueueTest extends TestCase
         $this->assertSame(0, DB::table('failed_jobs')->count());
     }
 
-    /** Quem só recebe pelo celular entra na trilha quando a mensagem sai: com o número fora do ar, a repetição não põe a segunda na fila. */
+    /** Quem assina pelo link do WhatsApp não recebe a mensagem de conclusão: o mesmo link, que venceria no prazo do envelope, passa a valer 30 dias. */
+    public function test_who_signs_by_the_whatsapp_link_downloads_by_it_without_another_message(): void
+    {
+        $this->whatsappReady();
+        $this->travelTo(Carbon::parse('2026-12-21 14:00', 'America/Sao_Paulo'));
+        $env = $this->sent(User::factory()->create(['email' => 'remetente@teste.test']), [$this->person('Ana', null, '(11) 98765-4321')], ['expire_enabled' => true, 'expire_after_days' => 1]);
+        $this->work();
+        $token = $this->tokenFromText($this->whatsappTexts()->sole());
+        $this->signAs($token);
+        $this->work();
+
+        $this->assertSame('completed', $env->fresh()->status);
+        $this->assertFalse(WhatsappMessage::where('action', 'envelope_completed')->exists());
+        $this->assertCount(1, $this->completedMails('remetente@teste.test'));
+        $this->travel(CompletionService::LINK_DAYS - 1)->days();
+        $this->assertSame('completed', $this->pageState($token));
+        $this->travel(2)->days();
+        $this->get(route('signing.show', $token))->assertStatus(410);
+    }
+
+    /** Quem só recebe a cópia pelo celular entra na trilha quando a mensagem sai: com o número fora do ar, a repetição não põe a segunda na fila. */
     public function test_repeating_the_notices_does_not_queue_a_second_message_to_the_phone(): void
     {
         $this->whatsappReady();
-        $env = $this->sent(User::factory()->create(['email' => 'remetente@teste.test']), [$this->person('Ana', null, '(11) 98765-4321'), $this->person('Bia', null, '(11) 98765-4322')]);
-        $this->work();
-        $this->travel(1)->minutes();
-        $this->work();
-        foreach ($this->whatsappTexts() as $text) {
-            $this->signAs($this->tokenFromText($text));
-        }
+        $env = $this->sent(User::factory()->create(['email' => 'remetente@teste.test']), [
+            $this->person('Rui', 'rui@teste.test'),
+            $this->person('Ana', null, '(11) 98765-4321', ['type' => 'cc']), $this->person('Bia', null, '(11) 98765-4322', ['type' => 'cc']),
+        ]);
+        $this->signAs($this->tokenFrom($this->mailsTo('rui@teste.test')->first()));
         app(QrConnection::class)->remember(['status' => 'FAILED']);
         $webhooks = $this->mock(WebhookDispatcher::class);
         $webhooks->shouldReceive('envelope')->twice()->andThrow(new \RuntimeException('banco recusou'));

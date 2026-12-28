@@ -367,6 +367,8 @@ por ela no fim.
 - **Confirme que é você** (28/12/2026, `AccessConfirmation`, middleware `confirm`): antes de uma ação sensível, a pessoa informa a senha, o
   código do app autenticador ou, sem senha, um código por e-mail; vale 15 min no navegador (`auth.confirm_minutes`) e já nasce valendo ao
   entrar. O servidor responde 423, e a janela (`Components/Auth/ConfirmAccess.vue`) repete o pedido depois. Só no site: os apps não têm a janela.
+  Vale também para os usuários e os webhooks da conta e o WhatsApp por QR Code e, com as duas etapas ligadas, para trocar o celular, que recebe o
+  código delas. Os erros da senha atual somam de todas as telas que a pedem: 5, e espera 10 minutos (`RecentPassword::check`).
 - **Sessão da equipe** (28/12/2026, `auth.superadmin_session`): 12 h no máximo e 90 min parada, sem "Manter conectado".
 - **Avisos de segurança por e-mail** (28/12/2026, `SecurityNotices`): acesso por uma rede nova, senha trocada, celular confirmado, token da API
   criado e códigos bloqueados.

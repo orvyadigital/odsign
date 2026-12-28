@@ -295,7 +295,7 @@ class QueuedNoticesTest extends TestCase
     public function test_invite_waits_while_the_number_is_disconnected(): void
     {
         $this->whatsappReady();
-        $env = $this->sent($this->sender, [$this->person('Ana', 'ana@teste.test'), $this->person('Bruno', null, '(11) 98765-4321', ['routing_order' => 2])], ['signing_order_enabled' => true]);
+        $env = $this->sent($this->sender, [$this->person('Ana', 'ana@teste.test'), $this->person('Bruno', null, '(11) 98765-4321', ['routing_order' => 2]), $this->person('Caio', null, '(21) 98765-4321', ['type' => 'cc'])], ['signing_order_enabled' => true]);
         $this->number('MISSING');
         $this->signAs($env->recipients->firstWhere('name', 'Ana')->shareToken());
         $bruno = $env->recipients->firstWhere('name', 'Bruno');
@@ -306,17 +306,19 @@ class QueuedNoticesTest extends TestCase
         $this->assertCount(1, $this->whatsappTexts());
         $this->assertSame(['sent', 'whatsapp_sent'], $this->trail($bruno));
 
-        // O documento concluído também não some.
+        // A cópia do documento concluído também não some; quem assinou pelo link do WhatsApp não recebe essa mensagem.
+        $caio = $env->recipients->firstWhere('name', 'Caio');
         $this->number('MISSING');
         $this->signAs($this->tokenFromText($this->whatsappTexts()[0]));
         $this->artisan('envelopes:process-schedules')->run();
         $this->work();
         $this->assertSame('completed', $env->fresh()->status);
-        $this->assertNotContains('copy_sent', $this->trail($bruno));
+        $this->assertNotContains('copy_sent', $this->trail($caio));
         $this->number('WORKING');
         $this->workFor(15);
         $this->assertCount(2, $this->whatsappTexts());
-        $this->assertContains('copy_sent', $this->trail($bruno));
+        $this->assertContains('copy_sent', $this->trail($caio));
+        $this->assertNotContains('copy_sent', $this->trail($bruno));
     }
 
     /** Ação desligada (ou modelo pausado pela Meta) com o envelope em curso: o aviso fica registrado como falha. */
@@ -497,7 +499,7 @@ class QueuedNoticesTest extends TestCase
     public function test_completed_notice_queued_by_the_previous_version_is_recorded_once(): void
     {
         $this->whatsappReady();
-        $env = $this->sent($this->sender, [$this->person('Bia', null, '(11) 98765-4321')]);
+        $env = $this->sent($this->sender, [$this->person('Bia', null, '(11) 98765-4321'), $this->person('Caio', null, '(21) 98765-4321', ['type' => 'cc'])]);
         $this->work();
         $this->travel(1)->hours();
         $this->signAs($this->tokenFromText($this->whatsappTexts()->last()));
@@ -509,7 +511,7 @@ class QueuedNoticesTest extends TestCase
         unset($job->notice);
         $payload['data']['command'] = serialize($job);
         DB::table('jobs')->where('id', $row->id)->update(['payload' => json_encode($payload)]);
-        app(AuditLogger::class)->log($env, 'copy_sent', 'Bia recebeu o documento concluído por WhatsApp', $r = $env->recipients->first());
+        app(AuditLogger::class)->log($env, 'copy_sent', 'Caio recebeu o documento concluído por WhatsApp', $r = $env->recipients->firstWhere('name', 'Caio'));
         $this->number('WORKING');
         $this->travel(2)->hours();
         $this->work();

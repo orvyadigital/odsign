@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Mail\EnvelopeNotification;
+use App\Models\ActivityLog;
 use App\Models\ApiToken;
 use App\Models\EmailCode;
 use App\Models\User;
@@ -14,6 +15,8 @@ use App\Services\Pdf\PdfService;
 use App\Services\Pdf\TooManyPages;
 use App\Services\Verification\EmailCodes;
 use App\Services\Verification\VerificationCodes;
+use App\Support\RecentPassword;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -37,6 +40,58 @@ class SecurityHardeningTest extends TestCase
 
         $this->travel(16)->minutes();
         $this->withSession([AccessConfirmation::SESSION => time() - 16 * 60])->post(route('settings.tokens.store'), ['name' => 'Outro'])->assertStatus(423);
+    }
+
+    /** Criar e mudar usuários e webhooks também abrem a conta a outra pessoa. */
+    public function test_users_and_webhooks_ask_who_is_there(): void
+    {
+        config(['auth.confirm_minutes' => 15]);
+        $admin = User::factory()->create(['role' => 'admin', 'phone_verified_at' => now()]);
+        $other = User::factory()->create(['account_id' => $admin->account_id]);
+        $this->actingAs($admin);
+        $this->post(route('settings.users.store'), ['name' => 'Intruso', 'email' => 'intruso@teste.test', 'role' => 'admin'])->assertStatus(423);
+        $this->put(route('settings.users.update', $other), ['role' => 'admin'])->assertStatus(423);
+        $this->post(route('settings.users.password-link', $other))->assertStatus(423);
+        $this->delete(route('settings.users.destroy', $other))->assertStatus(423);
+        $this->assertSame(2, User::where('account_id', $admin->account_id)->count());
+    }
+
+    /** O celular recebe o código das duas etapas: passá-lo a outro número pede o código, e não só a senha. */
+    public function test_changing_the_phone_asks_for_the_second_factor(): void
+    {
+        config(['auth.confirm_minutes' => 15]);
+        $user = User::factory()->create(['phone' => '5511999990000', 'phone_verified_at' => now()]);
+        $this->actingAs($user)->post(route('phone.send'), ['phone' => '(11) 98888-0000'])->assertSessionHasErrors('current_password');
+        $user->forceFill(['two_factor_method' => TwoFactor::WHATSAPP, 'two_factor_confirmed_at' => now()])->save();
+        $this->post(route('phone.send'), ['phone' => '(11) 98888-0000', 'current_password' => 'password'])->assertStatus(423)->assertJsonPath('confirm.method', TwoFactor::WHATSAPP);
+    }
+
+    /** Os erros da senha atual somam de todas as telas que a pedem. */
+    public function test_wrong_current_passwords_stop_across_the_screens(): void
+    {
+        config(['auth.confirm_minutes' => 15]);
+        $user = User::factory()->create(['password' => 'senha-certa', 'phone_verified_at' => now()]);
+        $this->actingAs($user);
+        $change = fn (string $current) => $this->from(route('settings.security'))->put(route('settings.password.update'), ['current_password' => $current, 'password' => 'outra-senha', 'password_confirmation' => 'outra-senha']);
+        for ($i = 0; $i < RecentPassword::MAX_ATTEMPTS; $i++) {
+            $change('errada')->assertSessionHasErrors(['current_password' => 'Senha atual incorreta.']);
+        }
+        $change('senha-certa')->assertSessionHasErrors('current_password');
+        $this->postJson(route('access.confirm'), ['current_password' => 'senha-certa'])->assertUnprocessable();
+        $this->assertTrue(Hash::check('senha-certa', $user->fresh()->password));
+        $this->travel(11)->minutes();
+        $change('senha-certa')->assertSessionHasNoErrors();
+    }
+
+    /** "Acessar como" não é entrada do cliente: quem nunca entrou continua convidado. */
+    public function test_impersonating_does_not_count_as_the_clients_access(): void
+    {
+        $admin = User::factory()->superadmin()->create();
+        $client = User::factory()->create(['last_login_at' => null, 'phone_verified_at' => now()]);
+        $this->actingAs($admin)->post(route('superadmin.impersonate', $client))->assertRedirect(route('home'));
+        $this->assertNull($client->fresh()->last_login_at);
+        $this->assertSame(0, ActivityLog::where('action', 'login')->count());
+        $this->assertSame(1, ActivityLog::where('action', 'impersonate_start')->count());
     }
 
     public function test_who_has_no_password_confirms_with_a_code_by_email(): void

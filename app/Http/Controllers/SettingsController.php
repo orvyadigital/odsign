@@ -194,9 +194,7 @@ class SettingsController extends Controller
             'email' => ['required', 'email:filter', 'max:190', Rule::unique('users')->ignore($u->id)],
             'current_password' => ['required', 'string'],
         ], ['current_password.required' => 'Confirme com a sua senha atual.']);
-        if (! auth()->guard()->getProvider()->validateCredentials($u, ['password' => $data['current_password']])) {
-            throw ValidationException::withMessages(['current_password' => 'Senha atual incorreta.']);
-        }
+        RecentPassword::check($u, $data['current_password']);
         $request->session()->put(RecentPassword::KEY, time());
         if (Notifier::sameEmail($data['email'], $u->email)) {
             throw ValidationException::withMessages(['email' => 'Este já é o seu e-mail de login.']);
@@ -249,9 +247,10 @@ class SettingsController extends Controller
     {
         abort_if($request->session()->has('impersonator_id'), 403, 'A senha é da própria pessoa: não pode ser alterada no "acessar como".');
         $data = $request->validate([
-            'current_password' => ['bail', 'required', 'string', 'current_password'],
+            'current_password' => ['required', 'string'],
             'password' => ['required', 'confirmed', Password::defaults()],
-        ], ['current_password.current_password' => 'Senha atual incorreta.']);
+        ]);
+        RecentPassword::check($request->user(), $data['current_password']);
         $request->user()->update(['password' => $data['password']]);
         $sessions->endOthers($request, $request->user());
         SecurityNotices::passwordChanged($request->user());

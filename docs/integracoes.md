@@ -66,7 +66,7 @@ O modal "Alterar versão" mostra a situação do código pelo `git fetch` com o 
 
 ## WhatsApp (Cloud API da Meta ou QR Code)
 - **Exclusivo do Superadmin**: um único WhatsApp da plataforma para todas as contas (ninguém conecta o próprio), pela Cloud API da Meta ou por um número comum no WAHA, um por vez. Credenciais e método em **Superadmin › WhatsApp › Conexão**; o resto (números, modelos, texto e modelo de cada ação, envios com falha) nas outras abas.
-- Ações: confirmação do celular (obrigatória antes de liberar o app, quando ligada), recuperação de senha e verificação em duas etapas por código, código do signatário (em envelopes antigos, código para abrir o documento), convite com link pessoal (também no reenvio e na correção), lembrete (também o de expira em breve), concluído para quem não tem e-mail e, só na Cloud API, a Assinatura pelo WhatsApp.
+- Ações: confirmação do celular (obrigatória antes de liberar o app, quando ligada), recuperação de senha e verificação em duas etapas por código, código do signatário (em envelopes antigos, código para abrir o documento), convite com link pessoal (também no reenvio e na correção), lembrete (também o de expira em breve), concluído para quem só recebe a cópia, sem e-mail, e, só na Cloud API, a Assinatura pelo WhatsApp.
 - Webhook `GET/POST /webhooks/whatsapp` (verificação `hub.challenge` e assinatura `X-Hub-Signature-256` com o segredo do app); `whatsapp:sync` de hora em hora.
 - Cota mensal por plano (`max_whatsapp_month`: 0 = não incluído, vazio = ilimitado) e limite personalizado por conta.
 - Detalhes, plano, passo a passo na Meta, regras e diagnóstico da conexão real: [integracoes/whatsapp.md](integracoes/whatsapp.md).

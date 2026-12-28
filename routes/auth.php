@@ -40,7 +40,7 @@ Route::middleware('guest')->group(function () {
     Route::get('/esqueci-senha/codigo', [PasswordController::class, 'codeForm'])->name('password.code');
     Route::post('/esqueci-senha/codigo', [PasswordController::class, 'verifyCode'])->middleware('throttle:10,1')->name('password.code.verify');
     Route::get('/redefinir-senha/{token}', [PasswordController::class, 'resetForm'])->name('password.reset');
-    Route::post('/redefinir-senha', [PasswordController::class, 'reset'])->name('password.update');
+    Route::post('/redefinir-senha', [PasswordController::class, 'reset'])->middleware('throttle:20,1')->name('password.update');
     // Continuar com o Google (App\Services\Auth\GoogleLogin): ida e volta pelo Google e, numa conta já usada, a
     // confirmação única do vínculo com a senha atual ou o código por SMS.
     Route::get('/google', [GoogleController::class, 'redirect'])->middleware('throttle:60,1')->name('google.redirect');

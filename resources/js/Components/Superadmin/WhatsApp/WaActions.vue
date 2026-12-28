@@ -130,6 +130,6 @@ const suggestions = computed(() => props.actions.filter((a) => a.suggested && a.
                 </tbody>
             </table>
         </UiDataTable>
-        <p class="text-xs text-on-surface-variant">Convite, lembrete, documento concluído e o código do signatário contam na cota mensal de WhatsApp do plano de cada conta; vão só para destinatários com a forma de envio WhatsApp (o documento concluído, só para quem não tem e-mail). Recusa, anulação, expiração e avisos ao remetente vão só por e-mail. Confirmação do celular e recuperação de senha não contam na cota.</p>
+        <p class="text-xs text-on-surface-variant">Convite, lembrete, documento concluído e o código do signatário contam na cota mensal de WhatsApp do plano de cada conta; vão só para destinatários com a forma de envio WhatsApp (o documento concluído, só para quem recebe a cópia, sem e-mail). Recusa, anulação, expiração e avisos ao remetente vão só por e-mail. Confirmação do celular e recuperação de senha não contam na cota.</p>
     </div>
 </template>

@@ -784,7 +784,7 @@ class Recipient extends Model
      *
      * Vale até o prazo do envelope (sem prazo, enquanto ele estiver em curso) ou, depois de concluído, até $until. O novo
      * link substitui o anterior; reenvio, lembrete e correção usam repeatToken(), que não troca o do convite. $keepCurrent
-     * (na conclusão do envelope): o link atual continua valendo até a própria validade, para quem acabou de assinar seguir
+     * (na conclusão do envelope): o link atual continua valendo ao menos até $until, para quem acabou de assinar seguir
      * na mesma página até ver o documento concluído, enquanto o novo vai no e-mail com a via assinada.
      */
     public function issueToken(?CarbonInterface $until = null, bool $keepCurrent = false): string
@@ -796,7 +796,7 @@ class Recipient extends Model
         $keep = $keepCurrent && $this->token_hash;
         $this->forceFill([
             'previous_token_hash' => $keep ? $this->token_hash : null,
-            'previous_token_expires_at' => $keep ? ($this->token_expires_at?->isFuture() ? $this->token_expires_at : $until) : null,
+            'previous_token_expires_at' => $keep ? ($this->token_expires_at && (! $until || $this->token_expires_at->gt($until)) ? $this->token_expires_at : $until) : null,
             'token_hash' => $hash,
             'token_expires_at' => $until ?? $this->envelope?->deadline(),
         ])->save();

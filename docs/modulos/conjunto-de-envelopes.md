@@ -44,7 +44,7 @@ No código, os envelopes do mesmo envio são o **conjunto** (`EnvelopeSet`); nas
 - **Correção:** é por envelope. O que ela deixar diferente dos outros (outra forma de autenticação, por exemplo) é assinado sozinho, depois. Se a
   pessoa muda (também só o nome), ela sai do conjunto naquele envelope e recebe o próprio convite. O link que ela já tinha segue abrindo os outros.
 - **Avisos** (`SetNotices::together`): o que acontece com vários envelopes numa ação só sai num aviso por pessoa, com um só
-  botão. O de conclusão espera o último documento, até 24 horas (`CompletionService::SET_WAIT_HOURS`); depois, sai com os prontos.
+  botão. O de conclusão (pelo WhatsApp, só a quem recebe apenas a cópia, 28/12/2026) espera o último documento, até 24 horas (`CompletionService::SET_WAIT_HOURS`); depois, sai com os prontos.
   Lembretes, expiração e anulação seguem a mesma regra. Reenviar e Lembrar, em um deles, valem pelos que a pessoa ainda não assinou.
 - **Links:** o convite é um só e é o link de um dos envelopes. Excluído esse envelope, ou trocada ou retirada a pessoa nele, os links que
   ela recebeu passam a abrir os que ficaram (`EnvelopeSets::handOver`, tabela `envelope_set_links`, só com o hash), e o convite que ainda

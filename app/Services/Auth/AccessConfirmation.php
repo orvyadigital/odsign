@@ -4,6 +4,7 @@ namespace App\Services\Auth;
 
 use App\Models\User;
 use App\Services\Verification\EmailCodes;
+use App\Support\RecentPassword;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
@@ -20,8 +21,6 @@ class AccessConfirmation
     public const SESSION = 'auth.access_confirmed_at';
 
     public const PURPOSE = 'access';
-
-    protected const MAX_ATTEMPTS = 5;
 
     public function __construct(protected TwoFactor $twoFactor, protected EmailCodes $emails) {}
 
@@ -90,24 +89,27 @@ class AccessConfirmation
 
     protected function withoutTwoFactor(User $user, ?string $password, ?string $code): void
     {
-        $field = (string) $code !== '' ? 'code' : 'current_password';
-        $key = 'access-confirmation:'.$user->id;
-        if (RateLimiter::tooManyAttempts($key, self::MAX_ATTEMPTS)) {
+        if ((string) $code === '') {
+            if ((string) $password === '') {
+                throw ValidationException::withMessages(['current_password' => 'Digite a sua senha.']);
+            }
+            RecentPassword::check($user, (string) $password, wrong: 'Senha incorreta.');
+
+            return;
+        }
+        $key = RecentPassword::attemptsKey($user);
+        if (RateLimiter::tooManyAttempts($key, RecentPassword::MAX_ATTEMPTS)) {
             $minutes = max(1, (int) ceil(RateLimiter::availableIn($key) / 60));
-            throw ValidationException::withMessages([$field => "Muitas tentativas. Tente de novo em {$minutes} min."]);
+            throw ValidationException::withMessages(['code' => "Muitas tentativas. Tente de novo em {$minutes} min."]);
         }
         try {
-            if ($field === 'code') {
-                $row = $this->emails->verify(self::PURPOSE, $user, (string) $code);
-                if (mb_strtolower((string) $row->getAttribute('email')) !== mb_strtolower((string) $user->email)) {
-                    throw new RuntimeException('O e-mail mudou depois do envio. Peça um novo código.');
-                }
-            } elseif ((string) $password === '' || ! auth()->guard('web')->getProvider()->validateCredentials($user, ['password' => $password])) {
-                throw new RuntimeException((string) $password === '' ? 'Digite a sua senha.' : 'Senha incorreta.');
+            $row = $this->emails->verify(self::PURPOSE, $user, (string) $code);
+            if (mb_strtolower((string) $row->getAttribute('email')) !== mb_strtolower((string) $user->email)) {
+                throw new RuntimeException('O e-mail mudou depois do envio. Peça um novo código.');
             }
         } catch (RuntimeException $e) {
-            RateLimiter::hit($key, 600);
-            throw ValidationException::withMessages([$field => $e->getMessage()]);
+            RateLimiter::hit($key, RecentPassword::DECAY);
+            throw ValidationException::withMessages(['code' => $e->getMessage()]);
         }
         RateLimiter::clear($key);
     }
