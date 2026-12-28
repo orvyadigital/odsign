@@ -60,7 +60,7 @@ assinatura,eletrônica,digital,documento,contrato,PDF,assinar,trilha,WhatsApp,ce
 
 ## Novidades desta versão (4.000)
 
-Versão 1.8.0 (enviada em 28/12/2026):
+Versão 1.8.0 (build 249, enviada para a revisão em 28/12/2026):
 
 • Links curtos: encurte um endereço com o ods.li, copie, compartilhe, troque o destino e exclua, no menu do app
 • Um PDF assinado para cada documento: envie vários documentos de uma vez, com um só convite e uma só assinatura por pessoa
