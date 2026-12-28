@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\RelayWhatsAppAccountEvent;
 use App\Models\Account;
 use App\Models\AuditEvent;
 use App\Models\Envelope;
@@ -28,10 +29,12 @@ use App\Services\WhatsApp\WhatsAppCodes;
 use App\Services\WhatsApp\WhatsAppService;
 use App\Support\Phone;
 use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 /**
@@ -766,6 +769,55 @@ class WhatsAppIntegrationTest extends TestCase
         $this->actingAs($sa)->post(route('superadmin.whatsapp.actions.test', 'signing_invite'), ['phone' => '(11) 98765-4321'])
             ->assertSessionHasErrors(['phone' => 'O modelo "odsign_convite" ainda não está aprovado pela Meta (Em análise).']);
         Http::assertNothingSent();
+    }
+
+    public function test_events_from_other_accounts_are_not_handled_here_and_only_account_events_are_relayed(): void
+    {
+        $this->whatsappReady();
+        config(['services.whatsapp_relay.url' => 'https://orvya.exemplo.com.br/webhooks/whatsapp']);
+        Queue::fake();
+        $event = fn (string $account, string $field, array $value) => ['id' => $account, 'changes' => [['field' => $field, 'value' => $value]]];
+        $body = fn (array ...$entries) => json_encode(['object' => 'whatsapp_business_account', 'entry' => $entries]);
+        $rejected = ['event' => 'REJECTED', 'message_template_id' => 9002, 'message_template_name' => 'odsign_convite', 'message_template_language' => 'pt-BR'];
+        $foreign = $event('999', 'message_template_status_update', $rejected);
+
+        // De outra conta: o nosso modelo de mesmo nome não muda, e o corpo segue inteiro, com a assinatura original.
+        $this->signedPost($raw = $body($foreign))->assertOk();
+        $this->assertSame('APPROVED', WhatsappTemplate::where('name', 'odsign_convite')->first()->status);
+        Queue::assertPushed(RelayWhatsAppAccountEvent::class, fn ($job) => $job->body === $raw && $job->signature === 'sha256='.hash_hmac('sha256', $raw, self::SECRET));
+        // A desconexão feita no celular traz o portfólio em entry.id e a conta em waba_info.
+        $this->signedPost($body($event('555', 'account_update', ['event' => 'PARTNER_REMOVED', 'waba_info' => ['waba_id' => '999']])))->assertOk();
+        Queue::assertPushed(RelayWhatsAppAccountEvent::class, 2);
+
+        // Mensagem de outra conta, evento nosso e corpo misturado: nada sai.
+        $message = ['messages' => [['id' => 'wamid.X', 'from' => '5511911112222', 'timestamp' => '1800000000', 'type' => 'text', 'text' => ['body' => 'oi']]]];
+        $this->signedPost($body($event('999', 'messages', $message)))->assertOk();
+        $this->signedPost($body($event('555', 'account_update', ['event' => 'VERIFIED_ACCOUNT', 'waba_info' => ['waba_id' => '111']])))->assertOk();
+        $this->signedPost($body($foreign, $event('111', 'message_template_quality_update', ['message_template_id' => 9002, 'new_quality_score' => 'GREEN'])))->assertOk();
+        Queue::assertPushed(RelayWhatsAppAccountEvent::class, 2);
+
+        // Verificação da empresa e limite de envio são do portfólio, sem dizer a conta: ficam aqui e pedem nova leitura.
+        $this->signedPost($body($event('555', 'account_update', ['event' => 'BUSINESS_VERIFICATION_STATUS_UPDATE'])))->assertOk();
+        $this->signedPost($body($event('555', 'business_capability_update', ['max_daily_conversations_per_business' => 'TIER_2K'])))->assertOk();
+        Queue::assertPushed(RelayWhatsAppAccountEvent::class, 2);
+        $events = json_decode((string) Setting::get('whatsapp.snapshot'), true)['events'];
+        $this->assertSame('BUSINESS_VERIFICATION_STATUS_UPDATE', $events['account_update']['value']['event']);
+        $this->assertArrayHasKey('business_capability_update', $events);
+
+        // Sem o endereço, o repasse fica desligado.
+        config(['services.whatsapp_relay.url' => null]);
+        $this->signedPost($body($foreign))->assertOk();
+        Queue::assertPushed(RelayWhatsAppAccountEvent::class, 2);
+    }
+
+    public function test_relay_sends_the_original_body_and_signature(): void
+    {
+        config(['services.whatsapp_relay.url' => 'https://orvya.exemplo.com.br/webhooks/whatsapp']);
+        Http::fake(['orvya.exemplo.com.br/*' => Http::sequence()->push(['received' => true])->push([], 503)]);
+        (new RelayWhatsAppAccountEvent('{"object":"x"}', 'sha256=abc'))->handle();
+        Http::assertSent(fn (HttpRequest $r) => $r->body() === '{"object":"x"}' && $r->hasHeader('X-Hub-Signature-256', 'sha256=abc'));
+        $this->expectException(RequestException::class);
+        (new RelayWhatsAppAccountEvent('{"object":"x"}', 'sha256=abc'))->handle();
     }
 
     public function test_webhook_refuses_everything_without_the_app_secret_and_reprocessing_is_idempotent(): void

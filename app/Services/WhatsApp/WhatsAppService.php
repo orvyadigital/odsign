@@ -2,6 +2,7 @@
 
 namespace App\Services\WhatsApp;
 
+use App\Jobs\RelayWhatsAppAccountEvent;
 use App\Jobs\SendWhatsAppMessage;
 use App\Jobs\SendWhatsAppQrMessage;
 use App\Models\Account;
@@ -55,6 +56,9 @@ class WhatsAppService
 
     /** @var array<string, WhatsappAction|null> */
     protected array $actions = [];
+
+    /** ID da conta do ODSign na Meta (ownAccount). */
+    protected ?string $ownAccount = null;
 
     /** @return array<string, mixed> credenciais em uso (painel ativo > .env) */
     public function credentials(): array
@@ -1088,6 +1092,10 @@ class WhatsAppService
         foreach ($payload['entry'] ?? [] as $entry) {
             foreach ($entry['changes'] ?? [] as $change) {
                 $value = is_array($change['value'] ?? null) ? $change['value'] : [];
+                // Conta de outro sistema no mesmo aplicativo da Meta: nada dela é lido nem guardado aqui (relay).
+                if ($this->foreign($entry, $change['field'] ?? null, $value)) {
+                    continue;
+                }
                 match ($change['field'] ?? null) {
                     'messages' => $this->messages($value),
                     'message_template_status_update' => $this->templateStatus($value),
@@ -1099,6 +1107,54 @@ class WhatsAppService
                 };
             }
         }
+    }
+
+    /** Avisos sobre a conta e os modelos: os únicos que a Meta só manda ao endereço geral do aplicativo, e sem conversa. */
+    protected const ACCOUNT_FIELDS = ['account_update', 'account_review_update', 'account_alerts', 'message_template_status_update', 'message_template_quality_update', 'template_category_update'];
+
+    /**
+     * Repassa ao Orvya o aviso sobre a conta de um escritório de lá (RelayWhatsAppAccountEvent). A assinatura cobre o corpo
+     * inteiro, então ele vai como chegou ou não vai: um item da conta do ODSign, ou qualquer mensagem, segura tudo aqui.
+     */
+    public function relay(array $payload, string $body, string $signature): void
+    {
+        if (! config('services.whatsapp_relay.url') || ($payload['object'] ?? null) !== 'whatsapp_business_account') {
+            return;
+        }
+        $found = false;
+        foreach ($payload['entry'] ?? [] as $entry) {
+            foreach ($entry['changes'] ?? [] as $change) {
+                $value = is_array($change['value'] ?? null) ? $change['value'] : [];
+                if (! in_array($change['field'] ?? null, self::ACCOUNT_FIELDS, true) || ! $this->foreign($entry, $change['field'] ?? null, $value)) {
+                    return;
+                }
+                $found = true;
+            }
+        }
+        if ($found) {
+            RelayWhatsAppAccountEvent::dispatch($body, $signature);
+        }
+    }
+
+    /**
+     * O item é de uma conta que não é a do ODSign? Sem saber qual é a nossa, ou de quem ele é, vale como nosso. O limite de
+     * envio e a verificação da empresa são do portfólio e podem vir com o ID dele: também ficam aqui, e só pedem nova leitura.
+     */
+    protected function foreign(array $entry, ?string $field, array $value): bool
+    {
+        if ($field === 'business_capability_update' || ($value['event'] ?? null) === 'BUSINESS_VERIFICATION_STATUS_UPDATE') {
+            return false;
+        }
+        $own = $this->ownAccount();
+        $account = $value['waba_info']['waba_id'] ?? $entry['id'] ?? null;
+
+        return $own !== '' && is_scalar($account) && (string) $account !== '' && (string) $account !== $own;
+    }
+
+    /** ID da nossa conta, também com o número do QR Code em uso (a integração da Cloud API fica salva e desligada). */
+    protected function ownAccount(): string
+    {
+        return $this->ownAccount ??= (string) ((Integration::where('type', 'whatsapp')->first()?->credentials['waba_id'] ?? null) ?: ($this->credentials()['waba_id'] ?? ''));
     }
 
     /**

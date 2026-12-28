@@ -34,6 +34,7 @@ class WhatsAppWebhookController extends Controller
         $payload = is_array($payload) ? $payload : [];
         try {
             $whatsapp->handleWebhook($payload);
+            $whatsapp->relay($payload, $body, (string) $request->header('X-Hub-Signature-256'));
         } catch (\Throwable $e) {
             // A Meta reenvia o que não recebe 200; um evento com problema não pode travar os seguintes.
             Log::error('Falha ao processar webhook do WhatsApp', ['error' => $e->getMessage()]);

@@ -51,6 +51,12 @@ return [
         'api_version' => env('WHATSAPP_API_VERSION', 'v27.0'),
     ],
 
+    // Orvya: recebe os avisos da Meta sobre contas do WhatsApp que não são a do ODSign (o aplicativo é o mesmo). Vazio,
+    // nada é repassado (WhatsAppService::relay).
+    'whatsapp_relay' => [
+        'url' => env('WHATSAPP_RELAY_URL'),
+    ],
+
     // SMS da plataforma (SMS Mais). long_sms: a conta tem SMS longo contratado (sem ele, até 160 caracteres).
     'smsmais' => [
         'token' => env('SMSMAIS_TOKEN'),
