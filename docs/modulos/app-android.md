@@ -14,7 +14,7 @@ Comandos: [`android/README.md`](../../android/README.md).
 - Telas (16/12/2026): a entrada (boas-vindas na tela inteira com as opções num painel embutido embaixo, Entrar, Criar
   conta em três etapas, senha nova, duas etapas e a senha que liga o Google), Início (boas-vindas, o uso do mês do
   administrador, a área de envio, Visão geral, Acesso rápido com Todos os envelopes e Aguardando você com **Assinar**),
-  Aceite via WhatsApp, Modelos (Usar modelo), Contatos, Relatórios e Plano e cobrança no site
+  Aceite via WhatsApp, Modelos (Usar modelo), Contatos, Links curtos, Relatórios e Plano e cobrança no site
   (`app-menu-e-configuracoes.md`), Envelopes (a situação escolhida na gaveta, busca,
   páginas sob demanda), Envelope (situação, a ação principal no topo, Assinar na página segura, documentos com prévia,
   destinatários com forma de envio, autenticação e cada etapa, mensagem, documentos assinados, provas, e no menu ⋮
@@ -38,7 +38,7 @@ mesmo `AppModel`, e o mesmo núcleo:
 
 - **Tema** (`ui/theme/Theme.kt`): `OdsColors` com os papéis de `palette.css` (claro e escuro, pelo tema do aparelho),
   lidos nas telas por `Ods.colors`; o `ColorScheme` do material3 é montado com os mesmos papéis (o `primary` do esquema é
-  o de texto e traço, o `--accent-600`; os fundos cheios no ultramar vêm dos componentes do ODSign). Google Sans Flex na
+  o de texto e traço, o `--accent-600`; os fundos cheios no ultramar vêm dos componentes do ODSign). Inter na
   escala do M3 em `sp` e as formas de 4, 8, 12, 16 e 28. `Brand` guarda só as cores do topo do site para as boas-vindas.
 - **Estrutura** (`ui/shell/Workspace.kt`): a gaveta própria `PushDrawer` (card, até 320 dp ou 85% da tela, de ponta a
   ponta; a página desliza junto e escurece, o arrasto na página abre e o na gaveta ou no fundo fecha, e a escolha só
@@ -69,7 +69,7 @@ mesmo `AppModel`, e o mesmo núcleo:
 | iPhone | Android | Por quê |
 |---|---|---|
 | SwiftUI, a gaveta própria que empurra a página, SF Symbols | Compose com a `PushDrawer` própria, que também empurra a página, Material Symbols | O mesmo layout do web, cada um no padrão da plataforma (16/12/2026) |
-| SF Pro com o Dynamic Type | Google Sans Flex (a TTF oficial; a web usa a Inter desde 28/12/2026), em `sp`, na escala do M3 | `sp` segue o tamanho de fonte escolhido no Android |
+| SF Pro com o Dynamic Type | Inter (a TTF oficial, a mesma família da web, desde 28/12/2026), em `sp`, na escala do M3 | `sp` segue o tamanho de fonte escolhido no Android |
 | Login, cadastro e senha nas telas do app; Google pelo OAuth com PKCE no ASWebAuthenticationSession e a Apple (regra 4.8 da App Store) | As mesmas telas, com e-mail e senha ou **Continuar com o Google** pelo Credential Manager, sem a Apple nem o código por SMS (decisões de 30/11/2026) | O Credential Manager mostra a conta Google do aparelho, sem navegador; a Play Store não pede um login equivalente ao do Google |
 | Keychain | Token cifrado com AES-GCM por uma chave do Android Keystore, sem backup (`allowBackup=false`) | O token é deste aparelho |
 | Face ID / Touch ID / código | BiometricPrompt: biometria ou o bloqueio de tela | "Bloquear com a biometria" |
@@ -166,7 +166,7 @@ documento que chegarem ao app seguem para o navegador, dito por nome no pedido (
 | `app/src/main/kotlin/.../app` | `AppModel` (sessão, a página da gaveta e a pilha de telas, links, push, bloqueio; o `GoogleSignIn` em interface), `MainActivity` (intents: App Links, Compartilhar/Abrir com, toque no push, biometria), `ODSignApplication`, `AndroidServices` (Keystore, preferências, plataforma, Credential Manager do Google), `push/PushService`, `auth/AuthModel` (estado da entrada, sem nada do Android), `PrepareModel` (o envelope em montagem). |
 | `.../app/design` | `Icon` e `IconCatalog` (gerado) e `System` (guia do navegador, arquivos, compartilhar, PDF, avaliação). |
 | `.../app/ui` | A camada de telas de 16/12/2026: `theme`, `components`, `shell` (gaveta, cabeçalho e a barra de foco), `root` (abertura, acesso suspenso, bloqueio, prévia do PDF), `auth`, `home`, `envelopes`, `send`, `notifications`, `search` e `settings`. |
-| `app/src/main/res` | Vetores dos ícones (Material Symbols) e da marca (gerados), ícone adaptativo com o monocromático, Google Sans Flex (OFL) e o tema. |
+| `app/src/main/res` | Vetores dos ícones (Material Symbols) e da marca (gerados), ícone adaptativo com o monocromático, Inter (OFL) e o tema. |
 | `app/src/test` | `AppModelTest` (sessão, login com senha e com o Google falso, confirmação da senha, cadastro, senha nova, links, gaveta e pilha de telas, arquivo recebido, bloqueio) e `ScreensTest` (Robolectric + Roborazzi: percorre o app com os dados de exemplo pela gaveta e pelo cabeçalho, no claro e no escuro, e grava a imagem de cada tela). |
 | `metadata/` | Página da Play Store, segurança dos dados, classificação e notas para a revisão. |
 
@@ -240,7 +240,7 @@ assinatura de apps da Play e o da chave de upload, e o Google Cloud tem um clien
 
 App do Android (`android/`, desde 30/11/2026; técnica aqui, comandos em `android/README.md`): Kotlin + Compose, Android
 9+, só celular, retrato, claro e escuro, mesmas telas e regras do iPhone, no layout do app web com a gaveta lateral no
-estilo do app do Claude desde 16/12/2026 (1.4.0; os papéis de `palette.css`, Google Sans Flex, Material Symbols do gerador do app web); login, cadastro e senha nova nas telas do app, com o Google pelo
+estilo do app do Claude desde 16/12/2026 (1.4.0; os papéis de `palette.css`, Inter desde 28/12/2026, Material Symbols do gerador do app web); login, cadastro e senha nova nas telas do app, com o Google pelo
 Credential Manager (cliente Web no Superadmin e cliente Android com o SHA-1 no Google Cloud), com Plano e cobrança só como a página do site; núcleo `android/core` espelho do `ODSignCore`, com as mesmas fixtures;
 tudo compila, testa e assina no Linux (`android/scripts/docker-gradle.sh`) e, desde 16/12/2026, também no GitHub
 Actions (`android.yml`: testes a cada push e, no disparo manual, AAB assinado enviado ao Play); chave de upload em

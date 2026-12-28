@@ -65,6 +65,12 @@ public extension SampleData {
         ]
     }
 
+    static let shortLinks = [
+        ShortLink(id: 3, link: "https://ods.li/catalogo-aurora", label: "ods.li/catalogo-aurora", url: "https://www.estudioaurora.com.br/catalogo-2027.pdf", custom: true, manages: true, canEdit: true),
+        ShortLink(id: 2, link: "https://ods.li/tcynw7q", label: "ods.li/tcynw7q", url: "https://www.estudioaurora.com.br/projetos/residencial-vila-nova?origem=proposta", manages: true),
+        ShortLink(id: 1, link: "https://ods.li/k4mzp9d", label: "ods.li/k4mzp9d", url: "https://www.estudioaurora.com.br/contato"),
+    ]
+
     static let contacts = [
         Contact(id: 1, name: "Ana Souza", email: "ana.souza@grupovertice.com.br", phone: "5511987654300", taxId: nil, company: "Grupo Vértice"),
         Contact(id: 2, name: "Bruno Lima", email: "bruno@grupovertice.com.br", phone: nil, taxId: "123.456.789-09", company: "Grupo Vértice"),

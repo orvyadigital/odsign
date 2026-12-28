@@ -24,6 +24,7 @@ public enum SampleData {
             contacts: FeatureState(available: true),
             reports: FeatureState(available: true),
             folders: FeatureState(available: true),
+            shortLinks: FeatureState(available: true),
             whatsappSigning: FeatureState(available: true, code: nil, reason: nil)
         ),
         signRoles: [
@@ -39,6 +40,7 @@ public enum SampleData {
         contacts: FeatureState(available: true),
         reports: FeatureState(available: true),
         folders: FeatureState(available: true),
+        shortLinks: FeatureState(available: true),
         whatsappSigning: FeatureState(available: true, code: nil, reason: nil),
         aiRecipients: FeatureState(available: true)
     )

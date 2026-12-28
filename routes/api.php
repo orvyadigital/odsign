@@ -132,6 +132,13 @@ Route::prefix('app')->name('mobile.')->middleware(EnsureAppVersion::class)->grou
         Route::put('/contacts/{contact}', [Mobile\ContactController::class, 'update'])->name('contacts.update');
         Route::delete('/contacts/{contact}', [Mobile\ContactController::class, 'destroy'])->name('contacts.destroy');
         Route::get('/reports', Mobile\ReportController::class)->name('reports');
+        // Links curtos (28/12/2026), com os mesmos limites por minuto da página do site.
+        Route::get('/links', [Mobile\ShortUrlController::class, 'index'])->name('links.index');
+        Route::get('/links/standing', [Mobile\ShortUrlController::class, 'standing'])->name('links.standing');
+        Route::get('/links/ending', [Mobile\ShortUrlController::class, 'ending'])->middleware('throttle:90,1')->name('links.ending');
+        Route::post('/links', [Mobile\ShortUrlController::class, 'store'])->middleware('throttle:20,1')->name('links.store');
+        Route::put('/links/{link}', [Mobile\ShortUrlController::class, 'update'])->middleware('throttle:20,1')->name('links.update');
+        Route::delete('/links/{link}', [Mobile\ShortUrlController::class, 'destroy'])->name('links.destroy');
     });
 });
 

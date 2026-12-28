@@ -134,7 +134,7 @@ final class ODSignUITests: XCTestCase {
         let app = launch()
         XCTAssertTrue(element(app, containing: "Boas-vindas, Carla").waitForExistence(timeout: 15))
         openDrawer(app)
-        for identifier in ["nav-send", "nav-home", "nav-envelopes", "nav-whatsapp", "nav-templates", "nav-contacts", "nav-reports", "nav-settings"] {
+        for identifier in ["nav-send", "nav-home", "nav-envelopes", "nav-whatsapp", "nav-templates", "nav-contacts", "nav-links", "nav-reports", "nav-settings"] {
             XCTAssertTrue(app.buttons[identifier].waitForExistence(timeout: 5), identifier)
         }
         XCTAssertFalse(element(app, containing: "Recentes").exists, "sem os Recentes")
@@ -220,6 +220,11 @@ final class ODSignUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Novo contato"].waitForExistence(timeout: 5))
         capture(app, "84-contato")
         app.navigationBars["Novo contato"].buttons["Cancelar"].tap()
+
+        openFromDrawer(app, "nav-links")
+        XCTAssertTrue(element(app, containing: "ods.li/catalogo-aurora").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["link-create"].exists)
+        capture(app, "86-links-curtos")
 
         openFromDrawer(app, "nav-reports")
         XCTAssertTrue(anyElement(app, "report-sent").waitForExistence(timeout: 5))

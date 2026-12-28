@@ -42,7 +42,7 @@ class MobileAppSettingsTest extends TestCase
 
         $me = $this->as($this->device($admin))->getJson('/api/app/me')->assertOk()->json('data');
         $this->assertSame(route('settings.plan'), $me['links']['plan']);
-        foreach (['templates', 'contacts', 'reports', 'folders', 'whatsapp_signing'] as $key) {
+        foreach (['templates', 'contacts', 'reports', 'folders', 'short_links', 'whatsapp_signing'] as $key) {
             $this->assertArrayHasKey('available', $me['features'][$key]);
             $this->assertArrayHasKey('locked', $me['features'][$key]);
         }

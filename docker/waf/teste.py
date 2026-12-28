@@ -341,12 +341,17 @@ def pedidos():
         yield 'link curto: novo destino', rotulo(u), js('PUT', '/links-curtos/12', {'url': u})
         yield 'link curto: pesquisa', rotulo(u), get('/links-curtos', busca=u[:100])
         yield 'link curto: pesquisa (Superadmin)', rotulo(u), get('/superadmin/links-curtos', busca=u[:100])
+        yield 'link curto pelo app: pesquisa', rotulo(u), get('/api/app/links', q=u[:100], page='1')
+    for u in ENDERECOS + ASPEROS:
+        yield 'link curto pelo app', rotulo(u), js('POST', '/api/app/links', {'url': u, 'ending': None}, **app)
+        yield 'link curto pelo app: novo destino', rotulo(u), js('PUT', '/api/app/links/12', {'url': u}, **app)
     for u in ASPEROS:
         yield 'link curto', rotulo(u), js('POST', '/links-curtos', {'url': u, 'ending': 'meu-final'})
         yield 'link curto: novo destino', rotulo(u), js('PUT', '/links-curtos/12', {'url': u})
     for final in ['loja-da-ana', 'Loja da Ana', "caneca d'água", 'promoção de Natal', 'select', 'env', 'sh', 'etc', '10%-off', 'ana & filhos']:
         yield 'link curto: final', final, js('POST', '/links-curtos', {'url': 'https://www.exemplo.com.br/', 'ending': final, 'price': 5})
         yield 'link curto: final livre', final, get('/links-curtos/final', ending=final)
+        yield 'link curto pelo app: final livre', final, get('/api/app/links/ending', ending=final)
     for caminho in ['/', f'/s/{T}', '/i/ABCD2345', '/p/parceiro-da-casa', '/v/aB3dE5fG7hJ', '/tcynw7q', '/loja-da-ana', '/sh', '/env', '/robots.txt', '/favicon.ico']:
         yield 'domínio curto', caminho, ('GET', caminho, {'Host': 'curto.exemplo.test'}, None)
         yield 'domínio curto', f'{caminho}, prévia do WhatsApp', ('GET', caminho, {'Host': 'curto.exemplo.test', 'User-Agent': 'WhatsApp/2.23.20.0', 'Accept': '*/*', 'Range': 'bytes=0-65535'}, None)
@@ -372,6 +377,8 @@ def ataques():
     yield 'arquivo do servidor na URL', get('/marca/logo', arquivo='../../../../etc/passwd')
     yield 'script na URL', get('/envelopes', situacao=x)
     yield 'pesquisa dos links curtos', get('/links-curtos', busca=q)
+    yield 'pesquisa dos links curtos pelo app', get('/api/app/links', q=q)
+    yield 'final do link curto pelo app', js('POST', '/api/app/links', {'url': 'https://www.exemplo.com.br/', 'ending': x})
     yield 'final do link curto', js('POST', '/links-curtos', {'url': 'https://www.exemplo.com.br/', 'ending': x})
     yield 'endereço encurtado fora da página dele', js('POST', '/contatos', {'name': 'Ana', 'url': x})
     yield 'navegador do link grátis do site', js('POST', '/api/public/site/links', {'url': 'https://www.exemplo.com.br/', 'browser': x}, **{'X-Site-Key': 'k' * 40})

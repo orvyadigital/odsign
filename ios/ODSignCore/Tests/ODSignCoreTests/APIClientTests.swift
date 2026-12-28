@@ -353,6 +353,16 @@ final class APIClientTests: XCTestCase {
         let gone = try await client.contacts(search: "zélia")
         XCTAssertTrue(gone.data.isEmpty)
 
+        let short = try await client.createShortLink(url: "www.exemplo.com.br ", ending: "Minha Loja")
+        XCTAssertEqual(short.data.label, "ods.li/minha-loja")
+        let retargeted = try await client.retargetShortLink(id: short.data.id, url: "https://www.exemplo.com.br/nova")
+        XCTAssertEqual(retargeted.data.url, "https://www.exemplo.com.br/nova")
+        let taken = try await client.shortLinkEnding("ocupado")
+        XCTAssertNotNil(taken.problem)
+        _ = try await client.deleteShortLink(id: short.data.id)
+        let left = try await client.shortLinks(search: "minha-loja")
+        XCTAssertTrue(left.data.isEmpty)
+
         let report = try await client.reports(days: 90)
         XCTAssertEqual(report.days, 90)
         XCTAssertEqual(report.totals.sent, report.series.reduce(0) { $0 + $1.sent })

@@ -27,6 +27,7 @@ use App\Support\Tenant;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\LoginHelpers;
+use Tests\Concerns\MakesShortLinks;
 use Tests\Concerns\TestPlans;
 use Tests\TestCase;
 
@@ -37,7 +38,7 @@ use Tests\TestCase;
  */
 class MobileAppFixturesTest extends TestCase
 {
-    use LoginHelpers, TestPlans;
+    use LoginHelpers, MakesShortLinks, TestPlans;
 
     protected array $written = [];
 
@@ -143,6 +144,22 @@ class MobileAppFixturesTest extends TestCase
         ], ['Accept' => 'application/json']);
         $set = $this->save('envelope-set', $created->assertCreated())['data']['set'];
         $this->assertSame(['Recursos Humanos', 'Vendas'], array_column($set['envelopes'], 'subject'));
+    }
+
+    /** Links curtos (28/12/2026): a lista, o que a conta ainda pode criar, o final digitado e o link novo. */
+    public function test_short_links(): void
+    {
+        $this->linksOn();
+        $user = User::factory()->create(['name' => 'Carla Dias']);
+        $user->account->update(['plan_id' => $this->testPlans()['Business']->id]);
+        $this->short($user, 'https://www.exemplo.com.br/catalogo', 'catalogo-de-verao');
+        [, $plain] = ApiToken::issue($user, 'App do celular (iPhone)', 'device');
+        $this->withToken($plain);
+        $created = $this->save('short-link-created', $this->postJson('/api/app/links', ['url' => 'www.exemplo.com.br/pagina?a=1'])->assertCreated())['data'];
+        $this->assertSame(['id', 'link', 'label', 'url', 'custom', 'by', 'created_at', 'situation', 'manages', 'can_edit'], array_keys($created));
+        $this->assertSame([$created['id'], true], [$this->save('short-links', $this->getJson('/api/app/links')->assertOk())['data'][0]['id'], $this->getJson('/api/app/links')->json('data.1.can_edit')]);
+        $this->save('short-links-standing', $this->getJson('/api/app/links/standing')->assertOk());
+        $this->save('short-link-ending', $this->getJson('/api/app/links/ending?ending=Loja%20da%20Ana')->assertOk()->assertJsonPath('data.ending', 'loja-da-ana'));
     }
 
     /** Relatórios de quem ainda não enviou nada: a taxa de conclusão e o tempo médio vêm nulos. */

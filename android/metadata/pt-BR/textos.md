@@ -32,6 +32,9 @@ ACOMPANHE EM TEMPO REAL
 • Quem já assinou, quem falta e o histórico completo de cada envelope
 • Reenvie o convite ou anule o envelope com um toque
 
+LINKS CURTOS
+• Encurte qualquer endereço com o ods.li, copie e compartilhe na hora
+
 ASSINE A SUA PARTE
 • Quando chega a sua vez, assine sem sair do app, pela página segura do ODSign
 
@@ -48,6 +51,13 @@ SEGURANÇA
 Já usa o ODSign? Entre com a sua conta. Se ainda não usa, crie a sua conta no próprio app.
 
 ## Notas da versão (500)
+
+Versão 1.7.0 (versão 11, enviada em 28/12/2026):
+
+• Links curtos: encurte um endereço com o ods.li, copie, compartilhe, troque o destino e exclua, no menu do app
+• Um PDF assinado para cada documento: envie vários documentos de uma vez, com um só convite e uma só assinatura por pessoa
+• Nova fonte em todas as telas
+• Melhorias e correções
 
 Versão 1.6.0 (versão 10, no Google Play desde 25/12/2026):
 

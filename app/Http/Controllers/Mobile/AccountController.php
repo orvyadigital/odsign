@@ -12,6 +12,7 @@ use App\Models\UserDevice;
 use App\Services\Ai\AiReadings;
 use App\Services\Billing\AccountUsage;
 use App\Services\Billing\UsageBilling;
+use App\Services\Links\ShortUrls;
 use App\Services\Mobile\MobileEnvelopes;
 use App\Services\Notifications\NotificationCenter;
 use App\Services\Notifications\PlatformAlerts;
@@ -86,6 +87,8 @@ class AccountController extends Controller
             'contacts' => $item('contacts'),
             'reports' => $item('reports', false),
             'folders' => $item('folders', false),
+            // Links curtos (28/12/2026): sem o domínio curto ou com a funcionalidade desligada, o item some, como no site.
+            'short_links' => ['available' => app(ShortUrls::class)->available($user), 'locked' => null],
             'whatsapp_signing' => [
                 'available' => feature('whatsapp_signing', $user) && $whatsapp['available'],
                 'locked' => $locked['whatsapp_signing'] ?? null,

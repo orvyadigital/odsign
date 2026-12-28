@@ -323,7 +323,7 @@ class ScreensTest {
         val app = launch()
         waitFor("Boas-vindas, Carla")
         openDrawer()
-        for (tag in listOf("nav-home", "nav-envelopes", "nav-whatsapp", "nav-plan", "nav-templates", "nav-contacts", "nav-reports", "nav-settings")) {
+        for (tag in listOf("nav-home", "nav-envelopes", "nav-whatsapp", "nav-plan", "nav-templates", "nav-contacts", "nav-links", "nav-reports", "nav-settings")) {
             compose.onNodeWithTag(tag).assertExists()
         }
         capture("21-gaveta-itens")

@@ -38,6 +38,21 @@ final class DecodingTests: XCTestCase {
         XCTAssertFalse(me.showsWhatsAppSigning, "não ativado na plataforma: o item some")
     }
 
+    func testShortLinks() throws {
+        let links = try decode(Page<ShortLink>.self, "short-links").data
+        XCTAssertEqual(links.map(\.canEdit), [false, true])
+        let custom = try XCTUnwrap(links.last)
+        XCTAssertEqual(custom.label, "ods.li/catalogo-de-verao")
+        XCTAssertEqual(custom.shownTarget, "www.exemplo.com.br/catalogo")
+        XCTAssertEqual(custom.situation, "active")
+        let standing = try decode(DataEnvelope<ShortLinkStanding>.self, "short-links-standing").data
+        XCTAssertTrue(standing.canCreate)
+        XCTAssertFalse(standing.isClosed || standing.onlyCustom)
+        XCTAssertEqual(try decode(DataEnvelope<ShortLinkEnding>.self, "short-link-ending").data.ending, "loja-da-ana")
+        XCTAssertEqual(try decode(ShortLinkResult.self, "short-link-created").message, "Link curto criado.")
+        XCTAssertEqual(try decode(DataEnvelope<Me>.self, "me").data.features?.shortLinks?.isListed, false)
+    }
+
     func testProfileAndTwoFactorSetup() throws {
         let profile = try decode(DataEnvelope<Profile>.self, "profile").data
         XCTAssertEqual(profile.name, "Carla Dias")

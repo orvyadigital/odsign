@@ -47,7 +47,7 @@ sealed class SessionState {
 }
 
 /** Páginas da gaveta lateral (os itens do menu lateral do web, 16/12/2026). */
-enum class Destination { HOME, ENVELOPES, WHATSAPP, TEMPLATES, CONTACTS, REPORTS, SETTINGS }
+enum class Destination { HOME, ENVELOPES, WHATSAPP, TEMPLATES, CONTACTS, LINKS, REPORTS, SETTINGS }
 
 /** Seções de Configurações que a API do app tem (as do web, na mesma ordem). */
 enum class SettingsSection(val title: String, val icon: String) {

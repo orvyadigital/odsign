@@ -3,6 +3,7 @@ package br.com.odsign.app
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -183,5 +184,51 @@ class LibraryScreensTest : ScreenTest() {
         val people = server.body("POST templates/m1/use")
         assertTrue(people, people.contains("ana@x.test") && people.contains("+5521987654321"))
         assertFalse(people, people.contains("9876\"") || people.contains("bia@"))
+    }
+
+    /** Links curtos: criar com o final escolhido, conferido enquanto se digita, e excluir com a confirmação. */
+    @Test
+    fun shortLinkWithAnEndingIsCreatedAndDeleted() {
+        val server = TestServer()
+        val app = launch(server)
+        waitFor("Visão geral")
+        compose.runOnIdle { app.navigate(Destination.LINKS) }
+        waitForTag("link-url")
+        compose.onNodeWithTag("link-url").performTextReplacement("www.exemplo.com.br/pagina")
+        compose.onNodeWithTag("link-custom").performClick()
+        waitForTag("link-ending")
+        compose.onNodeWithTag("link-ending").performTextReplacement("ocupado")
+        waitFor("Este final já está em uso. Escolha outro.")
+        compose.onNodeWithTag("link-ending").performTextReplacement("minha-loja")
+        waitFor("ods.li/minha-loja está disponível.")
+        compose.onNodeWithTag("links").performScrollToNode(hasTestTag("link-create"))
+        compose.onNodeWithTag("link-create").performClick()
+        waitForTag("link-created")
+        assertTrue(server.body("POST links"), server.body("POST links").contains("\"ending\":\"minha-loja\""))
+        compose.onNodeWithTag("links").performScrollToNode(hasTestTag("link-4"))
+        compose.onNodeWithTag("link-4").performClick()
+        waitFor("Trocar destino")
+        compose.onNodeWithText("Excluir").performClick()
+        tap("dialog-confirm")
+        waitUntil { server.calls("DELETE links/4").isNotEmpty() && app.toast?.message == "Link curto excluído." }
+    }
+
+    /** O limite do mês acabou e não há final: o motivo no lugar do formulário. */
+    @Test
+    fun shortLinksWithoutRoomShowWhy() {
+        val server = TestServer().apply {
+            answer = { _, route ->
+                if (route == "links/standing") {
+                    TestServer.json("""{"data":{"domain":"ods.li","can_create":true,"refusal":{"link":"Os 5 links curtos deste mês já foram.","custom":"O final personalizado não está disponível no app para esta conta."},"custom_note":null,"summary":"5 de 5 links curtos neste mês."}}""")
+                } else {
+                    null
+                }
+            }
+        }
+        val app = launch(server)
+        waitFor("Visão geral")
+        compose.runOnIdle { app.navigate(Destination.LINKS) }
+        waitFor("Os 5 links curtos deste mês já foram.")
+        assertFalse(hasTag("link-url") || hasTag("link-create"))
     }
 }

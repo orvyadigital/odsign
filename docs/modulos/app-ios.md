@@ -265,7 +265,7 @@ versão 1.5.0 ir para a App Store, pela regra 3.1.3).
   (`nav-home`), Envelopes (`nav-envelopes`, que abre e fecha na própria lista: Todos, Rascunhos com o número, Em curso,
   Concluídos, `nav-envelopes-<filtro>`, e as pastas de `GET /folders`, `nav-folder-<id>`, que abrem a lista com
   `filter=f{id}`), Aceite via WhatsApp (`nav-whatsapp`, com `me.features.whatsapp_signing`; some com o código `off` ou
-  `not_ready`), Modelos, Contatos e Relatórios (`nav-templates`, `nav-contacts`, `nav-reports`; no que a conta não tem, só o
+  `not_ready`), Modelos, Contatos e Relatórios (`nav-templates`, `nav-contacts`, `nav-links`, `nav-reports`; no que a conta não tem, só o
   cadeado, e o toque diz que não está disponível para esta conta, sem falar em plano) e, no pé, Configurações (`nav-settings`) e a conta. Sem os
   Recentes.
 - **Navegação**: a página da gaveta (`AppModel.destination`: Início, Envelopes com a situação, Configurações) e as
@@ -288,7 +288,8 @@ versão 1.5.0 ir para a App Store, pela regra 3.1.3).
   o envio sai com `mode=whatsapp` e `recipients[i][auth_methods][]` = `whatsapp_sign` e, com a foto, `document`, fora
   do `AuthMethod` do envio padrão); Modelos (a lista com a busca, o modelo com os documentos e os papéis e o Usar modelo,
   que pede, para cada papel, o nome, a forma de envio e o e-mail ou o celular, envia e mostra a confirmação); Contatos (a
-  lista com a busca, Adicionar, editar numa folha e Excluir com a confirmação, de vez); Relatórios (as abas 7, 30, 90 e
+  lista com a busca, Adicionar, editar numa folha e Excluir com a confirmação, de vez); Links curtos (`ShortLinksView`, 28/12/2026: o endereço, o
+  final escolhido conferido enquanto se digita, o link pronto para copiar e a lista com Trocar destino e Excluir); Relatórios (as abas 7, 30, 90 e
   12 meses, os números em cartões de destaque e o gráfico de enviados e concluídos no Swift Charts).
 - **Meu perfil e Segurança** (16/12/2026): Meu perfil com o nome (Salvar), o e-mail de login com Alterar e-mail (o
   e-mail novo e a senha atual numa folha; depois o código de 6 dígitos na própria página, com Cancelar a troca) e o
@@ -324,7 +325,7 @@ de interface e das capturas; `-ODSignWelcome` abre nas boas-vindas e `-ODSignDar
 conferência fora da loja: 80 a 89 as páginas do menu do site, Modelos, o modelo, Usar modelo, Contatos, o contato novo,
 Relatórios, Aceite via WhatsApp, Segurança, a ativação pelo app autenticador e Meu perfil; 90 a 99 a gaveta com os itens,
 Envelopes com as pastas, Configurações, o destinatário, o escuro e as boas-vindas com as opções no painel). O servidor
-falso responde também às rotas novas (perfil, duas etapas, pastas, modelos, contatos e relatórios; o código "000000" é o
+falso responde também às rotas novas (perfil, duas etapas, pastas, modelos, contatos, links curtos e relatórios; o código "000000" é o
 errado).
 
 Contrato entre o servidor e o app: `tests/Feature/MobileAppFixturesTest.php` confere as respostas e, com

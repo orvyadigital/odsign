@@ -45,7 +45,7 @@ class ShortUrlController extends Controller implements HasMiddleware
 
         return Inertia::render('Links/Index', [
             'domain' => ShortLink::domain(),
-            'links' => ['data' => collect($page->items())->map(fn (ShortUrl $link) => $this->present($link, $user, in_array($link->id, $paused, true)))->all(), 'meta' => ListPage::meta($page)],
+            'links' => ['data' => collect($page->items())->map(fn (ShortUrl $link) => self::present($link, $user, in_array($link->id, $paused, true)))->all(), 'meta' => ListPage::meta($page)],
             'filters' => ['q' => $q],
             'standing' => $urls->standing($account),
             'canCreate' => $user->can('send'),
@@ -68,7 +68,7 @@ class ShortUrlController extends Controller implements HasMiddleware
 
     public function store(Request $request, ShortUrls $urls): RedirectResponse
     {
-        $data = $request->validate($this->urlRule() + [
+        $data = $request->validate(self::urlRule() + [
             'ending' => ['nullable', 'string', 'max:100'],
             'price' => ['nullable', 'numeric'],
         ], [], ['url' => 'endereço', 'ending' => 'final do link', 'price' => 'preço']);
@@ -85,33 +85,33 @@ class ShortUrlController extends Controller implements HasMiddleware
 
     public function update(Request $request, ShortUrl $link, ShortUrls $urls): RedirectResponse
     {
-        abort_unless($this->manages($request->user(), $link), 403, 'Só quem criou o link ou um administrador da conta pode mudá-lo.');
-        $urls->retarget($link, $request->validate($this->urlRule(), [], ['url' => 'endereço'])['url']);
+        abort_unless(self::manages($request->user(), $link), 403, 'Só quem criou o link ou um administrador da conta pode mudá-lo.');
+        $urls->retarget($link, $request->validate(self::urlRule(), [], ['url' => 'endereço'])['url']);
 
         return back()->with('success', 'Destino trocado.');
     }
 
     public function destroy(Request $request, ShortUrl $link, ShortUrls $urls): RedirectResponse
     {
-        abort_unless($this->manages($request->user(), $link), 403, 'Só quem criou o link ou um administrador da conta pode excluí-lo.');
+        abort_unless(self::manages($request->user(), $link), 403, 'Só quem criou o link ou um administrador da conta pode excluí-lo.');
         $urls->delete($link);
 
         return back()->with('success', 'Link curto excluído.');
     }
 
     /** @return array<string, list<string>> */
-    protected function urlRule(): array
+    public static function urlRule(): array
     {
         return ['url' => ['required', 'string', 'max:'.(LinkTarget::MAX * 2)]];
     }
 
-    protected function manages(User $user, ShortUrl $link): bool
+    public static function manages(User $user, ShortUrl $link): bool
     {
         return $user->isAdmin() || (int) $link->user_id === (int) $user->id;
     }
 
-    /** @return array<string, mixed> */
-    protected function present(ShortUrl $link, User $user, bool $paused): array
+    /** Um link da lista, também nos apps (Mobile\ShortUrlController). @return array<string, mixed> */
+    public static function present(ShortUrl $link, User $user, bool $paused): array
     {
         return [
             'id' => $link->id,
@@ -124,7 +124,7 @@ class ShortUrlController extends Controller implements HasMiddleware
             'situation' => match (true) {
                 $link->blocked_at !== null => 'blocked', $paused => 'paused', default => 'active',
             },
-            'manages' => $this->manages($user, $link),
+            'manages' => self::manages($user, $link),
         ];
     }
 }

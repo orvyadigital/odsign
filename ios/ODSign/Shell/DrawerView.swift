@@ -3,7 +3,7 @@ import SwiftUI
 
 /// O menu lateral do web como gaveta, no estilo do app do Claude (docs/modulos/app-menu-e-configuracoes.md): o logotipo,
 /// Enviar documento, Início, Envelopes (com as situações e as pastas na própria lista), Aceite via WhatsApp,
-/// Modelos, Contatos e Relatórios (com o cadeado no que a conta não tem) e, no pé, Configurações e a conta. Cada escolha fecha a gaveta primeiro e só depois troca a página.
+/// Modelos, Contatos, Links curtos e Relatórios (com o cadeado no que a conta não tem) e, no pé, Configurações e a conta. Cada escolha fecha a gaveta primeiro e só depois troca a página.
 struct DrawerView: View {
     @Environment(AppModel.self) private var app
     @State private var envelopesExpanded = false
@@ -53,6 +53,7 @@ struct DrawerView: View {
                     }
                     feature("Modelos", symbol: "doc.on.doc", state: app.me?.features?.templates, destination: .templates, identifier: "nav-templates")
                     feature("Contatos", symbol: "person.2", state: app.me?.features?.contacts, destination: .contacts, identifier: "nav-contacts")
+                    feature("Links curtos", symbol: "link", state: app.me?.features?.shortLinks, destination: .links, identifier: "nav-links")
                     feature("Relatórios", symbol: "chart.bar", state: app.me?.features?.reports, destination: .reports, identifier: "nav-reports")
                 }
                 .padding(.horizontal, 12)

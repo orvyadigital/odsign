@@ -26,6 +26,7 @@ import br.com.odsign.core.models.Report
 import br.com.odsign.core.models.TwoFactorState
 import br.com.odsign.core.models.Profile
 import br.com.odsign.core.models.Contact
+import br.com.odsign.core.models.ShortLink
 import br.com.odsign.core.models.TemplateRole
 import br.com.odsign.core.models.TemplateDocument
 import br.com.odsign.core.models.TemplateDetail
@@ -70,6 +71,7 @@ object SampleData {
             contacts = FeatureItem(available = true),
             reports = FeatureItem(available = true),
             folders = FeatureItem(available = true),
+            shortLinks = FeatureItem(available = true),
             whatsappSigning = WhatsAppFeature(available = true),
         ),
         signRoles = listOf(
@@ -117,6 +119,13 @@ object SampleData {
         Contact(1, "Ana Souza", "ana.souza@grupovertice.com.br", "5511987654311", null, "Grupo Vértice"),
         Contact(2, "Bruno Lima", "bruno@grupovertice.com.br", null, null, "Grupo Vértice"),
         Contact(3, "Marcos Teixeira", "marcos@cafebrasilia.com.br", "5561991234567", null, "Café Brasília"),
+    )
+
+    /** Links curtos do servidor falso (28/12/2026). */
+    val shortLinks = listOf(
+        ShortLink(3, "https://ods.li/catalogo-aurora", "ods.li/catalogo-aurora", "https://www.estudioaurora.com.br/catalogo-2027.pdf", custom = true, manages = true, canEdit = true),
+        ShortLink(2, "https://ods.li/tcynw7q", "ods.li/tcynw7q", "https://www.estudioaurora.com.br/projetos/residencial-vila-nova?origem=proposta", manages = true),
+        ShortLink(1, "https://ods.li/k4mzp9d", "ods.li/k4mzp9d", "https://www.estudioaurora.com.br/contato"),
     )
 
     val profile = Profile(

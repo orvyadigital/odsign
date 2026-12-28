@@ -48,7 +48,14 @@ funcionalidade `short_links` ligada. Os links grátis pedem o interruptor deles 
 ## Página Links curtos
 
 Menu lateral, entre Contatos e Relatórios (`/links-curtos`, rotas `links.*`; `Pages/Links/Index.vue`). Cria quem pode enviar envelopes; a conta
-toda vê a lista; troca o destino e exclui quem criou ou o administrador. Nos apps do celular, a página fica para uma entrega seguinte.
+toda vê a lista; troca o destino e exclui quem criou ou o administrador. Nos apps do celular, a mesma página, a partir do Android 1.7.0 e do iPhone 1.8.0 (28/12/2026; abaixo).
+
+### Nos apps do celular
+
+Item **Links curtos** da gaveta, entre Contatos e Relatórios, quando `me.features.short_links.available` (o mesmo `ShortUrls::available`). Mesmas
+regras e limites do site: criar com o final sorteado ou escolhido, conferido enquanto a pessoa digita, copiar, compartilhar, abrir, trocar o
+destino e excluir. A API é `Mobile\ShortUrlController` (`/api/app/links`, contrato em [`app-menu-e-configuracoes.md`](app-menu-e-configuracoes.md)) e manda as frases prontas, iguais para os dois apps e **sem plano, preço nem fatura**. No Pague pelo uso, o final personalizado, que é cobrado por
+mês e pede a confirmação do preço, fica só no site; o link comum funciona também no app.
 
 ### Limites
 
@@ -164,4 +171,4 @@ já foi enviado por ele para de abrir: a renovação automática fica ligada.
 
 `ShortDomainTest` (cada endereço, com o interruptor ligado e desligado), `ShortUrlTest` (limites, final, destino, exclusão, pausa),
 `ShortUrlBillingTest` (fatura, preços, troca de plano), `ShortUrlSafetyTest` (Web Risk, bloqueio, equipe), `FreeSiteLinksTest` (os grátis do
-site: as duas contas, recusas, teto, interruptor e equipe) e, no navegador, `tests/Browser/links.spec.ts`. Os testes usam `Tests\Concerns\MakesShortLinks`.
+site: as duas contas, recusas, teto, interruptor e equipe) e, no navegador, `tests/Browser/links.spec.ts`. Nos apps, `MobileShortLinksTest` e as fixtures `short-link*`. Os testes usam `Tests\Concerns\MakesShortLinks`.

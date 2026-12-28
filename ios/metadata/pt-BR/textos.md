@@ -36,6 +36,9 @@ ACOMPANHE EM TEMPO REAL
 • Quem já assinou, quem falta e o histórico completo de cada envelope
 • Reenvie o convite ou anule o envelope com um toque
 
+LINKS CURTOS
+• Encurte qualquer endereço com o ods.li, copie e compartilhe na hora
+
 ASSINE A SUA PARTE
 • Quando chega a sua vez, assine sem sair do app, pela página segura do ODSign
 
@@ -57,7 +60,13 @@ assinatura,eletrônica,digital,documento,contrato,PDF,assinar,trilha,WhatsApp,ce
 
 ## Novidades desta versão (4.000)
 
-Versão 1.7.0 (build 247, enviada para a revisão em 24/12/2026):
+Versão 1.8.0 (enviada em 28/12/2026):
+
+• Links curtos: encurte um endereço com o ods.li, copie, compartilhe, troque o destino e exclua, no menu do app
+• Um PDF assinado para cada documento: envie vários documentos de uma vez, com um só convite e uma só assinatura por pessoa
+• Melhorias e correções
+
+Versão 1.7.0 (build 247, enviada para a revisão em 24/12/2026; na App Store desde 27/12/2026):
 
 Visual novo, no mesmo desenho do ODSign no computador, e a IA que preenche os destinatários.
 • Entre com o número do celular confirmado na sua conta e o código pelo WhatsApp ou por SMS, sem senha

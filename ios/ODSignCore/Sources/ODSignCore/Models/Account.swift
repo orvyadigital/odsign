@@ -40,15 +40,18 @@ public struct AppFeatures: Codable, Hashable, Sendable {
     public let contacts: FeatureState
     public let reports: FeatureState
     public let folders: FeatureState
+    /// Links curtos (28/12/2026). Ausente no servidor antigo, e o item não aparece.
+    public let shortLinks: FeatureState?
     public let whatsappSigning: FeatureState
     /// Preencher com IA: sem leituras no mês, indisponível com o motivo; desligada, sem motivo, e nada aparece. Ausente no servidor antigo.
     public let aiRecipients: FeatureState?
 
-    public init(templates: FeatureState, contacts: FeatureState, reports: FeatureState, folders: FeatureState, whatsappSigning: FeatureState, aiRecipients: FeatureState? = nil) {
+    public init(templates: FeatureState, contacts: FeatureState, reports: FeatureState, folders: FeatureState, shortLinks: FeatureState? = nil, whatsappSigning: FeatureState, aiRecipients: FeatureState? = nil) {
         self.templates = templates
         self.contacts = contacts
         self.reports = reports
         self.folders = folders
+        self.shortLinks = shortLinks
         self.whatsappSigning = whatsappSigning
         self.aiRecipients = aiRecipients
     }

@@ -13,6 +13,7 @@ public actor MockStore {
     var profile = SampleData.profile
     var pendingSetup: TwoFactorSetup?
     var contacts = SampleData.contacts
+    var shortLinks = SampleData.shortLinks
     var templates: [TemplateDetail]
     let ai: Bool
 
@@ -177,7 +178,7 @@ public actor MockStore {
             return try settings(method: method, parts: parts, body: body)
         case ("GET", "folders", 1):
             return try ok(DataEnvelope(data: SampleData.folders))
-        case (_, "templates", _), (_, "contacts", _), ("GET", "reports", 1):
+        case (_, "templates", _), (_, "contacts", _), (_, "links", _), ("GET", "reports", 1):
             return try library(method: method, parts: parts, query: query, body: body)
         default:
             return try fail(404, "Endpoint não encontrado.")
@@ -327,12 +328,48 @@ public actor MockStore {
             guard let id = Int(parts[1]), contacts.contains(where: { $0.id == id }) else { return try notFound("Contato não encontrado.") }
             contacts.removeAll { $0.id == id }
             return try ok(MessageResponse(message: "Contato excluído."))
+        // Links curtos: o final "ocupado" já tem dono.
+        case ("GET", "links", 1):
+            let list = shortLinks.filter { search.isEmpty || $0.label.contains(search) || $0.url.lowercased().contains(search) }
+            return try ok(Page(data: list, meta: PageMeta(page: 1, perPage: 30, total: list.count, lastPage: 1)))
+        case ("GET", "links", 2) where parts[1] == "standing":
+            let customs = shortLinks.filter(\.custom).count
+            return try ok(DataEnvelope(data: ShortLinkStanding(canCreate: true, customNote: "A conta tem até 2 finais personalizados por vez, além dos links do mês.", summary: "\(shortLinks.count - customs) de 20 links curtos neste mês. \(customs) de 2 finais personalizados.")))
+        case ("GET", "links", 2) where parts[1] == "ending":
+            let ending = Self.ending(query["ending"])
+            return try ok(DataEnvelope(data: ending == "ocupado" ? ShortLinkEnding(problem: "Este final já está em uso. Escolha outro.") : ShortLinkEnding(ending: ending)))
+        case ("POST", "links", 1), ("PUT", "links", 2):
+            let input = try JSONCoding.decoder().decode(ShortLinkBody.self, from: body ?? Data())
+            guard !input.url.isEmpty else { return try Self.invalid("url", "O campo endereço é obrigatório.") }
+            let url = input.url.hasPrefix("http") ? input.url : "https://\(input.url)"
+            if parts.count == 2 {
+                guard let index = shortLinks.firstIndex(where: { String($0.id) == parts[1] }) else { return try notFound("Link não encontrado.") }
+                let old = shortLinks[index]
+                shortLinks[index] = ShortLink(id: old.id, link: old.link, label: old.label, url: url, custom: old.custom, situation: old.situation, manages: old.manages, canEdit: old.canEdit)
+                return try ok(ShortLinkResult(message: "Destino trocado.", data: shortLinks[index]))
+            }
+            let ending = input.ending.map { Self.ending($0) }
+            if ending == "ocupado" { return try Self.invalid("ending", "Este final já está em uso. Escolha outro.") }
+            let id = (shortLinks.map(\.id).max() ?? 0) + 1
+            let code = ending ?? "novo\(id)"
+            let link = ShortLink(id: id, link: "https://ods.li/\(code)", label: "ods.li/\(code)", url: url, custom: ending != nil, manages: true, canEdit: ending != nil)
+            shortLinks.insert(link, at: 0)
+            return try ok(ShortLinkResult(message: "Link curto criado.", data: link), status: 201)
+        case ("DELETE", "links", 2):
+            guard shortLinks.contains(where: { String($0.id) == parts[1] }) else { return try notFound("Link não encontrado.") }
+            shortLinks.removeAll { String($0.id) == parts[1] }
+            return try ok(MessageResponse(message: "Link curto excluído."))
         case ("GET", "reports", 1):
             let days = Int(query["days"] ?? "") ?? 30
             return try ok(DataEnvelope(data: SampleData.report(days: Report.periods.contains(days) ? days : 30)))
         default:
             return try notFound("Endpoint não encontrado.")
         }
+    }
+
+    /// O final como o servidor o grava: em minúsculas, com hífen no lugar do espaço.
+    static func ending(_ typed: String?) -> String {
+        (typed ?? "").trimmingCharacters(in: .whitespaces).lowercased().replacingOccurrences(of: " ", with: "-")
     }
 
     static func field(_ name: String, in body: Data?) -> String? {

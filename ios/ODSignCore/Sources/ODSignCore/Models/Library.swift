@@ -376,6 +376,107 @@ public struct ContactResult: Codable, Hashable, Sendable {
     }
 }
 
+// MARK: - Links curtos
+
+/// Um link curto da conta (`GET /api/app/links`; docs/modulos/links-curtos.md).
+public struct ShortLink: Codable, Hashable, Identifiable, Sendable {
+    public let id: Int
+    public let link: String
+    /// O link sem o https, como as pessoas o leem.
+    public let label: String
+    public let url: String
+    public let custom: Bool
+    /// `active`, `paused` ou `blocked`.
+    public let situation: String
+    /// Quem criou ou o administrador: pode excluir.
+    public let manages: Bool
+    /// Pode trocar o destino: só o final personalizado, que não esteja bloqueado.
+    public let canEdit: Bool
+
+    public init(id: Int, link: String, label: String, url: String, custom: Bool = false, situation: String = "active", manages: Bool = false, canEdit: Bool = false) {
+        self.id = id
+        self.link = link
+        self.label = label
+        self.url = url
+        self.custom = custom
+        self.situation = situation
+        self.manages = manages
+        self.canEdit = canEdit
+    }
+
+    /// O destino sem o https, para a lista.
+    public var shownTarget: String {
+        for scheme in ["https://", "http://"] where url.hasPrefix(scheme) {
+            return String(url.dropFirst(scheme.count))
+        }
+        return url
+    }
+}
+
+/// Por que não dá para criar agora, com o final sorteado (`link`) e com o escolhido (`custom`); nulo: dá.
+public struct ShortLinkRefusal: Codable, Hashable, Sendable {
+    public let link: String?
+    public let custom: String?
+
+    public init(link: String? = nil, custom: String? = nil) {
+        self.link = link
+        self.custom = custom
+    }
+}
+
+/// O que a conta já criou e ainda pode criar (`GET /api/app/links/standing`), com as frases prontas do servidor.
+public struct ShortLinkStanding: Codable, Hashable, Sendable {
+    public let domain: String
+    public let canCreate: Bool
+    public let refusal: ShortLinkRefusal
+    public let customNote: String?
+    public let summary: String
+
+    public init(domain: String = "ods.li", canCreate: Bool, refusal: ShortLinkRefusal = ShortLinkRefusal(), customNote: String? = nil, summary: String) {
+        self.domain = domain
+        self.canCreate = canCreate
+        self.refusal = refusal
+        self.customNote = customNote
+        self.summary = summary
+    }
+
+    /// Os links do mês acabaram, e ainda resta um final personalizado: só dá para criar escolhendo o final.
+    public var onlyCustom: Bool { refusal.link != nil && refusal.custom == nil }
+    public var isClosed: Bool { refusal.link != nil && refusal.custom != nil }
+}
+
+/// O final digitado (`GET /api/app/links/ending`): como fica no link ou o problema dele.
+public struct ShortLinkEnding: Codable, Hashable, Sendable {
+    public let ending: String?
+    public let problem: String?
+
+    public init(ending: String? = nil, problem: String? = nil) {
+        self.ending = ending
+        self.problem = problem
+    }
+}
+
+public struct ShortLinkBody: Codable, Hashable, Sendable {
+    public let url: String
+    public let ending: String?
+
+    public init(url: String, ending: String? = nil) {
+        self.url = url
+        self.ending = ending
+    }
+}
+
+/// Resposta com o aviso e o link criado ou mudado.
+public struct ShortLinkResult: Codable, Hashable, Sendable {
+    public let message: String?
+    public let data: ShortLink
+
+    public init(message: String?, data: ShortLink) {
+        self.message = message
+        self.data = data
+    }
+}
+
 // MARK: - Relatórios
 
 /// Relatórios (`GET /api/app/reports?days=`): os números do período e a série de enviados e concluídos por dia.

@@ -200,6 +200,8 @@ no fim da primeira tabela e mude a regra no `CLAUDE.md` e no documento do assunt
 | 28/12/2026 | Pelo WhatsApp, a mensagem de documento concluído sai só para quem recebe apenas a cópia: quem assina, aprova ou visualiza pelo link baixa a via assinada no mesmo link, que passa a valer 30 dias depois da conclusão, e quem assina na conversa segue recebendo o PDF nela. E-mail e SMS não mudaram | Decisão do dono; `docs/integracoes/whatsapp.md` |
 | 28/12/2026 | Revisão das assinaturas, do login e dos links curtos: o servidor só conclui a assinatura com o aceite do termo gravado; **Confirme que é você** também em usuários e webhooks da conta, no WhatsApp por QR Code e, com as duas etapas, na troca do celular; o "acessar como" não conta como acesso do cliente; páginas que só levam a outro endereço não viram link curto, e o link novo é conferido todo dia na primeira semana | `docs/estrategia-login.md`, `docs/modulos/links-curtos.md`, `docs/modulos/auth-document.md` |
 | 28/12/2026 | Inter no app, Superadmin, assinatura e páginas públicas, no lugar da Google Sans Flex; no site, Bricolage Grotesque nos títulos e Inter no restante; e-mails (Inter), PDFs (Arial), códigos (Roboto Mono) e os apps do celular sem mudança | Decisão do dono; `docs/design-system.md`, `resources/fonts/README.md`, `docs/site-e-ajuda.md` |
+| 28/12/2026 | Inter também no app do Android, no lugar da Google Sans Flex, a partir da próxima versão; o do iPhone fica com a SF Pro, a fonte oficial da Apple | Decisão do dono; `docs/modulos/app-android.md`, `docs/modulos/app-ios.md` |
+| 28/12/2026 | Links curtos também nos apps do Android (1.7.0) e do iPhone (1.8.0), com as regras do site e sem preço nem plano; o final personalizado do Pague pelo uso, cobrado por mês, só no site. GitHub Actions liberado pelo dono só para o envio destas duas versões às lojas | Decisão do dono; `docs/modulos/links-curtos.md`, `docs/modulos/app-menu-e-configuracoes.md` |
 
 ## Decisões substituídas
 
@@ -209,7 +211,7 @@ Para não seguir uma linha antiga por engano. Na dúvida, vale a decisão mais n
 |---|---|---|
 | Endereço do login | 13/11 (`secure.odsign.com.br`) | 26/11: tudo no app |
 | Endereço dos links de assinatura | 04/12 (só no app, sem domínio próprio) | 25/12: `ods.li`, quando ligado no Superadmin; os endereços do app valem para sempre |
-| Fonte das telas | 22/11 (Roboto), 23/11 (SF Pro), 25/11 (Amazon Ember), 27/11 (Inter), 04/12 (Google Sans Flex), 16/12 (HubSpot Sans), 23/12 (Google Sans Flex, que segue no app do Android) | 28/12: Inter, também nos e-mails; Arial nos PDFs (02/12) |
+| Fonte das telas | 22/11 (Roboto), 23/11 (SF Pro), 25/11 (Amazon Ember), 27/11 (Inter), 04/12 (Google Sans Flex), 16/12 (HubSpot Sans), 23/12 (Google Sans Flex) | 28/12: Inter, também nos e-mails e no app do Android; SF Pro no iPhone (05/12); Arial nos PDFs (02/12) |
 | Ícones das telas | 18/11 (Hugeicons), 19/11 (Bootstrap Icons), 01/12 (Lucide) | 04/12: Material Symbols; Bootstrap Icons só nas marcas e nos PDFs; e-mails sem ícones (11/12) |
 | Design system | 26/11 (volta ao desenho anterior), 01/12 (preset shadcn-vue) | 04/12 e 08/12: Material 3 do console do Firebase, com componentes próprios |
 | Apps do celular | 30/11 e 04/12 (telas próprias, Material 3), 05/12 (Liquid Glass no iPhone), 02/12 (Superadmin no iPhone, fora desde 07/12), "nenhum plano no app" (30/11) | 16/12: layout do app web nos dois, com Plano e cobrança pela página do site |

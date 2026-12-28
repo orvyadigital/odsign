@@ -10,6 +10,9 @@ import br.com.odsign.core.models.AppNotification
 import br.com.odsign.core.models.AuthOptions
 import br.com.odsign.core.models.CodeSent
 import br.com.odsign.core.models.Contact
+import br.com.odsign.core.models.ShortLink
+import br.com.odsign.core.models.ShortLinkEnding
+import br.com.odsign.core.models.ShortLinkStanding
 import br.com.odsign.core.models.DataEnvelope
 import br.com.odsign.core.models.DeviceState
 import br.com.odsign.core.models.DocumentInfo
@@ -131,7 +134,7 @@ class MockStore(now: Instant = Instant.now()) {
                 MessageResponse.serializer(),
                 MessageResponse("Recebemos o seu pedido de exclusão da conta. A equipe do ODSign confirma pelo seu e-mail em até 15 dias. Documentos assinados e trilhas de assinatura podem ser guardados pelo prazo exigido em lei."),
             )
-            first in setOf("profile", "two-factor", "folders", "templates", "contacts", "reports") -> settings(method, parts, query, body)
+            first in setOf("profile", "two-factor", "folders", "templates", "contacts", "links", "reports") -> settings(method, parts, query, body)
             method == "GET" && first == "envelopes" && parts.size == 1 && query["filter"].orEmpty().matches(Regex("f\\d+")) -> {
                 // Pasta: os primeiros envelopes da lista, como exemplo.
                 val list = rows.take(if (query["filter"] == "f1") 2 else 1)
@@ -196,6 +199,7 @@ class MockStore(now: Instant = Instant.now()) {
 
     private var profile = SampleData.profile
     private var contacts = SampleData.contacts
+    private var shortLinks = SampleData.shortLinks
     private var pendingSetup: TwoFactorSetup? = null
 
     /**
@@ -313,6 +317,43 @@ class MockStore(now: Instant = Instant.now()) {
             method == "DELETE" && parts.size == 2 && first(parts) == "contacts" -> {
                 contacts = contacts.filterNot { it.id == parts[1].toIntOrNull() }
                 ok(MessageResponse.serializer(), MessageResponse("Contato excluído."))
+            }
+            // Links curtos: o final "ocupado" já tem dono.
+            method == "GET" && route == "links" -> {
+                val search = query["q"].orEmpty().lowercase()
+                val list = shortLinks.filter { search.isEmpty() || it.label.contains(search) || it.url.lowercase().contains(search) }
+                ok(Page.serializer(ShortLink.serializer()), Page(list, PageMeta(1, 30, list.size, 1)))
+            }
+            method == "GET" && route == "links/standing" -> data(
+                ShortLinkStanding.serializer(),
+                ShortLinkStanding(
+                    canCreate = true, customNote = "A conta tem até 2 finais personalizados por vez, além dos links do mês.",
+                    summary = "${shortLinks.count { !it.custom }} de 20 links curtos neste mês. ${shortLinks.count { it.custom }} de 2 finais personalizados.",
+                ),
+            )
+            method == "GET" && route == "links/ending" -> {
+                val ending = query["ending"].orEmpty().trim().lowercase().replace(' ', '-')
+                data(ShortLinkEnding.serializer(), if (ending == "ocupado") ShortLinkEnding(problem = "Este final já está em uso. Escolha outro.") else ShortLinkEnding(ending))
+            }
+            method == "POST" && route == "links" -> {
+                val url = text("url") ?: return invalid(mapOf("url" to "O campo endereço é obrigatório."))
+                val ending = text("ending")?.lowercase()?.replace(' ', '-')
+                if (ending == "ocupado") return invalid(mapOf("ending" to "Este final já está em uso. Escolha outro."))
+                val id = (shortLinks.maxOfOrNull { it.id } ?: 0) + 1
+                val code = ending ?: "novo$id"
+                val link = ShortLink(id, "https://ods.li/$code", "ods.li/$code", if (url.startsWith("http")) url else "https://$url", custom = ending != null, manages = true, canEdit = ending != null)
+                shortLinks = listOf(link) + shortLinks
+                ok(MessageData.serializer(ShortLink.serializer()), MessageData("Link curto criado.", link), 201)
+            }
+            method == "PUT" && parts.size == 2 && first(parts) == "links" -> {
+                val url = text("url") ?: return invalid(mapOf("url" to "O campo endereço é obrigatório."))
+                val link = shortLinks.firstOrNull { it.id == parts[1].toIntOrNull() }?.copy(url = url) ?: return fail(404, "Link não encontrado.")
+                shortLinks = shortLinks.map { if (it.id == link.id) link else it }
+                ok(MessageData.serializer(ShortLink.serializer()), MessageData("Destino trocado.", link))
+            }
+            method == "DELETE" && parts.size == 2 && first(parts) == "links" -> {
+                shortLinks = shortLinks.filterNot { it.id == parts[1].toIntOrNull() }
+                ok(MessageResponse.serializer(), MessageResponse("Link curto excluído."))
             }
             method == "GET" && route == "reports" -> data(Report.serializer(), SampleData.report(query["days"]?.toIntOrNull()?.takeIf { it in setOf(7, 30, 90, 365) } ?: 30))
             else -> fail(404, "Endpoint não encontrado.")

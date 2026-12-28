@@ -14,22 +14,17 @@ import br.com.odsign.core.models.CodeSent
 import br.com.odsign.core.models.Contact
 import br.com.odsign.core.models.ContactBody
 import br.com.odsign.core.models.ContactInput
-import br.com.odsign.core.models.Folder
-import br.com.odsign.core.models.MessageData
-import br.com.odsign.core.models.Profile
-import br.com.odsign.core.models.Report
-import br.com.odsign.core.models.TemplateDetail
-import br.com.odsign.core.models.TemplateRecipient
-import br.com.odsign.core.models.TemplateRow
 import br.com.odsign.core.models.DataEnvelope
 import br.com.odsign.core.models.DeviceState
 import br.com.odsign.core.models.DeviceUpdate
 import br.com.odsign.core.models.EnvelopeDetail
 import br.com.odsign.core.models.EnvelopeDraft
 import br.com.odsign.core.models.EnvelopeRow
+import br.com.odsign.core.models.Folder
 import br.com.odsign.core.models.HomeData
 import br.com.odsign.core.models.JsonCoding
 import br.com.odsign.core.models.Me
+import br.com.odsign.core.models.MessageData
 import br.com.odsign.core.models.MessageResponse
 import br.com.odsign.core.models.NotificationAction
 import br.com.odsign.core.models.NotificationFilter
@@ -38,10 +33,19 @@ import br.com.odsign.core.models.NotificationSummary
 import br.com.odsign.core.models.NotificationUpdate
 import br.com.odsign.core.models.Page
 import br.com.odsign.core.models.PhoneCodeSent
+import br.com.odsign.core.models.Profile
 import br.com.odsign.core.models.RecentRecipient
+import br.com.odsign.core.models.Report
+import br.com.odsign.core.models.ShortLink
+import br.com.odsign.core.models.ShortLinkBody
+import br.com.odsign.core.models.ShortLinkEnding
+import br.com.odsign.core.models.ShortLinkStanding
 import br.com.odsign.core.models.SignupDetailsResponse
 import br.com.odsign.core.models.SignupProgress
 import br.com.odsign.core.models.SignupStarted
+import br.com.odsign.core.models.TemplateDetail
+import br.com.odsign.core.models.TemplateRecipient
+import br.com.odsign.core.models.TemplateRow
 import br.com.odsign.core.models.TwoFactorChallenge
 import br.com.odsign.core.models.TwoFactorCodeSent
 import kotlinx.coroutines.CancellationException
@@ -371,6 +375,29 @@ class ApiClient(
         sendJson("PUT", "contacts/$id", input.body, ContactBody.serializer(), dataOf(Contact.serializer())).data
 
     suspend fun deleteContact(id: Int): String = send("DELETE", "contacts/$id", serializer = MessageResponse.serializer()).message
+
+    // Links curtos (docs/modulos/links-curtos.md)
+
+    suspend fun shortLinks(search: String? = null, page: Int = 1): Page<ShortLink> {
+        val query = mutableListOf("page" to page.toString())
+        if (!search.isNullOrBlank()) query += "q" to search.trim()
+        return send("GET", "links", query = query, serializer = Page.serializer(ShortLink.serializer()))
+    }
+
+    suspend fun shortLinkStanding(): ShortLinkStanding = send("GET", "links/standing", serializer = dataOf(ShortLinkStanding.serializer())).data
+
+    /** O final digitado está livre? */
+    suspend fun shortLinkEnding(typed: String): ShortLinkEnding =
+        send("GET", "links/ending", query = listOf("ending" to typed), serializer = dataOf(ShortLinkEnding.serializer())).data
+
+    /** [ending]: o final escolhido; nulo, o servidor sorteia. */
+    suspend fun createShortLink(url: String, ending: String? = null): MessageData<ShortLink> =
+        sendJson("POST", "links", ShortLinkBody(url.trim(), ending?.trim()?.ifEmpty { null }), ShortLinkBody.serializer(), MessageData.serializer(ShortLink.serializer()))
+
+    suspend fun retargetShortLink(id: Int, url: String): MessageData<ShortLink> =
+        sendJson("PUT", "links/$id", ShortLinkBody(url.trim()), ShortLinkBody.serializer(), MessageData.serializer(ShortLink.serializer()))
+
+    suspend fun deleteShortLink(id: Int): String = send("DELETE", "links/$id", serializer = MessageResponse.serializer()).message
 
     suspend fun reports(days: Int): Report = send("GET", "reports", query = listOf("days" to days.toString()), serializer = dataOf(Report.serializer())).data
 

@@ -65,7 +65,7 @@ abstract class LargeTextTest(private val scale: Float, private val sideBySide: B
         compose.runOnIdle { app.push(Route.Envelope("0b9c6a52-1f0e-4f6d-9a77-3c2b8d1e5a01")) }
         waitForTag("envelope")
         check("envelope")
-        for (page in listOf(Destination.WHATSAPP, Destination.TEMPLATES, Destination.CONTACTS, Destination.REPORTS, Destination.SETTINGS)) {
+        for (page in listOf(Destination.WHATSAPP, Destination.TEMPLATES, Destination.CONTACTS, Destination.LINKS, Destination.REPORTS, Destination.SETTINGS)) {
             compose.runOnIdle { app.navigate(page) }
             check(page.name)
         }

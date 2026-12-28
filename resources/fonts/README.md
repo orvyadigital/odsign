@@ -5,8 +5,9 @@ variável, SIL Open Font License 1.1: uso e distribuição livres, inclusive com
 2.0) nos códigos. Vêm dos pacotes `@fontsource-variable/inter` (corte `wght`) e `@fontsource/roboto-mono` (400),
 importados em `resources/css/fonts.css` e publicados com hash pelo Vite: tudo sai do próprio app.
 
-O app do Android segue com a **Google Sans Flex** (OFL 1.1), na TTF variável oficial do repositório google/fonts, sem alteração
-(`android/app/src/main/res/font/google_sans_flex.ttf`). O app do iPhone usa a SF Pro do sistema, com o Dynamic Type, desde
+O app do Android usa a mesma **Inter**, na TTF variável oficial (4.1) do repositório google/fonts, sem alteração
+(`android/app/src/main/res/font/inter.ttf`, SHA-256 `29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031`; licença em
+`android/licenses/OFL-Inter.txt`). O app do iPhone usa a SF Pro do sistema, com o Dynamic Type, desde
 05/12/2026 (`docs/modulos/app-ios.md`).
 
 Os e-mails usam a **Inter** estática (<https://github.com/rsms/inter>, versão 4.1),
@@ -26,7 +27,7 @@ pilhas). Nenhum arquivo vem de serviço externo: tudo sai desta pasta ou dos pac
 (`@fontsource/dancing-script`, `great-vibes`, `allura`, `sacramento` e `caveat`, importadas em `resources/css/app.css`) só
 desenham a assinatura digitada. O site e a central de ajuda ficam fora deste repositório.
 
-Antes: Google Sans Flex na web (23 a 28/12/2026); HubSpot Sans na web, com a licença assumida pelo dono (16 a 23/12/2026); Google Sans Flex na web (04 a 16/12/2026); Inter no app (27/11 a 04/12/2026); Amazon Ember (Display nos títulos) em tudo, com a licença assumida pelo dono (25 a 27/11/2026); Inter Tight,
+Antes: Google Sans Flex na web (23 a 28/12/2026) e no Android (até 28/12/2026); HubSpot Sans na web, com a licença assumida pelo dono (16 a 23/12/2026); Google Sans Flex na web (04 a 16/12/2026); Inter no app (27/11 a 04/12/2026); Amazon Ember (Display nos títulos) em tudo, com a licença assumida pelo dono (25 a 27/11/2026); Inter Tight,
 Sanchez e Slabo no app, Arial nos e-mails e Arimo nos PDFs (algumas horas de 25/11/2026); SF Pro no app e Roboto nos
 e-mails e PDFs (23 a 25/11/2026); Roboto em tudo (22 a 23/11/2026); pilha do sistema na web e DejaVu Sans nos PDFs (19 a
 22/11/2026); antes ainda Commissioner, DM Sans, Museo Sans, Mona Sans, Inter e Outfit

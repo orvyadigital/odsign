@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import br.com.odsign.app.ui.components.inFixedShape
 import br.com.odsign.app.ui.contacts.ContactsPage
+import br.com.odsign.app.ui.links.ShortLinksPage
 import br.com.odsign.app.ui.reports.ReportsPage
 import br.com.odsign.app.ui.templates.TemplatePage
 import br.com.odsign.app.ui.templates.TemplateListModel
@@ -200,6 +201,7 @@ fun Workspace(app: AppModel) {
                             Destination.WHATSAPP -> WhatsAppPage(app)
                             Destination.TEMPLATES -> TemplatesPage(app, templates)
                             Destination.CONTACTS -> ContactsPage(app)
+                            Destination.LINKS -> ShortLinksPage(app)
                             Destination.REPORTS -> ReportsPage(app)
                             Destination.SETTINGS -> SettingsPage(app)
                         }
@@ -411,7 +413,7 @@ private fun ProfileButton(app: AppModel) {
 /**
  * Gaveta lateral com os itens do menu lateral do web (AppLayout.vue, 16/12/2026): logotipo, Enviar documento, Início,
  * Envelopes (Todos, Rascunhos, Em curso, Concluídos e as pastas, na própria lista), Aceite via WhatsApp, Plano e
- * cobrança (administrador, no site), Modelos, Contatos e Relatórios (com o cadeado e o plano quando fora do plano) e, no
+ * cobrança (administrador, no site), Modelos, Contatos, Links curtos e Relatórios (com o cadeado e o plano quando fora do plano) e, no
  * pé, Configurações e a conta.
  */
 @Composable
@@ -494,6 +496,7 @@ private fun AppDrawer(
             }
             gated("Modelos", "LayoutTemplate", Destination.TEMPLATES, features?.templates, "Modelos fazem", "nav-templates")?.invoke()
             gated("Contatos", "UserRound", Destination.CONTACTS, features?.contacts, "Contatos fazem", "nav-contacts")?.invoke()
+            gated("Links curtos", "Link2", Destination.LINKS, features?.shortLinks, "Links curtos fazem", "nav-links")?.invoke()
             gated("Relatórios", "BarChart3", Destination.REPORTS, features?.reports, "Relatórios fazem", "nav-reports")?.invoke()
             Spacer(Modifier.height(12.dp))
         }

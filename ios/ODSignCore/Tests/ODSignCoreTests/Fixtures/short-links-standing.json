@@ -1,0 +1,12 @@
+{
+    "data": {
+        "domain": "ods.li",
+        "can_create": true,
+        "refusal": {
+            "link": null,
+            "custom": null
+        },
+        "custom_note": null,
+        "summary": "1 link curto neste mês."
+    }
+}

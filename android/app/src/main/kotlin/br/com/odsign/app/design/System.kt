@@ -11,6 +11,7 @@ import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.PersistableBundle
 import android.provider.OpenableColumns
@@ -91,6 +92,18 @@ object TemporaryFiles {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         context.startActivity(Intent.createChooser(send, file.name).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+    }
+}
+
+/** Copia e compartilha um link: o texto não é segredo, e do Android 13 em diante o próprio sistema mostra o que foi copiado. */
+object LinkSharing {
+    fun copy(context: Context, link: String) {
+        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Link", link))
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(context, "Link copiado.", Toast.LENGTH_SHORT).show()
+    }
+
+    fun share(context: Context, link: String) {
+        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link), "Compartilhar o link"))
     }
 }
 

@@ -235,7 +235,7 @@ on-surface-variant `#41484d`/`#c0c7cd`, outline `#71787e`/`#8b9297` (campos), ou
 contornado, chip, área de envio), outline-variant `#e6e8ec`/`#41484d` (linhas) e as situações
 (cor, contêiner e tinta: danger `#ba1a1a` `#ffdad6` `#93000a`, success `#236a4c` `#aaf2cb` `#005236`, warning `#825500`
 `#ffddb2` `#624000`, info `#0b61a4` `#d2e4ff` `#00497f`; no escuro, os da seção Cores). Nada fora deles (o selo da marca
-`#098356` só no logotipo). Tipografia: Google Sans Flex no Android (a TTF oficial, em sp), SF Pro com Dynamic Type no
+`#098356` só no logotipo). Tipografia: Inter no Android (a TTF oficial, em sp; 28/12/2026), SF Pro com Dynamic Type no
 iPhone. Ícones: Material Symbols do gerador no Android (peso 300), SF Symbols em contorno no iPhone (o `paperplane.fill`
 do Enviar documento é o único preenchido, como o `SendFilled` do web).
 
@@ -395,7 +395,7 @@ Avatares: pessoas usam `UiAvatar` (foto de perfil `avatar_url` ou iniciais); con
 ## Tipografia
 
 Inter (28/12/2026, no lugar da Google Sans Flex: fonte variável, licença OFL, do pacote `@fontsource-variable/inter`; o app do
-Android segue com a Google Sans Flex, na TTF oficial sem alteração, e o do iPhone, com a SF Pro do sistema) em todo texto do app, do Superadmin, da assinatura e das páginas
+Android usa a mesma, na TTF oficial sem alteração, e o do iPhone, a SF Pro, a fonte da Apple) em todo texto do app, do Superadmin, da assinatura e das páginas
 públicas, com a escala do M3 da seção Tokens (`--type-*` e as classes do Tailwind de `theme.css`: `text-sm`
 14/20, `text-base` 16/24, `text-2xl` 24/32…; `font-semibold` = 500 e `font-bold` = 600, sem caixa-alta nem espaçamento
 extra entre letras nos rótulos). Roboto Mono em códigos (`font-mono`). `tabular-nums` só onde os números precisam se

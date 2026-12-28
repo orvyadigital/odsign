@@ -26,6 +26,7 @@ enum AppDestination: Hashable {
     case whatsapp
     case templates
     case contacts
+    case links
     case reports
     case settings
 }

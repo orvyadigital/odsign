@@ -435,6 +435,35 @@ public final class APIClient: Sendable {
         try await send("DELETE", "contacts/\(id)", as: MessageResponse.self).message
     }
 
+    // Links curtos (docs/modulos/links-curtos.md)
+
+    public func shortLinks(search: String? = nil, page: Int = 1) async throws -> Page<ShortLink> {
+        try await send("GET", "links", query: Self.listQuery(search: search, page: page), as: Page<ShortLink>.self)
+    }
+
+    public func shortLinkStanding() async throws -> ShortLinkStanding {
+        try await send("GET", "links/standing", as: DataEnvelope<ShortLinkStanding>.self).data
+    }
+
+    /// O final digitado está livre?
+    public func shortLinkEnding(_ typed: String) async throws -> ShortLinkEnding {
+        try await send("GET", "links/ending", query: [URLQueryItem(name: "ending", value: typed)], as: DataEnvelope<ShortLinkEnding>.self).data
+    }
+
+    /// `ending`: o final escolhido; sem ele, o servidor sorteia.
+    public func createShortLink(url: String, ending: String? = nil) async throws -> ShortLinkResult {
+        try await send("POST", "links", json: ShortLinkBody(url: url.trimmingCharacters(in: .whitespacesAndNewlines), ending: ending?.trimmingCharacters(in: .whitespacesAndNewlines)))
+    }
+
+    public func retargetShortLink(id: Int, url: String) async throws -> ShortLinkResult {
+        try await send("PUT", "links/\(id)", json: ShortLinkBody(url: url.trimmingCharacters(in: .whitespacesAndNewlines)))
+    }
+
+    /// Exclui de vez (o app confirma antes).
+    public func deleteShortLink(id: Int) async throws -> String {
+        try await send("DELETE", "links/\(id)", as: MessageResponse.self).message
+    }
+
     public func reports(days: Int) async throws -> Report {
         try await send("GET", "reports", query: [URLQueryItem(name: "days", value: String(days))], as: DataEnvelope<Report>.self).data
     }

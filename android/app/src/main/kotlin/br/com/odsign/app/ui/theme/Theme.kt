@@ -232,15 +232,15 @@ private fun OdsColors.scheme(): ColorScheme {
     )
 }
 
-/** Google Sans Flex (variável): o eixo de peso fixado em 400, 500 e 600. */
-val GoogleSansFlex = FontFamily(
-    Font(R.font.google_sans_flex, weight = FontWeight.W400, variationSettings = FontVariation.Settings(FontVariation.weight(400))),
-    Font(R.font.google_sans_flex, weight = FontWeight.W500, variationSettings = FontVariation.Settings(FontVariation.weight(500))),
-    Font(R.font.google_sans_flex, weight = FontWeight.W600, variationSettings = FontVariation.Settings(FontVariation.weight(600))),
+/** Inter (variável), a mesma família da web desde 28/12/2026: o eixo de peso fixado em 400, 500 e 600. */
+val Inter = FontFamily(
+    Font(R.font.inter, weight = FontWeight.W400, variationSettings = FontVariation.Settings(FontVariation.weight(400))),
+    Font(R.font.inter, weight = FontWeight.W500, variationSettings = FontVariation.Settings(FontVariation.weight(500))),
+    Font(R.font.inter, weight = FontWeight.W600, variationSettings = FontVariation.Settings(FontVariation.weight(600))),
 )
 
 private fun style(size: Int, line: Int, weight: FontWeight = FontWeight.W400, tracking: Double = 0.0) = TextStyle(
-    fontFamily = GoogleSansFlex,
+    fontFamily = Inter,
     fontWeight = weight,
     fontSize = size.sp,
     lineHeight = line.sp,

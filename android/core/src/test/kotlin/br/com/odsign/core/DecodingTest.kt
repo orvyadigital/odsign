@@ -3,6 +3,9 @@ package br.com.odsign.core
 import kotlinx.serialization.builtins.ListSerializer
 import br.com.odsign.core.models.Report
 import br.com.odsign.core.models.Contact
+import br.com.odsign.core.models.ShortLink
+import br.com.odsign.core.models.ShortLinkEnding
+import br.com.odsign.core.models.ShortLinkStanding
 import br.com.odsign.core.models.TemplateDetail
 import br.com.odsign.core.models.TemplateRow
 import br.com.odsign.core.models.Folder
@@ -106,6 +109,22 @@ class DecodingTest {
         // Plano e cobrança só como o endereço do site para o administrador (16/12/2026); fora dele, nada de plano.
         assertFalse("o app não fala de plano", fixture("me").lowercase().replace("/configuracoes/plano", "").contains("plano"))
         assertTrue(me.links.privacy.endsWith("/privacidade"))
+    }
+
+    /** Links curtos (28/12/2026). */
+    @Test
+    fun shortLinks() {
+        val (link, custom) = decodeApi<Page<ShortLink>>(fixture("short-links")).data
+        assertFalse(link.canEdit)
+        assertEquals("ods.li/catalogo-de-verao", custom.label)
+        assertTrue(custom.custom && custom.manages && custom.canEdit)
+        assertEquals("active", custom.situation)
+        val standing = decodeApi<DataEnvelope<ShortLinkStanding>>(fixture("short-links-standing")).data
+        assertTrue(standing.canCreate)
+        assertFalse(standing.closed || standing.onlyCustom)
+        assertEquals("loja-da-ana", decodeApi<DataEnvelope<ShortLinkEnding>>(fixture("short-link-ending")).data.ending)
+        assertEquals("Link curto criado.", decodeApi<MessageData<ShortLink>>(fixture("short-link-created")).message)
+        assertFalse(decodeApi<DataEnvelope<Me>>(fixture("me")).data.features.shortLinks.available)
     }
 
     @Test

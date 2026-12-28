@@ -54,6 +54,8 @@ struct WorkspaceView: View {
             TemplatesView()
         case .contacts:
             ContactsView()
+        case .links:
+            ShortLinksView()
         case .reports:
             ReportsView()
         case .settings:

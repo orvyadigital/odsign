@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 
 /*
  * O menu do site e as Configurações da pessoa no app (16/12/2026, docs/modulos/app-menu-e-configuracoes.md): perfil,
- * senha, verificação em duas etapas, pastas, modelos, contatos e relatórios.
+ * senha, verificação em duas etapas, pastas, modelos, contatos, links curtos e relatórios.
  */
 
 /** Um item do menu: disponível ou, fora do plano, o nome do plano mais barato que tem (o cadeado do site). */
@@ -26,6 +26,8 @@ data class AppFeatures(
     val contacts: FeatureItem = FeatureItem(),
     val reports: FeatureItem = FeatureItem(),
     val folders: FeatureItem = FeatureItem(),
+    /** Links curtos (28/12/2026): ausente no servidor antigo, e o item não aparece. */
+    val shortLinks: FeatureItem = FeatureItem(),
     val whatsappSigning: WhatsAppFeature = WhatsAppFeature(),
     /** Preencher com IA: sem leituras no mês, indisponível com o motivo; desligada (ou no servidor antigo), sem motivo, e nada aparece. */
     val aiRecipients: FeatureItem = FeatureItem(),
@@ -136,6 +138,48 @@ data class Contact(
     val taxId: String? = null,
     val company: String? = null,
 )
+
+/** Um link curto da conta (`GET /links`). */
+@Serializable
+data class ShortLink(
+    val id: Int,
+    val link: String,
+    /** O link sem o https, como as pessoas o leem. */
+    val label: String,
+    val url: String,
+    val custom: Boolean = false,
+    /** `active`, `paused` ou `blocked`. */
+    val situation: String = "active",
+    /** Quem criou ou o administrador: pode excluir. */
+    val manages: Boolean = false,
+    /** Pode trocar o destino: só o final personalizado, que não esteja bloqueado. */
+    val canEdit: Boolean = false,
+)
+
+/** Por que não dá para criar agora, com o final sorteado (`link`) e com o escolhido (`custom`); nulo: dá. */
+@Serializable
+data class ShortLinkRefusal(val link: String? = null, val custom: String? = null)
+
+/** O que a conta já criou e ainda pode criar (`GET /links/standing`), com as frases prontas do servidor. */
+@Serializable
+data class ShortLinkStanding(
+    val domain: String = "ods.li",
+    val canCreate: Boolean = false,
+    val refusal: ShortLinkRefusal = ShortLinkRefusal(),
+    val customNote: String? = null,
+    val summary: String = "",
+) {
+    /** Os links do mês acabaram, e ainda resta um final personalizado: só dá para criar escolhendo o final. */
+    val onlyCustom: Boolean get() = refusal.link != null && refusal.custom == null
+    val closed: Boolean get() = refusal.link != null && refusal.custom != null
+}
+
+/** O final digitado (`GET /links/ending`): como fica no link ou o problema dele. */
+@Serializable
+data class ShortLinkEnding(val ending: String? = null, val problem: String? = null)
+
+@Serializable
+data class ShortLinkBody(val url: String, val ending: String? = null)
 
 /** O formulário do contato (adicionar e editar), como a pessoa digitou. */
 data class ContactInput(val name: String = "", val email: String = "", val phone: String = "", val taxId: String = "", val company: String = "") {

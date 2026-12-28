@@ -228,6 +228,10 @@
                 "available": true,
                 "locked": null
             },
+            "short_links": {
+                "available": false,
+                "locked": null
+            },
             "whatsapp_signing": {
                 "available": false,
                 "locked": null,
