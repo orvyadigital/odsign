@@ -188,6 +188,7 @@ no fim da primeira tabela e mude a regra no `CLAUDE.md` e no documento do assunt
 | 27/12/2026 | Ícones dos cartões de destaque e de escolha (Uso do plano, Relatórios, Como funciona, Incluído em todos os planos e formas de pagamento) com o mesmo peso no círculo de 40: 24, no lugar de 20, com 28 nos desenhos baixos e 20 na marca do WhatsApp | `docs/design-system.md` |
 | 27/12/2026 | Fim dos widgets no site, na central de ajuda e no app: o chat e o assistente do Libredesk desligados de novo. No rodapé do site e da central, botões do YouTube, do Instagram, do Facebook e do WhatsApp (45) 3224-5101; a pesquisa da central sem o Ctrl+K | `docs/integracoes/atendimento.md`, `docs/site-e-ajuda.md` |
 | 27/12/2026 | O repositório passa a ser `orvyadigital/odsign`, no lugar de `viniciusluconi/odsign`, e o painel e o git do servidor entram no GitHub só com token fine-grained da conta `orvyadigital`. | `docs/integracoes/github.md` |
+| 27/12/2026 | O chat volta, só no site, com um assistente de IA que responde pela base de conhecimento e por uma cópia do código, em ambiente isolado, sem acesso às contas. No app e na central, segue sem widget | `docs/integracoes/atendimento.md`, `docs/site-e-ajuda.md` |
 | 28/12/2026 | Avisos de conta e de modelos dos escritórios do Orvya, que usam o mesmo aplicativo da Meta, passam a ser repassados ao Orvya; nada da conta do ODSign nem mensagem alguma sai, e nada das contas de lá é lido ou guardado aqui | `docs/integracoes/whatsapp.md` |
 
 ## Decisões substituídas

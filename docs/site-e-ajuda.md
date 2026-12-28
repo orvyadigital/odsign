@@ -33,7 +33,9 @@ O rodapé do site e o da central levam YouTube (`@od-sign`), Instagram (`@odsign
 - **Site:** `resources/views/site/partials/social.blade.php`, no rodapé e na Referência da API. Os endereços ficam em `config/site.php`:
   `profiles` (também o `sameAs` do JSON-LD) e `whatsapp`.
 - **Central:** escritos em cada página, em `.hcd-footer-social`.
-- **Widgets:** nenhum script de terceiros no site, na central nem no app. Não colocar chat nem botão flutuante sem nova decisão do dono.
+- **Widgets:** o site tem o chat do atendimento desde 27/12/2026, por decisão do dono (`integracoes/atendimento.md`), pelo `components/site/atendimento.blade.php`, no
+  fim do `components/site/layout.blade.php`; a Referência da API fica sem ele. Na central e no app, nenhum script de terceiros: não colocar chat nem botão flutuante lá
+  sem nova decisão do dono.
 
 ### Links curtos ligados para todos (26/12/2026)
 

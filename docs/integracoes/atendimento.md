@@ -19,6 +19,13 @@ também fecha as ferramentas do assistente (404); no site, os dois layouts não 
 continua lá; na central, o script saiu de todas as páginas, e o artigo Chat de atendimento redireciona para Falar com o suporte. O que
 este documento descreve abaixo é como funciona quando ligado.
 
+**De volta só no site em 27/12/2026, por decisão do dono, com outro assistente:** o widget da caixa **Site ODSign** do Libredesk
+(`atende.orvyadigital.com.br`), em `odsign.com.br`. Este assistente não identifica a pessoa e não vê nem altera contas: responde por
+uma base própria (central de ajuda, regras tiradas do código e planos ao vivo) e, quando ela não basta, consulta uma cópia do código. O
+que ele executa roda num contêiner isolado, sem rede, segredos, banco nem dados de clientes, e a cópia não leva estratégia, pendências
+nem relatórios. As ferramentas da conta, descritas abaixo, continuam desligadas, e o app e a central seguem sem widget. Tirar do site:
+apagar o `<x-site.atendimento />` do `components/site/layout.blade.php`. A configuração fica no servidor, fora deste repositório.
+
 **A central de ajuda não fica mais no Libredesk** (23/12/2026): é a da Hostinger, com as próprias páginas (`docs/site-e-ajuda.md`). Daqui é só o
 chat e o assistente.
 
