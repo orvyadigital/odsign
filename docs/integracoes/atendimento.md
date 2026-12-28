@@ -28,7 +28,7 @@ apagar o `<x-site.atendimento />` do `components/site/layout.blade.php`. A confi
 
 **Também no app do navegador (28/12/2026, por decisão do dono):** o mesmo widget e o mesmo assistente do site, sem acesso a contas. Fica no
 `WorkspaceLayout` dos clientes; não aparece no Superadmin, no "acessar como", na página de assinatura nem nos apps do celular. A
-pessoa entra identificada (JWT assinado com o segredo da caixa), para a equipe saber com quem fala. Ligar só depois de publicar as telas:
+pessoa entra identificada (JWT assinado com o segredo da caixa), para a equipe saber com quem fala. Ligado desde 28/12/2026:
 `support:atende --on`. As ferramentas da conta têm interruptor próprio (`--ferramentas-on`), desligado.
 
 **Limites do assistente (28/12/2026):** não executa mais comandos (a consulta à cópia do código saiu) e a caixa não recebe anexos. Um freio

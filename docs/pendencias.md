@@ -20,7 +20,7 @@ está na própria linha.
 | Documentos legais | Versão 2.18.6, de 26/12/2026, no site (links curtos, Google Web Risk e links grátis do site) |
 | Cadastro público | Ligado, com o Starter |
 | Cobrança em atraso | Conta suspensa depois de 7 dias. Com as decisões de 23/12/2026: só o envio para, 15 dias depois, com aviso por e-mail antes |
-| Atendimento | Chat e assistente ligados em 23/12/2026 por decisão do dono, com acesso completo à conta, também aos envelopes, antes dos textos legais (item 1). Desligado em 27/12; no site, de volta no mesmo dia com um assistente que não acessa contas; no app do navegador, pronto em 28/12, à espera da publicação e do `support:atende --on` |
+| Atendimento | Chat e assistente ligados em 23/12/2026 por decisão do dono, com acesso completo à conta, também aos envelopes, antes dos textos legais (item 1). Desligado em 27/12; no site, de volta no mesmo dia com um assistente que não acessa contas; no app do navegador, desde 28/12, com o mesmo assistente |
 
 ### Planos
 
