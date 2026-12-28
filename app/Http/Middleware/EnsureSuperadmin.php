@@ -56,7 +56,7 @@ class EnsureSuperadmin
             return redirect()->route('login')->with('status', $message);
         }
         $request->session()->put(self::SEEN, time());
-        // Verificação em duas etapas obrigatória (o app autenticador): sem ela, a área não abre e a pessoa vai ativar em Segurança.
+        // Verificação em duas etapas obrigatória, pelo app autenticador ou pelo WhatsApp: sem ela, a área não abre e a pessoa vai ativar em Segurança.
         if (TwoFactor::missing($user)) {
             if ($request->expectsJson() && ! $request->header('X-Inertia')) {
                 abort(403, 'Ative a verificação em duas etapas em Configurações › Segurança para abrir o Superadmin.');

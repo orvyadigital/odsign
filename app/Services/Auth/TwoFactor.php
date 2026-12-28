@@ -96,7 +96,7 @@ class TwoFactor
         return $user->is_superadmin && (bool) config('auth.two_factor.superadmin', true);
     }
 
-    /** A equipe do Superadmin usa só o app autenticador (28/12/2026): quem ainda usa o WhatsApp entra com ele e troca em Segurança. */
+    /** Com `superadmin_totp` ligado (nasce desligado), a equipe usa só o app autenticador: quem usa o WhatsApp entra com ele e troca em Segurança. */
     public static function totpOnly(User $user): bool
     {
         return self::required($user) && (bool) config('auth.two_factor.superadmin_totp', false);

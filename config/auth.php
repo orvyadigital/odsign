@@ -117,8 +117,8 @@ return [
     // Verificação em duas etapas (App\Services\Auth\TwoFactor): obrigatória para o Superadmin abrir a área dele.
     'two_factor' => [
         'superadmin' => (bool) env('SUPERADMIN_TWO_FACTOR', true),
-        // Para a equipe, só o app autenticador: o código pelo WhatsApp vai embora com o chip (28/12/2026).
-        'superadmin_totp' => (bool) env('SUPERADMIN_TWO_FACTOR', true),
+        // Só o app autenticador para a equipe: desligado por decisão do dono (28/12/2026), que usa o código pelo WhatsApp.
+        'superadmin_totp' => (bool) env('SUPERADMIN_TOTP_ONLY', false),
     ],
 
     // Minutos em que a identidade confirmada vale para as ações sensíveis (App\Services\Auth\AccessConfirmation); 0 desliga.

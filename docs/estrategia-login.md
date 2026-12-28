@@ -361,8 +361,8 @@ por ela no fim.
   usava o SMS não tinha o segredo do app, então a migração `two_factor_authenticator_only` desativou a verificação e a
   pessoa ativou de novo com o QR Code. A coluna `two_factor_method` voltou em 11/12/2026 (`two_factor_whatsapp`), com
   `totp` para quem já usava a verificação.
-- **Reforços de 28/12/2026:** no Superadmin, só o app autenticador (`auth.two_factor.superadmin_totp`): quem usa o WhatsApp entra com ele e é
-  levado a Segurança para trocar. Além dos 5 erros seguidos, 30 erros num dia param a verificação até o dia seguinte ou uma senha nova; e no
+- **Reforços de 28/12/2026:** o Superadmin segue com o app autenticador ou o WhatsApp. Exigir só o app autenticador saiu no mesmo dia, por
+  decisão do dono: a chave `auth.two_factor.superadmin_totp` (`SUPERADMIN_TOTP_ONLY`) fica desligada. Além dos 5 erros seguidos, 30 erros num dia param a verificação até o dia seguinte ou uma senha nova; e no
   máximo 20 códigos por dia por pessoa e finalidade (`VerificationCodes::MAX_PER_DAY`).
 - **Confirme que é você** (28/12/2026, `AccessConfirmation`, middleware `confirm`): antes de uma ação sensível, a pessoa informa a senha, o
   código do app autenticador ou, sem senha, um código por e-mail; vale 15 min no navegador (`auth.confirm_minutes`) e já nasce valendo ao
