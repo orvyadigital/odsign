@@ -26,10 +26,10 @@ que ele executa roda num contêiner isolado, sem rede, segredos, banco nem dados
 nem relatórios. As ferramentas da conta, descritas abaixo, continuam desligadas, e o app e a central seguem sem widget. Tirar do site:
 apagar o `<x-site.atendimento />` do `components/site/layout.blade.php`. A configuração fica no servidor, fora deste repositório.
 
-**Também no app do navegador (28/12/2026, por decisão do dono):** o mesmo widget e o mesmo assistente do site, sem acesso a contas. Fica no
+**Também no app do navegador (28/12/2026, por decisão do dono):** o mesmo widget e o mesmo assistente do site. Fica no
 `WorkspaceLayout` dos clientes; não aparece no Superadmin, no "acessar como", na página de assinatura nem nos apps do celular. A
 pessoa entra identificada (JWT assinado com o segredo da caixa), para a equipe saber com quem fala. Ligado desde 28/12/2026:
-`support:atende --on`. As ferramentas da conta têm interruptor próprio (`--ferramentas-on`), desligado.
+`support:atende --on`. As ferramentas da conta têm interruptor próprio (`--ferramentas-on`), ligado no mesmo dia ("Textos legais e dados de envelopes").
 
 **Limites do assistente (28/12/2026):** não executa mais comandos; quando a base não basta, só procura
 trechos na cópia do código. A caixa não recebe anexos. Um freio
@@ -99,14 +99,14 @@ fotos e códigos, que ela troca ou vê no app. O estorno do arrependimento e a e
 
 ## Textos legais e dados de envelopes
 
-A Política de privacidade e o Acordo 2.18.9 (28/12/2026, `docs/legal/textos-2.18.9.md`) descrevem o chat atual: só no site e no app do navegador,
-sem arquivos e sem acesso a contas nem envelopes. **Ligar as ferramentas da conta (`--ferramentas-on`), aceitar arquivos ou pôr o chat em outro
-lugar pede antes uma versão nova dos textos**; se o assistente voltar a consultar envelopes, que são Dados do Cliente, também o aviso de 30 dias do
-Acordo (7.2). `--envelopes-from=nunca` fecha só as ferramentas de envelope.
+A Política de privacidade e o Acordo 2.18.10 (28/12/2026, `docs/legal/textos-2.18.10.md`) descrevem o chat atual: só no site e no app do
+navegador, sem arquivos e sem acesso a envelopes; na conta, o assistente consulta e, com a confirmação do administrador identificado, muda
+plano, forma de pagamento, dados da conta e usuários. **Webhooks, envelopes, arquivos ou o chat em outro lugar pedem antes uma versão nova dos
+textos**; se o assistente voltar a consultar envelopes, que são Dados do Cliente, também o aviso de 30 dias do Acordo (7.2).
 
-**Proposta pronta para as ferramentas da conta, sem as de envelope:** `docs/legal/textos-2.18.10.md` (28/12/2026), à espera da revisão do dono.
-Publicada, liga-se com `--envelopes-from=nunca --ferramentas-on`. No servidor do atendimento, quem chama as ferramentas é uma ponte que guarda o
-token e só deixa passar `odsign_confirmar` quando a última mensagem da pessoa é um sim claro.
+**Ligado em 28/12/2026** com `--envelopes-from=nunca --ferramentas-on`. O cadastro no Libredesk leva só as ferramentas da conta: as de
+envelope e a de webhooks ficam de fora. Quem chama as ferramentas é uma ponte no servidor do atendimento, que guarda o token e só deixa passar
+`odsign_confirmar` quando a última mensagem da pessoa é um sim claro.
 
 **O mesmo chat no site e no app (28/12/2026):** ao encerrar, o assistente pede a nota de 1 a 5 estrelas, e a conversa parada por 2 horas se
 encerra sozinha. As boas respostas viram sugestão, que só entra na base depois de aprovada no painel.

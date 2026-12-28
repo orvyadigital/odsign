@@ -24,12 +24,12 @@ class LegalNotify extends Command
 
     protected $description = 'Avisa os administradores da versão nova da Política de privacidade e do Acordo de tratamento de dados';
 
-    /** Texto da versão atual (LegalInfo::VERSION). Os da 2.18.7 à 2.18.9 não foram enviados (docs/legal/textos-2.18.9.md). */
-    public const SUMMARY = 'A Política de privacidade e o Acordo de tratamento de dados agora descrevem o chat atual, que não acessa contas nem envelopes.';
+    /** Texto da versão atual (LegalInfo::VERSION). Os da 2.18.7 à 2.18.10 não foram enviados (docs/legal/textos-2.18.10.md). */
+    public const SUMMARY = 'A Política de privacidade e o Acordo de tratamento de dados agora dizem que o assistente do chat pode consultar e mudar a conta, a pedido do administrador. Ele não acessa envelopes.';
 
     public const LINES = [
-        'Publicamos a versão 2.18.9 da Política de privacidade, dos Termos de uso e do Acordo de tratamento de dados do ODSign, em vigor desde 28/12/2026.',
-        'O chat aparece no site e no aplicativo, no navegador. O assistente virtual tira dúvidas e não vê nem altera contas, documentos ou envelopes.',
+        'Publicamos a versão 2.18.10 da Política de privacidade, dos Termos de uso e do Acordo de tratamento de dados do ODSign, em vigor desde 28/12/2026.',
+        'O chat aparece no site e no aplicativo, no navegador. O assistente virtual tira dúvidas e, com a identidade confirmada, consulta a conta. A pedido de um administrador, e só depois da confirmação dele, também muda o plano, a forma de pagamento, os dados da conta e os usuários. Ele não vê nem altera documentos ou envelopes.',
         'A Política e os Termos dizem como é o aceite antes de assinar: a pessoa marca uma caixa, que vem desmarcada.',
         'A Política também explica os avisos de segurança por e-mail e o WhatsApp de atendimento.',
         'Se tiver dúvidas, fale conosco pelo canal de privacidade indicado na Política.',

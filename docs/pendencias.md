@@ -57,7 +57,7 @@ decidiu em 23/12/2026.
 
 ### Esperando o dono
 
-1. **Textos legais em vigor: 2.18.9, de 28/12/2026** (`legal/textos-2.18.9.md`), sem aviso aos administradores. Falta só a revisão de um
+1. **Textos legais em vigor: 2.18.10, de 28/12/2026** (`legal/textos-2.18.10.md`), sem aviso aos administradores. Falta só a revisão de um
    advogado.
 2. **Textos legais atrás do que já está ligado.** A proposta está em `legal/textos-2.19.md`, com cada trecho atual, o novo e o motivo.
    A Política e o Acordo 2.18 não citam: o WhatsApp por QR Code (número comum,

@@ -1,8 +1,8 @@
 # Política e Acordo 2.18.10: o assistente do chat resolve na conta
 
-**Situação:** proposta de 28/12/2026. O dono aprovou a Política no mesmo dia; **falta o aceite da frase do Acordo**, abaixo. Nada muda no site nem no app até a publicação. Parte da 2.18.9. Libera as
-ferramentas da conta do assistente (`support:atende --ferramentas-on`), que ficam desligadas até lá. As de envelope **não** entram: continuam
-fechadas (`--envelopes-from=nunca`), e por isso não há o aviso de 30 dias do Acordo (7.2).
+**Situação:** aprovada pelo dono e publicada em 28/12/2026, no site e no app, sem aviso aos administradores. Parte da 2.18.9 e libera as
+ferramentas da conta do assistente (`support:atende --ferramentas-on`). As de envelope **não** entram: continuam fechadas
+(`--envelopes-from=nunca`), e por isso não há o aviso de 30 dias do Acordo (7.2). A de webhooks, que o texto não cita, também fica de fora.
 
 **O que ela faz:** a 2.18.9 diz que o assistente não vê nem altera contas. Com as ferramentas, ele consulta e muda plano, cobranças, forma de
 pagamento, dados da conta e usuários, a pedido de um administrador identificado e depois da confirmação dele.
@@ -58,15 +58,7 @@ deixaria de ser verdade.
 
 > Atender no chat, sem consultar os envelopes
 
-**Situação desta frase:** achada em 28/12/2026, na hora de publicar, depois do aceite do dono ao resto do texto. Falta o aceite dela.
-
-## Ao publicar
-
-1. No mesmo dia, no site (`resources/views/site/legal/privacy.blade.php`) e no app (`app/Support/LegalInfo.php` e
-   `app/Console/Commands/LegalNotify.php`), pelo caminho de sempre.
-2. Só depois, ligar as ferramentas: `docs/integracoes/atendimento.md`, "Operar".
-3. Atualizar "Textos legais e dados de envelopes" em `docs/integracoes/atendimento.md` e a linha 1 de `docs/pendencias.md`.
-
-**Para o dono decidir:** se avisa os administradores (`legal:notify`), já que o assistente passa a mudar contas.
+**Para o dono decidir:** se avisa os administradores (`legal:notify`), já que o assistente passa a mudar contas; e se ajusta no Acordo, 7.2, "a
+Anthropic recebe só o que a pessoa escrever na conversa" para "dos envelopes, a Anthropic recebe só o que a pessoa escrever na conversa".
 
 **Para o advogado:** o mesmo da 2.18.9.
