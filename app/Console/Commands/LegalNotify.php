@@ -24,13 +24,13 @@ class LegalNotify extends Command
 
     protected $description = 'Avisa os administradores da versão nova da Política de privacidade e do Acordo de tratamento de dados';
 
-    /** Texto da versão atual (LegalInfo::VERSION). O da 2.18.7 não foi enviado, por decisão do dono (docs/legal/textos-2.18.7.md). */
-    public const SUMMARY = 'A Política de privacidade agora explica as novidades do ODSign pelo WhatsApp, só para quem aceitar receber.';
+    /** Texto da versão atual (LegalInfo::VERSION). Os da 2.18.7 e da 2.18.8 não foram enviados (docs/legal/textos-2.18.8.md). */
+    public const SUMMARY = 'A Política de privacidade e o Acordo de tratamento de dados agora descrevem o chat atual, que não acessa contas nem envelopes.';
 
     public const LINES = [
-        'Publicamos a versão 2.18.7 da Política de privacidade do ODSign, em vigor desde 26/12/2026. Os Termos de uso e o Acordo de tratamento de dados não mudaram.',
-        'O ODSign pode enviar novidades e ofertas pelo WhatsApp só a quem aceitar. Ninguém entra na lista sozinho: a opção vem desmarcada, e toda mensagem tem o botão Não quero receber.',
-        'O nome, o celular e o e-mail que você informa nos envelopes e nos contatos nunca são usados para isso.',
+        'Publicamos a versão 2.18.8 da Política de privacidade e do Acordo de tratamento de dados do ODSign, em vigor desde 28/12/2026. O conteúdo dos Termos de uso não mudou.',
+        'O chat aparece no site e no aplicativo, no navegador. O assistente virtual tira dúvidas e não vê nem altera contas, documentos ou envelopes.',
+        'A Política também explica os avisos de segurança por e-mail e o WhatsApp de atendimento.',
         'Se tiver dúvidas, fale conosco pelo canal de privacidade indicado na Política.',
     ];
 

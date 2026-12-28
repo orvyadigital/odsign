@@ -57,9 +57,9 @@ decidiu em 23/12/2026.
 
 ### Esperando o dono
 
-1. **Textos legais ainda com o chat** (`integracoes/atendimento.md`): o chat e o assistente saíram do site, da central e do app em
-   27/12/2026, e a Política de privacidade, o Acordo e a lista de cookies do site seguem descrevendo os dois. Falta uma versão que os
-   retire e que trate do WhatsApp (45) 3224-5101, posto nos rodapés no mesmo dia: a Política diz que o WhatsApp não tem atendimento.
+1. **Textos legais do chat: publicados em 28/12/2026** (`legal/textos-2.18.8.md`), sem aviso aos administradores. Faltam: conferir e
+   excluir as conversas de 23 a 27/12/2026 no servidor antigo do chat (Locaweb), e acertar a seção 12.2 da Política e a 19.1 dos Termos, que não
+   citam a caixa marcada antes de assinar.
 2. **Textos legais atrás do que já está ligado.** A proposta está em `legal/textos-2.19.md`, com cada trecho atual, o novo e o motivo.
    A Política e o Acordo 2.18 não citam: o WhatsApp por QR Code (número comum,
    sem os termos de tratamento de dados da plataforma comercial da Meta); o registro do número em hash e da hora da última

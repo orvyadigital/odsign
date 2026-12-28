@@ -99,17 +99,10 @@ fotos e códigos, que ela troca ou vê no app. O estorno do arrependimento e a e
 
 ## Textos legais e dados de envelopes
 
-A Política de privacidade, o Acordo e os Termos 2.17 (publicados em 11/12/2026, `docs/legal/textos-2.17.md`) registram o
-**fim** do chat, do assistente virtual e da consulta da conta pelo assistente. O chat deste documento foi ligado no mesmo
-dia, depois da 2.17: até uma versão nova dos textos voltar a prevê-los (finalidade, a Anthropic como suboperadora no
-atendimento e o cookie do widget, `libredesk-*`), o chat fica em desacordo com os textos publicados: risco aceito pelo
-dono em 11/12/2026 e encerrado com a decisão de 22/12/2026 de desligar.
-
-Os dados dos envelopes são Dados do Cliente, e o Acordo (7.2) pede 30 dias de aviso antes de um suboperador novo. O aviso
-de 08/12/2026 (textos 2.16) para o assistente foi encerrado pela 2.17. Por isso as ferramentas de envelope
-ficaram fechadas (`--envelopes-from=nunca`) até 23/12/2026, quando o dono decidiu abri-las antes do aviso, junto com a volta do chat:
-risco aceito por ele, que só acaba com os textos novos e o aviso enviado (`docs/pendencias.md`, item 1). Para fechar só elas de novo:
-`--envelopes-from=nunca`.
+A Política de privacidade e o Acordo 2.18.8 (28/12/2026, `docs/legal/textos-2.18.8.md`) descrevem o chat atual: só no site e no app do navegador,
+sem arquivos e sem acesso a contas nem envelopes. **Ligar as ferramentas da conta (`--ferramentas-on`), aceitar arquivos ou pôr o chat em outro
+lugar pede antes uma versão nova dos textos**; se o assistente voltar a consultar envelopes, que são Dados do Cliente, também o aviso de 30 dias do
+Acordo (7.2). `--envelopes-from=nunca` fecha só as ferramentas de envelope.
 
 ## Operar
 

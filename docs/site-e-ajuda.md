@@ -8,7 +8,7 @@ com o Pague pelo uso e a faixa dele na inicial (`docs/modulos/pague-pelo-uso.md`
 ## Central de ajuda
 
 **A que vale é a da Hostinger, e ela acompanha o app:** mudou uma regra, uma tela ou um texto que ela explica, o artigo muda na mesma
-entrega (decisão do dono de 23/12/2026). A central "odsign" do Libredesk não existe mais; o chat do Libredesk saiu em 27/12/2026
+entrega (decisão do dono de 23/12/2026). A central "odsign" do Libredesk não existe mais, e a da Hostinger não tem chat
 (`docs/integracoes/atendimento.md`).
 
 - **Páginas prontas, sem painel nem banco:** cada artigo é `_p/articles/{slug}.html` e a versão em texto `{slug}.md`; as coleções ficam em
@@ -34,8 +34,8 @@ O rodapé do site e o da central levam YouTube (`@od-sign`), Instagram (`@odsign
   `profiles` (também o `sameAs` do JSON-LD) e `whatsapp`.
 - **Central:** escritos em cada página, em `.hcd-footer-social`.
 - **Widgets:** o site tem o chat do atendimento desde 27/12/2026, por decisão do dono (`integracoes/atendimento.md`), pelo `components/site/atendimento.blade.php`, no
-  fim do `components/site/layout.blade.php`; a Referência da API fica sem ele. Na central e no app, nenhum script de terceiros: não colocar chat nem botão flutuante lá
-  sem nova decisão do dono.
+  fim do `components/site/layout.blade.php`; a Referência da API fica sem ele. O app do navegador tem o mesmo chat desde 28/12/2026. Na central, nenhum script de terceiros: não colocar
+  chat nem botão flutuante lá sem nova decisão do dono.
 
 ### Links curtos ligados para todos (26/12/2026)
 

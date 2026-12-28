@@ -193,6 +193,7 @@ no fim da primeira tabela e mude a regra no `CLAUDE.md` e no documento do assunt
 | 28/12/2026 | O botão do chat também no app do navegador, com o mesmo assistente do site, que não acessa contas. O chat e as ferramentas da conta passam a ter interruptores separados, e o assistente deixa de executar comandos e de receber anexos, com limite de mensagens por pessoa e por dia | `docs/integracoes/atendimento.md` |
 | 28/12/2026 | Revisão de segurança do aplicativo: **Confirme que é você** nas ações sensíveis; o Superadmin só com o app autenticador e com sessão curta; avisos por e-mail de novo acesso, senha, celular e token; tetos diários de mensagens, códigos, convites e leituras da IA; até 1.000 páginas por PDF; política de conteúdo e permissões do navegador nas telas | `docs/estrategia-login.md`, `docs/integracoes/anthropic.md`, `docs/iso-27001.md` |
 | 28/12/2026 | Código de acesso com pelo menos 6 caracteres; o que já foi definido continua valendo | `docs/modulos/access-code.md` |
+| 28/12/2026 | Política de privacidade e Acordo 2.18.8, em vigor no dia, sem aviso aos administradores: descrevem o chat atual, que não acessa contas nem envelopes, os avisos de segurança por e-mail e o WhatsApp de atendimento do rodapé, no lugar do chat encerrado em 27/12/2026 | Decisão do dono; `docs/legal/textos-2.18.8.md` |
 
 ## Decisões substituídas
 
