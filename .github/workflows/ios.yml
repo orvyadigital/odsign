@@ -39,7 +39,7 @@ on:
         description: Número do build (preparar e revisao)
         type: string
       capturas:
-        description: Id da execução com as capturas (preparar)
+        description: Id da execução com as capturas (preparar; vazio mantém as da versão anterior)
         type: string
       maquina:
         description: Imagem do macOS só nesta execução (vazio usa a IOS_MACOS_RUNNER)
@@ -240,7 +240,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Capturas
-        if: inputs.lane == 'preparar'
+        if: inputs.lane == 'preparar' && inputs.capturas != ''
         env:
           GH_TOKEN: ${{ github.token }}
           CAPTURAS: ${{ inputs.capturas }}
@@ -257,7 +257,7 @@ jobs:
           export ASC_KEY_PATH="$RUNNER_TEMP/asc.p8"
           trap 'rm -f "$ASC_KEY_PATH"' EXIT
           (umask 077; echo "$ASC_KEY_P8_BASE64" | base64 --decode > "$ASC_KEY_PATH")
-          export APP_SCREENSHOTS="$RUNNER_TEMP/capturas"
+          if [ -d "$RUNNER_TEMP/capturas" ]; then export APP_SCREENSHOTS="$RUNNER_TEMP/capturas"; fi
           case "$LANE" in
             preparar) php ios/scripts/asc.php prepare ;;
             revisao) php ios/scripts/asc.php submit ;;

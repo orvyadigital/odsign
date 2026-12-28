@@ -374,6 +374,7 @@ Mudou um campo da API do app: rode com a variável e os testes do núcleo.
    tags. A máquina do macOS vem da variável `IOS_MACOS_RUNNER` (`macos-26-intel` desde 27/12/2026: as arm64 e a `macos-15-intel` não saíam da fila); o campo
    `maquina` troca só naquele disparo. A opção `capturas` refaz só as da loja, nos dois tamanhos: usar `macos-26` ou `macos-15`
    (a que tiver máquina livre), porque o iPhone 17 Pro Max trava no Intel (24/12/2026). Sem máquina livre, o GitHub cancela em 15 min: é só repetir.
+   Se as cinco telas da loja não mudaram, `preparar` com `capturas` vazio mantém as da versão anterior, conferidas (28/12/2026, 1.8.0).
    **Codemagic** (parado desde 24/12/2026: a chave da API e o certificado dele foram revogados; para voltar, precisa da
    chave e do certificado novos. Era a alternativa ao `testflight`, desde 30/11/2026, na conta pessoal do Codemagic, ao lado do app do
    Orvya, da mesma empresa): app `odsign` ligado ao repositório, workflow `ios-app-store` do `codemagic.yaml`

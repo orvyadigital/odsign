@@ -279,7 +279,8 @@ function prepare(array $args, string $metadata): void
 {
     $number = option($args, 'version', 'APP_VERSION');
     $buildNumber = option($args, 'build', 'APP_BUILD');
-    $screenshots = option($args, 'screenshots', 'APP_SCREENSHOTS');
+    // Sem a pasta, ficam as capturas que a Apple copia da versão anterior (28/12/2026: as telas da loja não mudaram).
+    $screenshots = (string) ($args['screenshots'] ?? getenv('APP_SCREENSHOTS'));
 
     // Tudo o que é local é conferido antes de mudar qualquer coisa na Apple.
     $texts = (string) file_get_contents("{$metadata}/pt-BR/textos.md");
@@ -290,8 +291,8 @@ function prepare(array $args, string $metadata): void
     $notes = trim($m[1]);
     $sets = [];
     foreach (['APP_IPHONE_67' => 'iphone-17-pro-max', 'APP_IPHONE_61' => 'iphone-17-pro'] as $type => $folder) {
-        $sets[$type] = glob("{$screenshots}/{$folder}/0[1-5]-*.png") ?: [];
-        count($sets[$type]) === 5 || throw new RuntimeException("Esperava 5 capturas em {$folder}.");
+        $sets[$type] = $screenshots === '' ? [] : (glob("{$screenshots}/{$folder}/0[1-5]-*.png") ?: []);
+        $screenshots === '' || count($sets[$type]) === 5 || throw new RuntimeException("Esperava 5 capturas em {$folder}.");
     }
 
     $app = appId($args);
@@ -331,6 +332,14 @@ function prepare(array $args, string $metadata): void
         $existing[$set['attributes']['screenshotDisplayType']] = $set['id'];
     }
     foreach ($sets as $type => $files) {
+        if ($files === []) {
+            $kept = isset($existing[$type]) ? api($args, 'GET', "/v1/appScreenshotSets/{$existing[$type]}/appScreenshots?limit=50")['data'] ?? [] : [];
+            $ready = array_filter($kept, fn ($shot) => ($shot['attributes']['assetDeliveryState']['state'] ?? '') === 'COMPLETE');
+            count($kept) === 5 && count($ready) === 5 || throw new RuntimeException("A versão não herdou as 5 capturas {$type}: rode a opção capturas e informe a execução.");
+            out("Capturas {$type}: as 5 da versão anterior.");
+
+            continue;
+        }
         $set = $existing[$type] ?? api($args, 'POST', '/v1/appScreenshotSets', ['data' => [
             'type' => 'appScreenshotSets',
             'attributes' => ['screenshotDisplayType' => $type],

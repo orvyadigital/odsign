@@ -225,7 +225,7 @@ assinatura de apps da Play e o da chave de upload, e o Google Cloud tem um clien
   - Ela foi convidada no Play Console só para o ODSign, com "Enviar para produção" e "Liberar apps para as faixas de teste".
   - As APIs `androidpublisher`, `iamcredentials` e `sts` estão ligadas.
   - Ambiente `google-play` do GitHub, variáveis `PLAY_WIF_PROVIDER` e `PLAY_SERVICE_ACCOUNT`.
-- **Secrets da assinatura**, no mesmo ambiente: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PROPERTIES` e `ANDROID_FIREBASE_PROPERTIES`. Quem grava é o dono, com `android/scripts/github-secrets.sh`, que lê os arquivos de `android/signing/` e o `android/firebase.properties` sem mostrar os valores.
+- **Secrets da assinatura**, no mesmo ambiente: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PROPERTIES` e `ANDROID_FIREBASE_PROPERTIES`. Quem grava é o dono (em 28/12/2026, o agente, a pedido dele, porque o repositório refeito tinha ficado sem eles), com `android/scripts/github-secrets.sh`, que lê os arquivos de `android/signing/` e o `android/firebase.properties` sem mostrar os valores.
 - **Versão:** o `versionCode` é o do `android/app/build.gradle.kts`, e cada envio precisa de um número novo.
 - **Situação (16/12/2026):** a versão 5 (1.3.0, sessão do Firebase) foi enviada aos testes internos pela primeira execução
   do `android.yml` (`interno`) e, no mesmo dia, levada à Produção pelo `promover`: lançamento completo enviado à
@@ -234,7 +234,8 @@ assinatura de apps da Play e o da chave de upload, e o Google Cloud tem um clien
   A versão 7 (1.4.1, correções da revisão de 23/12/2026) não foi enviada: as correções dela vão na versão 8 (1.5.0, com o Preencher com IA e
   o papel de quem assina), enviada aos testes internos e, no mesmo dia (24/12/2026), à Produção, em análise. A versão 9 (1.6.0)
   soma a entrada pelo celular e ficou nos testes internos; a versão 10 (1.6.0), com os
-  blocos sem borda, foi à Produção em 24/12/2026, no lugar da 8, e está no Google Play desde 25/12/2026. Rode `interno` antes de `promover`, que leva a mais nova dos testes internos.
+  blocos sem borda, foi à Produção em 24/12/2026, no lugar da 8, e está no Google Play desde 25/12/2026. A versão 11 (1.7.0), com os
+  Links curtos, um PDF assinado para cada documento e a Inter, passou pelos testes internos e foi à Produção em 28/12/2026, em análise. Rode `interno` antes de `promover`, que leva a mais nova dos testes internos.
 
 ## Resumo das regras
 
