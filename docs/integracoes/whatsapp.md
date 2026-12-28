@@ -217,7 +217,11 @@ Na aba Conexão, a Cloud API se conecta de duas formas, que gravam as mesmas cre
 como sempre) e **Pela tela da Meta**. Na segunda, a pessoa clica em **Continuar na Meta**, entra com o Facebook de quem
 administra o portfólio, volta, escolhe o número e clica em **Conectar este número**. O token permanente é gerado no servidor.
 
-- **O aplicativo:** o **ODSign**, do portfólio **Orvya Digital**, o mesmo das credenciais. É o Login do Facebook para Empresas,
+**Fora de uso desde 28/12/2026:** a conexão é a **Manual**, com o aplicativo próprio do ODSign (seção Aplicativo próprio do
+ODSign). A preparação abaixo foi feita no aplicativo antigo, que ficou só com o Orvya, e o **ID da configuração** salvo é o dele: para
+usar este método de novo, refazer os cinco passos no aplicativo novo, com `business_management`, e trocar o ID.
+
+- **O aplicativo:** o mesmo das credenciais. É o Login do Facebook para Empresas,
   por redirecionamento, sem o SDK da Meta na página.
 - **Por que não o Cadastro incorporado (Embedded Signup):** ele conecta contas de clientes, e a Meta recusa a conta que está no
   portfólio dono do aplicativo (erro 3441128). A conta WhatsApp Business do ODSign está nesse portfólio.
@@ -243,11 +247,29 @@ administra o portfólio, volta, escolhe o número e clica em **Conectar este nú
 5. Em **Análise do app › Permissões e recursos**, peça o **acesso avançado** a `public_profile`: a Meta o exige para usar este login
    (o requisito é a verificação da empresa). As outras permissões ficam no acesso padrão, que vale para quem tem função no app.
 
-Os cinco passos foram feitos em 24/12/2026 (configuração **WhatsApp do ODSign**). Falta a primeira conexão de verdade.
+Os cinco passos foram feitos em 24/12/2026, no aplicativo antigo (configuração **WhatsApp do ODSign**).
 
 Quem entra precisa ter função no aplicativo e controle total do portfólio. **Ainda não conferido com a Meta de verdade** (os
 testes usam respostas simuladas): o limite de usuários do sistema do portfólio e a atribuição da conta a eles. Se a Meta recusar
 criar o ODSign, escolha um usuário do sistema que já existe.
+
+## Aplicativo próprio do ODSign (28/12/2026)
+
+O ODSign tem um aplicativo da Meta só dele, chamado **ODSign**, no mesmo portfólio da conta WhatsApp Business, e se conecta pelo
+método **Manual**. O aplicativo que era dividido com o Orvya passou a se chamar **Orvya** e ficou só com ele.
+
+- **Sem análise do app:** o acesso padrão a `whatsapp_business_management` e `whatsapp_business_messaging` basta para uma conta do
+  próprio portfólio. Só atender contas de outras empresas pediria a análise. O aplicativo precisa estar **publicado**: sem isso, a Meta
+  só manda os webhooks de teste.
+- **O que ele tem:** o caso de uso do WhatsApp, a Política e os Termos do site, e o usuário do sistema **ODSign** com a conta e com o
+  aplicativo (Desenvolver app). O token não tem validade.
+- **Conferido em 28/12/2026:** token do aplicativo novo, número conectado, 8 modelos aprovados (são da conta, não do aplicativo), os
+  10 eventos do webhook, a conta inscrita e uma mensagem de teste enviada, entregue e lida, com a situação recebida pelo webhook.
+  Ainda não conferido: a Assinatura pelo WhatsApp (o Flow) com o aplicativo novo.
+- **O endereço do webhook só aceita a assinatura do aplicativo salvo** (segredo do app): o que o aplicativo Orvya ainda mandar para cá
+  é recusado (401).
+- **Ao gerar o token**, escolher o aplicativo **ODSign**. A Meta pode abrir duas janelas de token, uma sobre a outra, por causa de um
+  pedido antigo; com o do outro aplicativo, tudo responde "Invalid appsecret_proof".
 
 ## Configuração na Meta (passo a passo)
 
@@ -255,7 +277,7 @@ Para o método Manual. Pela tela da Meta, os passos 2 a 5 são feitos pelo ODSig
 
 
 1. **Meta for Developers**: crie um app do tipo Empresa e adicione o produto WhatsApp. Anote o **ID do app** e o **segredo do app** (Configurações › Básico).
-2. **Gerenciador de Negócios › Usuários do sistema**: crie um usuário (Admin), atribua o app e a conta WhatsApp Business (acesso total) e gere um token **sem expiração** com `business_management`, `whatsapp_business_management` e `whatsapp_business_messaging`.
+2. **Gerenciador de Negócios › Usuários do sistema**: crie um usuário (Admin), atribua o app e a conta WhatsApp Business (acesso total) e gere um token **sem expiração**, para o aplicativo do ODSign, com `whatsapp_business_management` e `whatsapp_business_messaging` (`business_management` só faz falta no método Pela tela da Meta).
 3. **WhatsApp Manager**: anote o **ID da conta WhatsApp Business** e o **ID do número** (não é o telefone). O número precisa estar "Conectado" na Cloud API; se não estiver, registre em Superadmin › WhatsApp › Visão geral › Registrar (PIN de 6 dígitos).
 4. **Superadmin › WhatsApp › Conexão**: cole os dados, salve (o token de verificação é gerado), ligue e **Testar conexão**.
 5. **Webhook**: em Superadmin › WhatsApp › Visão geral › Webhook, **Configurar automaticamente** (com ID e segredo do app: `POST /{app-id}/subscriptions` com a URL `APP_URL/webhooks/whatsapp`, o token de verificação e os campos, desde 26/12/2026 com o `user_preferences`, `messages, message_template_status_update, message_template_quality_update, template_category_update, phone_number_quality_update, phone_number_name_update, account_update, account_review_update, business_capability_update, user_preferences`; e `POST /{waba-id}/subscribed_apps`). `user_preferences` foi inscrito em produção em 11/11/2026. Sem o ID/segredo, configure a mesma URL e token no App Dashboard › WhatsApp › Configuração. O app da Meta precisa estar em modo **Live** para receber webhooks.
@@ -309,7 +331,9 @@ Outro sistema ligado ao mesmo número pode pôr o endereço dele no número (`we
 
 ## Contas de outros sistemas no mesmo aplicativo
 
-O aplicativo da Meta também conecta os números dos escritórios do Orvya. As conversas deles vão direto para o Orvya, mas os avisos de conta e de modelos só chegam aqui. O ODSign não lê nem guarda nada dessas contas e, com `WHATSAPP_RELAY_URL` no `.env`, repassa só esses avisos, com o corpo e a assinatura originais (`WhatsAppService::relay`, job `RelayWhatsAppAccountEvent`). Mensagens e qualquer evento da conta do ODSign nunca são repassados. Vazio, o repasse fica desligado.
+**Desde 28/12/2026 o aplicativo é só do ODSign**, e nenhum aviso dos escritórios do Orvya chega mais aqui: o Orvya os recebe no próprio endereço, depois de ligar isso no Super Admin dele. O repasse abaixo continua no código, sem função, e o `WHATSAPP_RELAY_URL` pode sair do `.env`.
+
+Como era: o aplicativo da Meta também conectava os números dos escritórios do Orvya. As conversas deles vão direto para o Orvya, mas os avisos de conta e de modelos só chegam aqui. O ODSign não lê nem guarda nada dessas contas e, com `WHATSAPP_RELAY_URL` no `.env`, repassa só esses avisos, com o corpo e a assinatura originais (`WhatsAppService::relay`, job `RelayWhatsAppAccountEvent`). Mensagens e qualquer evento da conta do ODSign nunca são repassados. Vazio, o repasse fica desligado.
 
 As contas do ODSign (`WhatsAppService::ownAccounts`) são a que envia, a salva no painel, mesmo desligada, e as que já foram usadas, guardadas em `whatsapp.accounts` (settings) quando chega um aviso delas. Depois de trocar de conta, a situação do que saiu pela anterior, os toques nos botões e a saída das novidades continuam valendo; os modelos e o retrato são só da atual. Se uma conta antiga passar a ser de um escritório do Orvya, tirar o ID dela dessa lista.
 

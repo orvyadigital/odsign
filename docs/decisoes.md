@@ -196,6 +196,7 @@ no fim da primeira tabela e mude a regra no `CLAUDE.md` e no documento do assunt
 | 28/12/2026 | Código de acesso com pelo menos 6 caracteres; o que já foi definido continua valendo | `docs/modulos/access-code.md` |
 | 28/12/2026 | Política de privacidade e Acordo 2.18.8, em vigor no dia, sem aviso aos administradores: descrevem o chat atual, que não acessa contas nem envelopes, os avisos de segurança por e-mail e o WhatsApp de atendimento do rodapé, no lugar do chat encerrado em 27/12/2026 | Decisão do dono; `docs/legal/textos-2.18.8.md` |
 | 28/12/2026 | Política, Termos e Acordo 2.18.9, em vigor no dia, sem aviso aos administradores: o aceite antes de assinar é pela caixa, sempre desmarcada (12.2 e 19.1), e sai a Locaweb, que o ODSign nunca usou | `docs/legal/textos-2.18.9.md` |
+| 28/12/2026 | Aplicativo da Meta só do ODSign, publicado e sem análise, ligado pela conexão Manual ao (45) 3189-0029; o antigo fica só com o Orvya, sem repasse de avisos; o envio volta do QR Code para a Cloud API | Decisão do dono; `docs/integracoes/whatsapp.md` |
 
 ## Decisões substituídas
 

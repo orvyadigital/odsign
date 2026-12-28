@@ -48,7 +48,7 @@ decidiu em 23/12/2026.
 - **Integrações:** ligadas o e-mail, o WhatsApp (Cloud API), a SMS Mais, o Asaas, o S3, o Google, a Apple, a FreeTSA, a DigiCert, o
   selo ICP-Brasil, a Anthropic, o Google Ads, o GitHub, os webhooks e, desde 26/12/2026, o Google Web Risk (item 11). Desligado: o
   WhatsApp por QR Code. A linha `codex_personal_10` está desligada e não tem código nenhum (item 17).
-- **WhatsApp:** a conexão em uso é a Cloud API da Meta, desde 25/12/2026, e o texto comum com a conversa aberta está ligado. A
+- **WhatsApp:** a conexão em uso é a Cloud API da Meta, pelo aplicativo próprio do ODSign desde 28/12/2026, e o texto comum com a conversa aberta está ligado. A
   Assinatura pelo WhatsApp depende dela: com o QR Code (WAHA) em uso, o item **Aceite via WhatsApp** some do menu, e o envelope que
   já estava nesse modo recebe o convite com link (item 9).
 - **Carimbo do tempo:** o último teste da FreeTSA (14/12/2026) falhou; a DigiCert está ligada como reserva.
@@ -131,9 +131,9 @@ no site, nas lojas e nos textos legais: o roteiro do servidor (fora do repositó
 15. **WhatsApp:** rever os modelos recusados pela Meta e apagar o `confirmacao_cadastro`, sem uso desde 07/12/2026. Na mesma
     revisão, que pede nova aprovação: `odsign_convite` e `odsign_lembrete` com um texto que sirva a quem não assina; e criar e, depois
     de aprovados, escolher em Mensagens o `odsign_concluido_v2` e o `odsign_assinar_v3` (passo a passo em
-    `integracoes/whatsapp.md`, Modelo de cada ação). Conexão pela tela da Meta:
-    no ar e com o aplicativo preparado desde 24/12/2026; falta a primeira conexão de verdade (mesmo documento, Conectar pela
-    tela da Meta).
+    `integracoes/whatsapp.md`, Modelo de cada ação). **Aplicativo próprio**
+    (28/12/2026, mesmo documento): falta uma Assinatura pelo WhatsApp de verdade, a Meta aprovar o nome do número e, no Super Admin
+    do Orvya, o dono ligar **Receber eventos no Orvya**; depois, tirar o `WHATSAPP_RELAY_URL` e o repasse.
     **Marketing** (26/12/2026, `modulos/whatsapp-marketing.md`, Ordem para começar a enviar): ligado, com a Política 2.18.7
     em vigor, sem aviso aos administradores (`legal/textos-2.18.7.md`), e com os convites na tela desligados. Faltam a nova versão do
     `odsign_plano_uso` com o botão Não quero receber, aprovada pela Meta, o artigo da central sobre Meu perfil e a revisão do advogado.
