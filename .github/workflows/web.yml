@@ -44,9 +44,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Os mesmos binários da imagem de produção (docker/php/Dockerfile): qpdf e Ghostscript nos PDFs, Tesseract no OCR.
+      # Os mesmos binários da imagem de produção (docker/php/Dockerfile): qpdf e Ghostscript nos PDFs.
       - name: Binários do sistema
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends qpdf ghostscript tesseract-ocr tesseract-ocr-por
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends qpdf ghostscript
 
       - uses: shivammathur/setup-php@v2
         with:

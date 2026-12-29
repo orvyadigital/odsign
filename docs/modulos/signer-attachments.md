@@ -1,7 +1,7 @@
 # Documentos pedidos a quem assina — `signer_attachments`
 
 Funcionalidade da área app (clientes), ligada por padrão (Superadmin › Planos liga e desliga por plano). Em Preparar, o
-remetente pede a cada signatário documentos para enviar antes de assinar (RG ou CNH, comprovante de residência,
+remetente pede a cada signatário documentos para enviar antes de assinar (documento pessoal, comprovante de residência,
 contrato social...). Quem assina envia PDF, JPG ou PNG pela página de assinatura; os arquivos ficam cifrados no disco de
 documentos, só o remetente e os administradores da conta os abrem (nunca no "acessar como"), cada abertura vai para o
 histórico do envelope e a trilha de assinaturas lista o nome e o SHA-256 de cada um em "Documentos enviados pelos

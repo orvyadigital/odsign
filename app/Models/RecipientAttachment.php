@@ -7,8 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Documento enviado por quem assina, pedido pelo remetente em Preparar (recipients.attachment_requests): RG, comprovante
- * de residência, contrato social... O arquivo fica cifrado no disco de documentos (SignerAttachments::read) e só o
+ * Documento enviado por quem assina, pedido pelo remetente em Preparar (recipients.attachment_requests): documento pessoal,
+ * comprovante de residência, contrato social... O arquivo fica cifrado no disco de documentos (SignerAttachments::read) e só o
  * remetente e os administradores da conta o veem; a trilha de assinaturas lista o nome e o SHA-256 de cada um.
  */
 class RecipientAttachment extends Model

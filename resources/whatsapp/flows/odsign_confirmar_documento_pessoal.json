@@ -25,17 +25,6 @@
                         "helper-text": "Só os 11 números"
                     },
                     {
-                        "type": "RadioButtonsGroup",
-                        "name": "tipo",
-                        "label": "Documento com foto",
-                        "required": true,
-                        "data-source": [
-                            { "id": "rg", "title": "RG ou CIN" },
-                            { "id": "cnh", "title": "CNH" },
-                            { "id": "other", "title": "Outro documento com foto" }
-                        ]
-                    },
-                    {
                         "type": "Footer",
                         "label": "Continuar",
                         "on-click-action": {
@@ -44,8 +33,7 @@
                             "payload": {
                                 "documento": "${data.documento}",
                                 "codigo": "${data.codigo}",
-                                "cpf": "${form.cpf}",
-                                "tipo": "${form.tipo}"
+                                "cpf": "${form.cpf}"
                             }
                         }
                     }
@@ -54,14 +42,13 @@
         },
         {
             "id": "FOTOS",
-            "title": "Foto do documento",
+            "title": "Documento pessoal",
             "terminal": true,
             "success": true,
             "data": {
                 "documento": { "type": "string", "__example__": "Contrato de locação" },
                 "codigo": { "type": "string", "__example__": "4F2A9C1E7B3D" },
-                "cpf": { "type": "string", "__example__": "52998224725" },
-                "tipo": { "type": "string", "__example__": "rg" }
+                "cpf": { "type": "string", "__example__": "52998224725" }
             },
             "layout": {
                 "type": "SingleColumnLayout",
@@ -69,8 +56,8 @@
                     {
                         "type": "PhotoPicker",
                         "name": "fotos",
-                        "label": "Foto do documento",
-                        "description": "Tire 1 foto pela câmera do lado com a sua foto. O documento inteiro, nítido e com boa luz.",
+                        "label": "Foto do documento pessoal",
+                        "description": "Tire 1 foto do seu documento pessoal pela câmera. O documento inteiro, nítido e com boa luz.",
                         "photo-source": "camera",
                         "min-uploaded-photos": 1,
                         "max-uploaded-photos": 1,
@@ -91,7 +78,7 @@
                         "label": "Assinar",
                         "on-click-action": {
                             "name": "complete",
-                            "payload": { "cpf": "${data.cpf}", "tipo": "${data.tipo}", "fotos": "${form.fotos}", "aceite": "${form.aceite}" }
+                            "payload": { "cpf": "${data.cpf}", "fotos": "${form.fotos}", "aceite": "${form.aceite}" }
                         }
                     }
                 ]

@@ -173,7 +173,6 @@ export interface IdentityDocumentInfo {
     id: number;
     side: 'front' | 'back' | 'selfie';
     side_label: string;
-    type_label: string;
     sha256: string;
     captured_at: string | null;
     url: string;

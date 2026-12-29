@@ -8,7 +8,6 @@ import CaptureCard from '@/Components/Signing/CaptureCard.vue';
 import CaptureHandoff from '@/Components/Signing/CaptureHandoff.vue';
 import CaptureStuck from '@/Components/Signing/CaptureStuck.vue';
 import CaptureTips from '@/Components/Signing/CaptureTips.vue';
-import DocTypeChoice from '@/Components/Signing/DocTypeChoice.vue';
 import type { RubricFit } from '@/types';
 import InitialsNote from '@/Components/Signing/InitialsNote.vue';
 import RestartButton from '@/Components/Signing/RestartButton.vue';
@@ -23,15 +22,12 @@ import { SelfieAnalyzer, VIDEO_POS_Y, captureSelfie, displayRect, selfieGuidance
  * documento pessoal (IdDocumentCapture.vue); a análise ao vivo e o recorte ficam em resources/js/lib/selfieCapture.ts.
  */
 interface Captured {
-    type: string;
-    recognized: string;
     captured_at: string | null;
 }
 
 const props = defineProps<{
     token: string;
     sender: { name: string; email: string };
-    types: Record<string, string>;
     photo: Captured | null;
     handoffUrl: string;
     /** Botão da confirmação final (padrão "Concluir assinatura"; "Rubricar e assinar" com a rubrica junto). */
@@ -43,7 +39,6 @@ const emit = defineEmits<{ close: []; done: [] }>();
 
 type Step = 'intro' | 'camera' | 'checking' | 'done' | 'error' | 'handoff';
 const step = ref<Step>(props.photo ? 'done' : 'intro');
-const docType = ref<string>(props.photo?.type ?? 'rg');
 const taken = ref<(Captured & { preview?: string }) | null>(props.photo);
 const mobile = isMobileDevice();
 
@@ -197,7 +192,6 @@ interface CaptureResult {
     accepted: boolean;
     message: string;
     reason?: string;
-    recognized?: string;
     captured_at?: string;
 }
 
@@ -217,7 +211,6 @@ async function shoot() {
         const r = report.value;
         const fd = new FormData();
         fd.append('side', 'selfie');
-        fd.append('document_type', docType.value);
         fd.append('image', shot.blob, 'selfie.jpg');
         fd.append(
             'meta',
@@ -244,7 +237,7 @@ async function shoot() {
         if (res.accepted) {
             refusals.value = 0;
             if (taken.value?.preview) URL.revokeObjectURL(taken.value.preview);
-            taken.value = { type: docType.value, recognized: res.recognized ?? '', captured_at: res.captured_at ?? null, preview };
+            taken.value = { captured_at: res.captured_at ?? null, preview };
             preview = null;
             stop();
             step.value = 'done';
@@ -348,7 +341,7 @@ const TIPS = [
     { icon: Sun, text: 'Limpe a lente da câmera e fique num lugar claro, com a luz à sua frente (não atrás de você).' },
     { icon: Glasses, text: 'Tire boné e óculos escuros e olhe para a câmera.' },
     { icon: Smartphone, text: 'Segure o celular na frente do rosto, com o braço um pouco dobrado: não precisa esticar.' },
-    { icon: IdCard, text: 'Segure o documento ao lado do rosto, fora do plástico, com a foto dele virada para a câmera e sem cobrir o rosto.' },
+    { icon: IdCard, text: 'Segure o documento ao lado do rosto, fora do plástico, virado para a câmera e sem cobrir o rosto.' },
     { icon: ScanFace, text: 'Encaixe o rosto na moldura oval e o documento no retângulo ao lado, e toque em Tirar a foto.' },
 ];
 const below = computed(() => Math.max(guides.value.face.y + guides.value.face.h, guides.value.card.y + guides.value.card.h) + 18);
@@ -361,9 +354,9 @@ const below = computed(() => Math.max(guides.value.face.y + guides.value.face.h,
                 <template v-if="step === 'intro'">
                     <ScanFace :size="32" class="mb-3 text-accent-600" />
                     <h2 class="pr-10 text-xl font-semibold">Tire uma selfie com seu documento</h2>
-                    <p class="mt-1 text-sm text-on-surface-variant">{{ sender.name }} pediu uma foto do seu rosto segurando um documento oficial com foto, para confirmar sua assinatura. A foto é tirada aqui mesmo, pela câmera da frente.</p>
+                    <p class="mt-1 text-sm text-on-surface-variant">{{ sender.name }} pediu uma foto do seu rosto segurando um documento pessoal, para confirmar sua assinatura. A foto é tirada aqui mesmo, pela câmera da frente.</p>
 
-                    <!-- Como segurar: rosto na oval, documento ao lado com a foto virada para a câmera -->
+                    <!-- Como segurar: rosto na oval, documento ao lado virado para a câmera -->
                     <svg viewBox="0 0 240 132" class="mx-auto mt-5 h-32 w-auto" role="img" aria-label="Pessoa segurando o documento ao lado do rosto">
                         <rect x="1" y="1" width="238" height="130" rx="12" class="fill-ink-050" />
                         <g class="text-ink-500" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
@@ -382,8 +375,6 @@ const below = computed(() => Math.max(guides.value.face.y + guides.value.face.h,
                         <rect x="84" y="82" width="16" height="20" rx="7" class="fill-white text-ink-500" stroke="currentColor" stroke-width="3" />
                     </svg>
 
-                    <DocTypeChoice v-model="docType" class="mt-5" :types="types" legend="Qual documento você vai segurar?" name="selfie-doc-type" />
-
                     <div class="mt-5 flex flex-col gap-3 sm:flex-row">
                         <UiButton variant="primary" :loading="opening" class="sm:flex-1" @click="start()"><Camera v-if="!opening" :size="20" />Abrir a câmera</UiButton>
                         <UiButton v-if="!mobile" variant="secondary" @click="step = 'handoff'"><Smartphone :size="20" />Continuar no celular</UiButton>
@@ -401,7 +392,6 @@ const below = computed(() => Math.max(guides.value.face.y + guides.value.face.h,
                         <img v-if="taken?.preview" :src="taken.preview" alt="Sua selfie com o documento" class="max-h-72 w-auto rounded-md border border-outline-control" />
                         <div v-else class="flex h-40 w-32 items-center justify-center rounded-md bg-surface-container-high"><ScanFace :size="40" class="text-ink-500" /></div>
                     </div>
-                    <p v-if="taken?.recognized" class="mt-2 text-center text-xs text-on-surface-variant">{{ taken.recognized }}</p>
                     <div class="mt-2 flex justify-center">
                         <UiButton variant="link" :loading="opening" @click="start()"><RotateCcw v-if="!opening" :size="18" />Tirar de novo</UiButton>
                     </div>
@@ -450,10 +440,7 @@ const below = computed(() => Math.max(guides.value.face.y + guides.value.face.h,
 
             <!-- Barra superior -->
             <div class="absolute inset-x-0 top-0 flex items-center gap-3 bg-gradient-to-b from-nanquim/80 to-transparent px-4 pt-4 pb-8">
-                <div class="min-w-0 flex-1">
-                    <p class="text-lg font-medium">Selfie com documento</p>
-                    <p class="truncate text-sm text-white/75">{{ types[docType] }}</p>
-                </div>
+                <p class="min-w-0 flex-1 text-lg font-medium">Selfie com documento</p>
                 <RestartButton class="rounded-full bg-white/10 p-2 hover:bg-white/20" />
                 <button type="button" class="rounded-full bg-white/10 p-2 hover:bg-white/20" aria-label="Fechar a câmera" @click="close"><X :size="24" /></button>
             </div>

@@ -176,7 +176,7 @@ const cpu = [10, 24, 18, 32, 28, 41, 37].map((v, i) => ({ t: 1_763_600_000 + i *
                     <UiTogglePill v-for="d in [1, 3, 7]" :key="d" :pressed="days.includes(d)" @click="days = days.includes(d) ? days.filter((x) => x !== d) : [...days, d]">{{ d }} dia{{ d > 1 ? 's' : '' }}</UiTogglePill>
                 </div>
                 <!-- UiChip sem o X: a sugestão que entra com um clique (documentos pedidos em Preparar). -->
-                <div class="mt-4 flex flex-wrap gap-2"><UiChip><Plus :size="18" aria-hidden="true" />RG ou CNH</UiChip><UiChip><Plus :size="18" aria-hidden="true" />Comprovante de residência</UiChip><UiChip selected>Escolhida</UiChip></div>
+                <div class="mt-4 flex flex-wrap gap-2"><UiChip><Plus :size="18" aria-hidden="true" />Documento pessoal</UiChip><UiChip><Plus :size="18" aria-hidden="true" />Comprovante de residência</UiChip><UiChip selected>Escolhida</UiChip></div>
                 <!-- UiCollapseHeading: o botão dentro do título, para a seção logo abaixo (Preparar, Plano e cobrança). -->
                 <UiCollapseHeading v-model:open="sectionOpen" class="mt-2" title="Adicionar mensagem" controls="vitrine-secao" />
                 <UiCollapse id="vitrine-secao" :open="sectionOpen"><p class="pb-2 text-sm text-on-surface-variant">Conteúdo da seção.</p></UiCollapse>

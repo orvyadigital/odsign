@@ -2437,7 +2437,7 @@ components:
         name:
           type: "string"
           maxLength: 80
-          description: "Nome do documento (ex.: `RG ou CNH (frente e verso)`)."
+          description: "Nome do documento (ex.: `Documento pessoal (frente e verso)`)."
         help:
           type: "string"
           maxLength: 200
@@ -2459,7 +2459,7 @@ components:
         - "document"
         - "selfie"
         - "whatsapp_sign"
-      description: "Forma de autenticação de quem assina: `link` = só o acesso pelo link pessoal e a confirmação na tela; `signature` = assinatura desenhada na tela; `email` = código de 6 dígitos enviado ao e-mail na hora de assinar (exige `channel=email`); `sms` = código de 6 dígitos por SMS (exige `phone`); `whatsapp` = código de 6 dígitos pelo WhatsApp (exige `phone`); `document` = fotos da frente e do verso de um documento oficial com foto, pela câmera do navegador (se a conta tiver o recurso); `selfie` = selfie com um documento oficial com foto ao lado do rosto, pela câmera da frente do navegador (se a conta tiver o recurso); `whatsapp_sign` = o PDF vai na conversa do WhatsApp com os botões Assinar e Recusar, e a pessoa confirma com o CPF no próprio WhatsApp (exige `channel=whatsapp`, um documento só e nada a preencher; vale sozinha ou com `document`, quando liberada para a conta)."
+      description: "Forma de autenticação de quem assina: `link` = só o acesso pelo link pessoal e a confirmação na tela; `signature` = assinatura desenhada na tela; `email` = código de 6 dígitos enviado ao e-mail na hora de assinar (exige `channel=email`); `sms` = código de 6 dígitos por SMS (exige `phone`); `whatsapp` = código de 6 dígitos pelo WhatsApp (exige `phone`); `document` = fotos da frente e do verso de um documento pessoal, pela câmera do navegador (se a conta tiver o recurso); `selfie` = selfie com um documento pessoal ao lado do rosto, pela câmera da frente do navegador (se a conta tiver o recurso); `whatsapp_sign` = o PDF vai na conversa do WhatsApp com os botões Assinar e Recusar, e a pessoa confirma com o CPF no próprio WhatsApp (exige `channel=whatsapp`, um documento só e nada a preencher; vale sozinha ou com `document`, quando liberada para a conta)."
     Channel:
       type: "string"
       enum:

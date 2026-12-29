@@ -250,7 +250,7 @@ def pedidos():
     for camera in ['camera2 0, facing back', 'Câmera traseira', 'Back Dual Wide Camera', 'HD Pro Webcam C920 (046d:082d)', 'FaceTime HD Camera (Built-in) (05ac:8514)', 'OBS Virtual Camera']:
         meta = {'source': 'camera', 'auto': False, 'camera': camera, 'facing': 'environment', 'video': [1920, 1080], 'crop': [1200, 760], 'metrics': {'brightness': 131, 'glare': 0.01, 'edges': {'top': True}}, 'attempt': 1, 'device': 'mobile'}
         for lado in ('front', 'back', 'selfie'):
-            yield 'foto do documento e selfie', f'{lado}, {camera}', multi(f'{a}/documento-pessoal', [('side', lado), ('document_type', 'rg'), ('meta', json.dumps(meta, ensure_ascii=False))], [('image', f'{lado}.jpg', 'image/jpeg', JPG)])
+            yield 'foto do documento e selfie', f'{lado}, {camera}', multi(f'{a}/documento-pessoal', [('side', lado), ('meta', json.dumps(meta, ensure_ascii=False))], [('image', f'{lado}.jpg', 'image/jpeg', JPG)])
     for n in ['(11) 98765-4321', '+55 11 98765-4321', '5511987654321', '11 98765 4321']:
         yield 'entrar com o celular', n, js('POST', '/login/telefone', {'phone': n, 'remember': True, 'channel': 'whatsapp'})
         yield 'entrar com o celular', f'{n}, por SMS', js('POST', '/login/telefone', {'phone': n, 'channel': 'sms'})
@@ -311,7 +311,7 @@ def pedidos():
     for t in TEXTOS:
         yield 'WhatsApp: mensagem recebida', rotulo(t), js('POST', '/webhooks/whatsapp', mensagem(messages=[{'from': '5511987654321', 'id': 'wamid.X', 'timestamp': '1797975755', 'type': 'text', 'text': {'body': t}}]), **meta)
         yield 'WhatsApp pelo QR Code: evento', rotulo(t), js('POST', '/webhooks/whatsapp-qr', {'event': 'message.ack', 'session': 'default', 'payload': {'id': 'true_5511987654321@c.us_3EB0', 'body': t, 'ack': 2}}, **{'User-Agent': 'WAHA', 'X-Webhook-Hmac': 'a1' * 64})
-    fluxo = {'flow_token': 'aB3' * 13 + 'x', 'cpf': '529.982.247-25', 'aceite': True, 'tipo': 'cnh', 'fotos': [{'file_name': 'IMG_1.jpg', 'mime_type': 'image/jpeg', 'sha256': 'q83vEjRWeJCrze8SNFZ4kKvN7xI0VniQq83vEjRWeJA=', 'id': '1234567890'}]}
+    fluxo = {'flow_token': 'aB3' * 13 + 'x', 'cpf': '529.982.247-25', 'aceite': True, 'fotos': [{'file_name': 'IMG_1.jpg', 'mime_type': 'image/jpeg', 'sha256': 'q83vEjRWeJCrze8SNFZ4kKvN7xI0VniQq83vEjRWeJA=', 'id': '1234567890'}]}
     yield 'WhatsApp: formulário', 'CPF, aceite e foto', js('POST', '/webhooks/whatsapp', mensagem(messages=[{'from': '5511987654321', 'id': 'wamid.X', 'timestamp': '1797975755', 'type': 'interactive', 'context': {'id': 'wamid.X'}, 'interactive': {'type': 'nfm_reply', 'nfm_reply': {'name': 'flow', 'body': 'Sent', 'response_json': json.dumps(fluxo)}}}]), **meta)
     yield 'WhatsApp: situação', 'falha na entrega', js('POST', '/webhooks/whatsapp', mensagem(statuses=[{'id': 'wamid.X', 'status': 'failed', 'timestamp': '1797975755', 'recipient_id': '5511987654321', 'errors': [{'code': 131026, 'title': 'Message undeliverable', 'error_data': {'details': 'Message Undeliverable.'}, 'href': 'https://developers.facebook.com/docs/whatsapp/cloud-api/support/error-codes/'}]}]), **meta)
     yield 'WhatsApp: conferência do endereço', 'hub.challenge', get('/webhooks/whatsapp', **{'hub.mode': 'subscribe', 'hub.challenge': '1158201444', 'hub.verify_token': 'a1B2c3D4'})

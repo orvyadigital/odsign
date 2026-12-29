@@ -20,7 +20,6 @@ primeira ficaria em `odsign.io` (a conta, o servidor e o acesso ficam no hPanel)
 | qpdf | pacote do sistema | binário oficial em `~/.local/opt/qpdf` (`QPDF_BINARY`). Com o qpdf 7 do EL8, PDF com campos ou anotações é recusado no envio, com o que fazer (`docs/modulos/provas-do-envelope.md`) |
 | Ghostscript (espaço em branco para as rubricas) | pacote do sistema | opcional (`GHOSTSCRIPT_BINARY`): sem ele, as rubricas saem na margem direita sem conferir o conteúdo |
 | DOCX, ODT, RTF e TXT → PDF | Gotenberg (container) | LibreOffice na pasta do usuário (`LIBREOFFICE_BINARY`, com `--libreoffice`) ou um Gotenberg externo (`GOTENBERG_URL`) |
-| OCR do documento pessoal | Tesseract (pacote) | opcional (`TESSERACT_BINARY`): sem ele, a selfie com documento segue igual (o OCR só registra o tipo do documento quando lê) |
 | Domínios (`app.` e `verificar.`) | nginx do host, com os dois nomes | um site ou subdomínio no hPanel por domínio, com o `public_html` apontando para a mesma pasta `public` (ver abaixo) |
 
 Funções que dependem de `proc_open`/`exec` (qpdf, openssl das provas, filas, build) precisam delas ligadas no PHP

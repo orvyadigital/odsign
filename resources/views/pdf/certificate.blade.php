@@ -86,14 +86,14 @@
         // Documento e selfie da mesma pessoa: lado a lado, com um título só (23/12/2026).
         $selfies = $r->identityDocuments->where('side', 'selfie')->values();
         $together = $sides->isNotEmpty() && $selfies->isNotEmpty();
-        $selfiePhoto = fn ($d, bool $own) => ['uri' => Trail::photo($d), 'alt' => 'Selfie com o documento pessoal', 'caption' => 'Selfie · '.$d->declaredLabel().($own ? '' : ' · tirada pela '.$d->cameraLabel().' em '.$at($d->created_at)).' · SHA-256 '.Trail::shortHash($d->sha256)];
+        $selfiePhoto = fn ($d, bool $own) => ['uri' => Trail::photo($d), 'alt' => 'Selfie com o documento pessoal', 'caption' => 'Selfie'.($own ? '' : ' · tirada pela '.$d->cameraLabel().' em '.$at($d->created_at)).' · SHA-256 '.Trail::shortHash($d->sha256)];
         if ($sides->isNotEmpty()) {
             $items[] = ['what' => $together ? 'Documento pessoal e selfie' : 'Documento pessoal', 'who' => $r->name, 'as' => Trail::signedAs($r), 'how' => 'fotografado pela câmera '.($viaWa ? 'do WhatsApp' : 'do navegador').' em '.$at($sides->first()->created_at), 'size' => match (true) {
                 $together => $sides->count() + $selfies->count() > 2 ? 'tres' : '',
                 $viaWa && $sides->count() === 1 => 'wa',
                 default => '',
             },
-                'photos' => $sides->map(fn ($d) => ['uri' => Trail::photo($d), 'alt' => $d->sideLabel().' do documento pessoal', 'caption' => $d->declaredLabel().' · '.($d->side === 'back' ? 'verso' : 'frente').' · SHA-256 '.Trail::shortHash($d->sha256)])->concat($together ? $selfies->map(fn ($d) => $selfiePhoto($d, false)) : [])->all()];
+                'photos' => $sides->map(fn ($d) => ['uri' => Trail::photo($d), 'alt' => $d->sideLabel().' do documento pessoal', 'caption' => $d->sideLabel().' · SHA-256 '.Trail::shortHash($d->sha256)])->concat($together ? $selfies->map(fn ($d) => $selfiePhoto($d, false)) : [])->all()];
         }
         foreach ($together ? [] : $selfies as $d) {
             $items[] = ['what' => 'Selfie com documento', 'who' => $r->name, 'as' => Trail::signedAs($r), 'how' => 'tirada pela '.$d->cameraLabel().' em '.$at($d->created_at), 'size' => 'alta',

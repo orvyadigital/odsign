@@ -10,16 +10,18 @@ use App\Models\Recipient;
 use App\Models\User;
 use App\Models\UserNotification;
 use App\Services\Storage\DocumentStorage;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
+use Tests\Concerns\DocumentPhotos;
 use Tests\TestCase;
 
 /** Links públicos de teste do documento pessoal e da selfie, com o Começar de novo (App\Services\SigningTestLinks). */
 class SigningTestLinksTest extends TestCase
 {
+    use DocumentPhotos;
+
     /** @return array{0: string, 1: Recipient} token e destinatário do link de teste da forma pedida */
     protected function link(User $sender, string $kind): array
     {
@@ -32,29 +34,12 @@ class SigningTestLinksTest extends TestCase
         return [$token, Recipient::findByToken($token)];
     }
 
-    protected function photo(string $side): UploadedFile
-    {
-        $im = imagecreatetruecolor(1200, 760);
-        imagefill($im, 0, 0, imagecolorallocate($im, 40, 38, 36));
-        imagefilledrectangle($im, 54, 34, 1146, 726, imagecolorallocate($im, 214, 232, 214));
-        $ink = imagecolorallocate($im, 25, 30, 40);
-        for ($y = 110; $y < 670; $y += 42) {
-            for ($x = 100; $x < 1100; $x += 30) {
-                imagefilledrectangle($im, $x, $y, $x + 13, $y + 18, $ink);
-            }
-        }
-        $path = tempnam(sys_get_temp_dir(), 'card').'.jpg';
-        imagejpeg($im, $path, 90);
-
-        return new UploadedFile($path, "{$side}.jpg", 'image/jpeg', null, true);
-    }
-
     protected function sign(string $token): void
     {
         $this->post(route('signing.consent', $token));
         $this->postJson(route('signing.tax-id', $token), ['tax_id' => '529.982.247-25'])->assertOk();
-        foreach (['front', 'back'] as $side) {
-            $this->post(route('signing.identity.store', $token), ['side' => $side, 'document_type' => 'rg', 'image' => $this->photo($side)], ['Accept' => 'application/json'])
+        foreach (['front' => 'documento_frente', 'back' => 'documento_verso'] as $side => $photo) {
+            $this->post(route('signing.identity.store', $token), ['side' => $side, 'image' => $this->cameraPhoto($photo)], ['Accept' => 'application/json'])
                 ->assertOk()->assertJson(['accepted' => true]);
         }
         $this->post(route('signing.finish', $token))->assertSessionHasNoErrors();

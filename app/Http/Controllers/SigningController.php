@@ -556,7 +556,6 @@ class SigningController extends Controller
         $data = $request->validate([
             // Documento pessoal: frente ou verso; selfie com documento: a foto única.
             'side' => ['required', Rule::in($selfie ? ['selfie'] : IdentityDocument::DOCUMENT_SIDES)],
-            'document_type' => ['required', Rule::in(array_keys(IdentityDocument::TYPES))],
             // A página envia o recorte da moldura com até 1600 px de largura. As medidas são lidas só do cabeçalho, antes
             // de o GD abrir a imagem: um arquivo pequeno com resolução enorme esgotaria a memória (erro 500).
             'image' => ['required', 'file', 'mimetypes:image/jpeg,image/png', 'max:8192', Rule::dimensions()->maxWidth(self::IDENTITY_MAX_SIDE)->maxHeight(self::IDENTITY_MAX_SIDE)],
@@ -571,8 +570,8 @@ class SigningController extends Controller
         $meta = is_array($meta) ? $meta : [];
 
         return response()->json($selfie
-            ? $docs->captureSelfie($r, $data['document_type'], $request->file('image'), $meta)
-            : $docs->capture($r, $data['side'], $data['document_type'], $request->file('image'), $meta));
+            ? $docs->captureSelfie($r, $request->file('image'), $meta)
+            : $docs->capture($r, $data['side'], $request->file('image'), $meta));
     }
 
     /** QR Code do link pessoal (continuar a captura do documento ou da selfie no celular). */

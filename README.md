@@ -28,7 +28,7 @@ Funcionamento e fluxos especificados a partir de engenharia reversa observaciona
 
 ## Serviços (docker-compose.yml)
 
-`app` (PHP 8.5 com qpdf, Ghostscript e Tesseract), `queue` (todas as filas: conclusão, e-mails, envios, webhooks e provas),
+`app` (PHP 8.5 com qpdf e Ghostscript), `queue` (todas as filas: conclusão, e-mails, envios, webhooks e provas),
 `queue-fast` (só a `codes` e a `default`, para códigos e convites não esperarem), `scheduler`, `postgres`, `gotenberg` (Word → PDF) e, com o
 WhatsApp por QR Code, `waha` (profile `waha`). Na produção (`docker-compose.override.yml`), o nginx do servidor termina o TLS e
 encaminha ao `waf`; `caddy` (profile `caddy`, para um servidor só do ODSign) e `vite` (profile `hmr`) ficam desligados.

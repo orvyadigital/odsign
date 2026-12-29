@@ -93,7 +93,7 @@ for (const [method, tip] of [['document', 'Coloque o documento sobre um fundo es
             const page = await visit(device);
             // A foto que não chegou ao servidor não é uma recusa.
             let sent = 0;
-            await page.route('**/documento-pessoal', (route) => (sent++ ? route.fulfill({ json: { accepted: false, side: 'front', reason: 'shape', message: 'Não encontramos um documento na foto. Encaixe-o inteiro na moldura e tente de novo.' } }) : route.abort()));
+            await page.route('**/documento-pessoal', (route) => (sent++ ? route.fulfill({ json: { accepted: false, side: 'front', reason: 'no_document', message: 'Não identificamos um documento pessoal na foto. Encaixe o documento inteiro na moldura e tente de novo.' } }) : route.abort()));
             await openCamera(page, method, { video: [1280, 720] });
             const stuck = page.getByText(`Não está conseguindo? ${tip} Se não der certo, fale com Rita Remetente (rita@example.com).`);
             for (let attempt = 0; attempt < 4; attempt++) {
@@ -113,25 +113,38 @@ for (const [method, tip] of [['document', 'Coloque o documento sobre um fundo es
     }
 }
 
-test('dicas do documento: a lente, a superfície escura e, no passaporte, o que fotografar no verso', async ({ visit }) => {
+test('dicas do documento: a lente, a superfície escura e o documento sem verso, sem perguntar qual documento é', async ({ visit }) => {
     for (const device of [PHONE, DESKTOP]) {
         const page = await visit(device);
         await start(page, 'document');
-        for (const tip of ['Limpe a lente da câmera', 'Coloque o documento sobre uma superfície escura']) await expect(page.getByText(tip)).toBeVisible();
-        const passport = page.getByText('No passaporte, a frente é a página com a foto. No verso, fotografe a capa ou outra página.');
-        await expect(passport).toHaveCount(0);
-        await page.getByText('Outro documento oficial com foto').click();
-        await expect(passport).toBeVisible();
+        for (const tip of ['Limpe a lente da câmera', 'Coloque o documento sobre uma superfície escura', 'O documento não tem verso?']) await expect(page.getByText(tip)).toBeVisible();
+        await expect(page.getByRole('dialog').getByRole('radio')).toHaveCount(0);
     }
 });
 
-test('documento: com o RG aberto sobre a mesa, a moldura fica verde e a mesma foto é aceita', async ({ visit }) => {
-    const page = await visit(PHONE);
-    await openCamera(page, 'document', documentScene('rg_aberto_madeira_clara'));
-    await expect(page.getByText('Documento detectado: toque em Tirar a foto')).toBeVisible();
-    await shutter(page).click();
-    await expect(page.getByText('Frente reconhecida')).toBeVisible();
-});
+// A moldura verde é só do foco; quem diz se há um documento é o servidor, depois da foto.
+for (const [photo, what] of [
+    ['rg_aberto_madeira_clara', 'o documento aberto sobre a mesa'],
+    ['carteira_vacinacao', 'a carteira de vacinação'],
+] as const) {
+    test(`documento: com ${what}, a moldura fica verde e a foto é aceita`, async ({ visit }) => {
+        const page = await visit(PHONE);
+        await openCamera(page, 'document', documentScene(photo));
+        await expect(page.getByText('Imagem nítida: toque em Tirar a foto')).toBeVisible();
+        await shutter(page).click();
+        await expect(page.getByText('Frente reconhecida')).toBeVisible();
+    });
+}
+for (const photo of ['teclado', 'contrato', 'cartao_banco', 'tela_celular']) {
+    test(`documento: ${photo.replace('_', ' ')} em foco deixa a moldura verde, mas a foto volta`, async ({ visit }) => {
+        const page = await visit(PHONE);
+        await openCamera(page, 'document', documentScene(photo));
+        await expect(page.getByText('Imagem nítida: toque em Tirar a foto')).toBeVisible();
+        await shutter(page).click();
+        await expect(page.getByText('Não identificamos um documento pessoal na foto.')).toBeVisible();
+        await expect(page.getByText('Frente reconhecida')).toHaveCount(0);
+    });
+}
 
 for (const skin of ['clara', 'escura', 'mais_escura']) {
     test(`selfie: pele ${skin.replace('_', ' ')} diante da parede clara, as molduras ficam verdes e a mesma foto é aceita`, async ({ visit }) => {

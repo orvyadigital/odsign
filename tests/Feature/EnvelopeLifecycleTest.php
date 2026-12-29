@@ -220,7 +220,7 @@ class EnvelopeLifecycleTest extends TestCase
             $r->refresh()->update(['tax_id' => '52998224725', 'require_tax_id' => true, 'consent_at' => now(), 'auth_method' => 'document']);
             $r->identityDocuments()->delete();
             foreach (['front', 'back'] as $side) {
-                IdentityDocument::create(['envelope_id' => $env->id, 'recipient_id' => $r->id, 'side' => $side, 'document_type' => 'cnh', 'path' => "x/{$side}.enc", 'sha256' => str_repeat('a', 64), 'width' => 1600, 'height' => 1000, 'bytes' => 1000]);
+                IdentityDocument::create(['envelope_id' => $env->id, 'recipient_id' => $r->id, 'side' => $side, 'document_type' => 'document', 'path' => "x/{$side}.enc", 'sha256' => str_repeat('a', 64), 'width' => 1600, 'height' => 1000, 'bytes' => 1000]);
             }
         };
         // Acento e maiúscula: a mesma pessoa, com o nome escrito certo.

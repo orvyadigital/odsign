@@ -160,7 +160,7 @@ class EnvelopeSetTest extends TestCase
         foreach (['front', 'back'] as $side) {
             $path = "envelopes/{$env->account_id}/{$env->id}/identity/{$lead->id}-{$side}-teste.jpg.enc";
             app(DocumentStorage::class)->put($path, Crypt::encryptString("foto {$side}"));
-            IdentityDocument::create(['envelope_id' => $env->id, 'recipient_id' => $lead->id, 'side' => $side, 'document_type' => 'cnh', 'path' => $path, 'sha256' => hash('sha256', $side), 'width' => 1600, 'height' => 1000, 'bytes' => 1000]);
+            IdentityDocument::create(['envelope_id' => $env->id, 'recipient_id' => $lead->id, 'side' => $side, 'document_type' => 'document', 'path' => $path, 'sha256' => hash('sha256', $side), 'width' => 1600, 'height' => 1000, 'bytes' => 1000]);
         }
         $this->postJson(route('signing.token.send', $t), [], $page)->assertOk()->assertJsonPath('sent', true);
         $code = null;
@@ -479,7 +479,7 @@ class EnvelopeSetTest extends TestCase
         $lead = $all[0]->recipients[0];
         $path = "envelopes/{$env->account_id}/{$env->id}/identity/{$lead->id}-selfie-teste.jpg.enc";
         app(DocumentStorage::class)->put($path, Crypt::encryptString('selfie'));
-        IdentityDocument::create(['envelope_id' => $env->id, 'recipient_id' => $lead->id, 'side' => 'selfie', 'document_type' => 'cnh', 'path' => $path, 'sha256' => hash('sha256', 'selfie'), 'width' => 1600, 'height' => 1000, 'bytes' => 1000]);
+        IdentityDocument::create(['envelope_id' => $env->id, 'recipient_id' => $lead->id, 'side' => 'selfie', 'document_type' => 'document', 'path' => $path, 'sha256' => hash('sha256', 'selfie'), 'width' => 1600, 'height' => 1000, 'bytes' => 1000]);
         // Recusa o que tinha a selfie: ela passa ao próximo, sem dizer que o primeiro foi assinado.
         $this->post(route('signing.decline', $t), ['reason' => 'Setor errado', 'documents' => [$all[0]->id]], $page)->assertSessionHasNoErrors();
         $text = fn (Envelope $e, string $action) => AuditEvent::where('envelope_id', $e->id)->where('action', $action)->sole()->description;

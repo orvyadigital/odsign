@@ -7,7 +7,6 @@ import CaptureCard from '@/Components/Signing/CaptureCard.vue';
 import CaptureHandoff from '@/Components/Signing/CaptureHandoff.vue';
 import CaptureStuck from '@/Components/Signing/CaptureStuck.vue';
 import CaptureTips from '@/Components/Signing/CaptureTips.vue';
-import DocTypeChoice from '@/Components/Signing/DocTypeChoice.vue';
 import type { RubricFit } from '@/types';
 import InitialsNote from '@/Components/Signing/InitialsNote.vue';
 import RestartButton from '@/Components/Signing/RestartButton.vue';
@@ -21,8 +20,8 @@ import {
     captureSharpest,
     cropFor,
     frameFor,
-    frameOk,
     guidance,
+    inFocus,
     isMobileDevice,
     listCameras,
     openCamera,
@@ -37,15 +36,12 @@ import {
 
 type Side = 'front' | 'back';
 interface Captured {
-    type: string;
-    recognized: string;
     captured_at: string | null;
 }
 
 const props = defineProps<{
     token: string;
     sender: { name: string; email: string };
-    types: Record<string, string>;
     front: Captured | null;
     back: Captured | null;
     handoffUrl: string;
@@ -59,7 +55,6 @@ const emit = defineEmits<{ close: []; done: [] }>();
 type Step = 'intro' | 'camera' | 'checking' | 'turn' | 'done' | 'error' | 'handoff';
 const step = ref<Step>(props.front && props.back ? 'done' : 'intro');
 const side = ref<Side>(props.front ? 'back' : 'front');
-const docType = ref<string>(props.front?.type ?? props.back?.type ?? 'rg');
 const sides = reactive<Record<Side, (Captured & { preview?: string }) | null>>({ front: props.front, back: props.back });
 const mobile = isMobileDevice();
 
@@ -140,8 +135,8 @@ function stop() {
 }
 
 /**
- * Análise a cada ~120 ms só para orientar: com o documento bem enquadrado e nítido, também no recorte que iria ao
- * servidor, a moldura fica verde, mas a foto sai apenas quando a pessoa toca em "Tirar a foto" (nunca automaticamente).
+ * Análise a cada ~120 ms só para orientar: com o recorte que iria ao servidor em foco, a moldura fica verde, mas a foto
+ * sai apenas quando a pessoa toca em "Tirar a foto" (nunca automaticamente). Se há um documento nela, quem diz é o servidor.
  */
 function loop() {
     clearTimeout(timer);
@@ -166,8 +161,8 @@ async function toggleTorch() {
 
 // ---------------------------------------------------------------- foto e verificação no servidor
 const busy = ref(false);
-const ready = computed(() => !!report.value && frameOk(report.value));
-/** Disparo manual: com o documento bem enquadrado ou, depois de 3 s tentando, sempre (o servidor confere a foto). */
+const ready = computed(() => !!report.value && inFocus(report.value));
+/** Disparo manual: com a imagem em foco ou, depois de 3 s tentando, sempre (o servidor confere a foto). */
 const canShoot = computed(() => !busy.value && !rejection.value && (ready.value || now.value - startedAt.value > 3000));
 const message = computed(() => (rejection.value ? rejection.value : guidance(report.value, side.value)));
 
@@ -175,7 +170,6 @@ interface CaptureResult {
     accepted: boolean;
     side: Side;
     message: string;
-    recognized?: string;
     captured_at?: string;
 }
 
@@ -194,7 +188,6 @@ async function shoot() {
         step.value = 'checking';
         const fd = new FormData();
         fd.append('side', side.value);
-        fd.append('document_type', docType.value);
         fd.append('image', shot.blob, `${side.value}.jpg`);
         fd.append(
             'meta',
@@ -213,7 +206,7 @@ async function shoot() {
         const res = await signingHttp<CaptureResult>(route('signing.identity.store', props.token), 'POST', fd);
         if (res.accepted) {
             refusals.value = 0;
-            sides[side.value] = { type: docType.value, recognized: res.recognized ?? '', captured_at: res.captured_at ?? null, preview: preview.value };
+            sides[side.value] = { captured_at: res.captured_at ?? null, preview: preview.value };
             preview.value = null;
             if (side.value === 'front' && !sides.back) {
                 side.value = 'back';
@@ -321,24 +314,22 @@ onBeforeUnmount(() => {
 const sideTitle = computed(() => (side.value === 'front' ? 'Frente do documento' : 'Verso do documento'));
 const frameStyle = computed(() => ({ left: `${frame.value.x}px`, top: `${frame.value.y}px`, width: `${frame.value.w}px`, height: `${frame.value.h}px` }));
 const tone = computed(() => (rejection.value ? 'danger' : ready.value ? 'success' : 'idle'));
-const TIPS = computed(() => [
+const TIPS = [
     { icon: CreditCard, text: 'Use o documento original, fora do plástico.' },
     { icon: Sun, text: 'Limpe a lente da câmera e fique num lugar iluminado, sem reflexo sobre o documento.' },
     { icon: ScanLine, text: 'Coloque o documento sobre uma superfície escura, encaixe-o inteiro na moldura e toque em Tirar a foto.' },
-    ...(docType.value === 'other' ? [{ icon: IdCard, text: 'No passaporte, a frente é a página com a foto. No verso, fotografe a capa ou outra página.' }] : []),
-]);
+    { icon: IdCard, text: 'O documento não tem verso? No lugar dele, fotografe a capa ou a mesma página de novo.' },
+];
 </script>
 
 <template>
     <div ref="root" class="ods-camera fixed inset-0 z-[70] flex flex-col bg-nanquim text-white" role="dialog" aria-modal="true" aria-label="Fotografar o documento pessoal" tabindex="-1" @keydown="trapTab">
-        <!-- Introdução: tipo do documento e orientações -->
+        <!-- Introdução e orientações, conclusão, erro da câmera e continuar no celular -->
         <CaptureCard v-if="step === 'intro' || step === 'done' || step === 'error' || step === 'handoff'" @close="close">
                 <template v-if="step === 'intro'">
                     <IdCard :size="32" class="mb-3 text-accent-600" />
                     <h2 class="pr-10 text-xl font-semibold">Fotografe seu documento pessoal</h2>
-                    <p class="mt-1 text-sm text-on-surface-variant">{{ sender.name }} pediu a foto de um documento oficial com foto para confirmar sua assinatura. A foto é tirada aqui mesmo, pela câmera do navegador: primeiro a frente, depois o verso.</p>
-
-                    <DocTypeChoice v-model="docType" class="mt-5" :types="types" legend="Qual documento você vai usar?" name="doc-type" />
+                    <p class="mt-1 text-sm text-on-surface-variant">{{ sender.name }} pediu a foto do seu documento pessoal para confirmar sua assinatura. A foto é tirada aqui mesmo, pela câmera do navegador: primeiro a frente, depois o verso.</p>
 
                     <div v-if="sides.front || sides.back" class="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm">
                         <p v-if="sides.front" class="flex items-center gap-1.5 text-success-600"><CircleCheck :size="18" class="shrink-0" />Frente reconhecida</p>
@@ -362,7 +353,7 @@ const TIPS = computed(() => [
                         <div v-for="s in ['front', 'back'] as const" :key="s" class="rounded-md border border-outline-control p-2 text-center">
                             <img v-if="sides[s]?.preview" :src="sides[s]!.preview" :alt="s === 'front' ? 'Frente do documento' : 'Verso do documento'" class="aspect-[1.586] w-full rounded-sm object-cover" />
                             <div v-else class="flex aspect-[1.586] w-full items-center justify-center rounded-sm bg-surface-container-high"><IdCard :size="28" class="text-ink-500" /></div>
-                            <p class="mt-2 text-xs font-medium">{{ s === 'front' ? 'Frente' : 'Verso' }}<span v-if="sides[s]?.recognized" class="font-normal text-on-surface-variant"> · {{ sides[s]!.recognized }}</span></p>
+                            <p class="mt-2 text-xs font-medium">{{ s === 'front' ? 'Frente' : 'Verso' }}</p>
                             <UiButton variant="link" class="mt-1 gap-1 text-xs" :loading="opening && side === s" :disabled="opening" :aria-label="`Fotografar ${s === 'front' ? 'a frente' : 'o verso'} de novo`" @click="redo(s)"><RotateCcw v-if="!(opening && side === s)" :size="16" />Fotografar de novo</UiButton>
                         </div>
                     </div>
@@ -385,22 +376,12 @@ const TIPS = computed(() => [
         <div v-show="step === 'camera' || step === 'checking' || step === 'turn'" ref="stage" class="relative flex-1 overflow-hidden">
             <video ref="video" class="absolute inset-0 h-full w-full object-cover" autoplay muted playsinline disablepictureinpicture aria-hidden="true" />
 
-            <!-- Fora da moldura escurecido; a moldura muda de cor quando o documento está bem enquadrado -->
+            <!-- Fora da moldura escurecido; a moldura fica verde quando a imagem está em foco -->
             <div class="pointer-events-none absolute rounded-[14px] border-2 transition-colors duration-200" :class="tone === 'success' ? 'border-success-600' : tone === 'danger' ? 'border-danger-600' : 'border-white/80'" :style="{ ...frameStyle, boxShadow: '0 0 0 9999px rgba(14, 19, 47, 0.66)' }">
                 <span v-for="c in ['top-0 left-0 border-t-4 border-l-4 rounded-tl-[14px]', 'top-0 right-0 border-t-4 border-r-4 rounded-tr-[14px]', 'bottom-0 left-0 border-b-4 border-l-4 rounded-bl-[14px]', 'bottom-0 right-0 border-b-4 border-r-4 rounded-br-[14px]']" :key="c" class="absolute -m-[3px] h-8 w-8" :class="[c, tone === 'success' ? 'border-success-600' : 'border-white']" />
-                <!-- Silhueta do lado pedido (some quando o documento entra na moldura) -->
-                <svg v-if="!ready && step === 'camera'" class="absolute inset-[10%] h-[80%] w-[80%] opacity-40" viewBox="0 0 160 100" fill="none" stroke="white" stroke-width="2" aria-hidden="true">
-                    <template v-if="side === 'front'">
-                        <rect x="6" y="18" width="40" height="52" rx="4" />
-                        <circle cx="26" cy="38" r="9" />
-                        <path d="M14 64c3-8 21-8 24 0" />
-                        <path d="M58 26h86M58 42h70M58 58h80M58 74h50" stroke-linecap="round" />
-                    </template>
-                    <template v-else>
-                        <path d="M10 20h96M10 34h120M10 48h84M10 62h110" stroke-linecap="round" />
-                        <rect x="118" y="14" width="34" height="34" rx="3" />
-                        <path d="M10 82h140M10 92h140" stroke-linecap="round" stroke-dasharray="4 3" />
-                    </template>
+                <!-- Silhueta de um documento qualquer, igual nos dois lados: a foto da pessoa pode estar em qualquer um (some com a imagem em foco) -->
+                <svg v-if="!ready && step === 'camera'" class="absolute inset-[10%] h-[80%] w-[80%] opacity-40" viewBox="0 0 160 100" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                    <path d="M10 14h96M10 32h140M10 50h118M10 68h132M10 86h80" />
                 </svg>
                 <img v-if="preview && step === 'checking'" :src="preview" alt="" class="absolute inset-0 h-full w-full rounded-[12px] object-cover" />
             </div>
@@ -409,7 +390,7 @@ const TIPS = computed(() => [
             <div class="absolute inset-x-0 top-0 flex items-center gap-3 bg-gradient-to-b from-nanquim/80 to-transparent px-4 pt-4 pb-8">
                 <div class="min-w-0 flex-1">
                     <p class="text-lg font-medium">{{ sideTitle }}</p>
-                    <p class="text-sm text-white/75">{{ side === 'front' ? '1' : '2' }} de 2 · {{ types[docType] }}</p>
+                    <p class="text-sm text-white/75">{{ side === 'front' ? '1' : '2' }} de 2</p>
                 </div>
                 <RestartButton class="rounded-full bg-white/10 p-2 hover:bg-white/20" />
                 <button type="button" class="rounded-full bg-white/10 p-2 hover:bg-white/20" aria-label="Fechar a câmera" @click="close"><X :size="24" /></button>
@@ -435,7 +416,7 @@ const TIPS = computed(() => [
             <div v-if="step === 'turn'" class="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-nanquim/85 p-6 text-center" role="status">
                 <CircleCheck :size="48" class="text-success-600" />
                 <p class="text-xl font-medium">Frente reconhecida</p>
-                <p class="text-white/80">Agora vire o documento para fotografar o verso.{{ docType === 'other' ? ' No passaporte, a capa ou outra página.' : '' }}</p>
+                <p class="text-white/80">Agora vire o documento para fotografar o verso. Se ele não tem verso, fotografe a capa ou a mesma página de novo.</p>
                 <UiButton variant="primary" @click="continueBack">Fotografar o verso</UiButton>
             </div>
 

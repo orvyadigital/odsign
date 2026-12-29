@@ -7,12 +7,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Foto do documento pessoal de um signatário (frente ou verso), tirada pela câmera do navegador (sem reconhecimento do
- * texto desde 16/11/2026; desde 02/12/2026 só a conferência mínima de luz, forma de documento e nitidez, cujas medidas
- * ficam em analysis.quality), ou a selfie com o documento (side = 'selfie', forma de autenticação
- * "Selfie com documento"), com o rosto detectado e o documento ao lado. O arquivo fica cifrado (IdDocumentService::read);
- * a análise guarda os dados da captura e, na selfie, os marcadores reconhecidos, a posição do rosto e a qualidade da
- * imagem, nunca o texto lido do documento.
+ * Foto do documento pessoal de um signatário (frente ou verso), tirada pela câmera do navegador ou do WhatsApp e conferida
+ * no servidor (luz, um documento na foto e nitidez; as medidas ficam em analysis.quality), ou a selfie com o documento
+ * (side = 'selfie', forma de autenticação "Selfie com documento"), com o rosto detectado e o documento ao lado. Nada diz
+ * qual é o documento nem lê o que há nele (28/12/2026: antes, quem assinava escolhia o tipo). O arquivo fica cifrado
+ * (IdDocumentService::read).
  */
 class IdentityDocument extends Model
 {
@@ -23,19 +22,8 @@ class IdentityDocument extends Model
     /** Lados do documento pessoal (forma "Documento pessoal"); a selfie é a foto única da forma "Selfie com documento". */
     public const DOCUMENT_SIDES = ['front', 'back'];
 
-    /** Tipos que o signatário escolhe antes de fotografar. */
-    public const TYPES = [
-        'rg' => 'RG ou Carteira de Identidade (CIN)',
-        'cnh' => 'CNH (carteira de motorista)',
-        'other' => 'Outro documento oficial com foto',
-    ];
-
-    /** Nome curto do tipo (comprovante e trilha de assinaturas): o reconhecido na selfie ou o escolhido pelo signatário. */
-    public const RECOGNIZED = [
-        'rg' => 'RG/CIN',
-        'cnh' => 'CNH',
-        'other' => 'documento oficial',
-    ];
+    /** Valor de document_type, que não é mais escolhido: as fotos de antes de 28/12/2026 têm rg, cnh ou other. */
+    public const TYPE = 'document';
 
     protected $guarded = ['id'];
 
@@ -54,18 +42,6 @@ class IdentityDocument extends Model
     public function sideLabel(): string
     {
         return self::SIDES[$this->side] ?? $this->side;
-    }
-
-    /** Tipo para mostrar: o reconhecido na imagem ou, sem reconhecimento, o escolhido pelo signatário. */
-    public function typeLabel(): string
-    {
-        return self::RECOGNIZED[$this->recognized_type ?: $this->document_type] ?? self::RECOGNIZED['other'];
-    }
-
-    /** O tipo como prova: ninguém confere o que o signatário escolheu, então a trilha diz de onde ele veio. */
-    public function declaredLabel(): string
-    {
-        return $this->recognized_type ? $this->typeLabel().' reconhecido pelo texto impresso' : 'tipo informado: '.$this->typeLabel();
     }
 
     /** A câmera como prova: "frontal" só quando o navegador disse que era (na selfie, dá para trocar de câmera). */

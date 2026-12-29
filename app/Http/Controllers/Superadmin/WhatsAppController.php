@@ -105,8 +105,8 @@ class WhatsAppController extends Controller
             'variables' => collect(WhatsAppActions::VARIABLES)->map(fn ($v, $key) => ['key' => $key] + $v)->values(),
             'languages' => collect(TemplateBuilder::LANGUAGES)->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values(),
             'recommended' => collect(WhatsAppActions::recommended())->map(fn ($r, $name) => ['name' => $name, 'label' => $r['label'], 'category' => $r['category'], 'exists' => $templates->contains(fn ($t) => $t->name === $name && $t->status !== 'DELETED')])->values()
-                ->push(['name' => WhatsAppService::SIGNING_FLOW, 'label' => 'Confirmação da assinatura pelo WhatsApp (Flow)', 'category' => 'FLOW', 'exists' => (bool) $this->whatsapp->action('signing_whatsapp')?->option('flow_id')])
-                ->push(['name' => WhatsAppService::SIGNING_FLOW_DOCUMENT, 'label' => 'Confirmação com a foto do documento pessoal (Flow)', 'category' => 'FLOW', 'exists' => (bool) $this->whatsapp->action('signing_whatsapp')?->option('flow_document_id')]),
+                ->push(['name' => WhatsAppService::SIGNING_FLOW, 'label' => 'Confirmação da assinatura pelo WhatsApp (Flow)', 'category' => 'FLOW', 'exists' => $this->whatsapp->signingFlowCurrent('flow_id')])
+                ->push(['name' => WhatsAppService::SIGNING_FLOW_DOCUMENT, 'label' => 'Confirmação com a foto do documento pessoal (Flow)', 'category' => 'FLOW', 'exists' => $this->whatsapp->signingFlowCurrent('flow_document_id')]),
             'linkBase' => WhatsAppActions::linkBase(),
             'failures' => fn () => $this->failures($request),
             'marketing' => fn () => app(WhatsAppMarketingController::class)->props(),
@@ -339,8 +339,7 @@ class WhatsAppController extends Controller
         // Assinatura pelo WhatsApp: os Flows de confirmação (CPF e aceite; com a foto do documento) também vão pela
         // integração, publicados na hora.
         $flow = null;
-        $signing = WhatsappAction::find('signing_whatsapp');
-        if (! $signing?->option('flow_id') || ! $signing->option('flow_document_id')) {
+        if (! $this->whatsapp->signingFlowCurrent('flow_id') || ! $this->whatsapp->signingFlowCurrent('flow_document_id')) {
             try {
                 $this->whatsapp->ensureSigningFlow();
                 $flow = ' · Flows de confirmação publicados';
@@ -442,6 +441,10 @@ class WhatsAppController extends Controller
         if (! empty($def['replies'])) {
             foreach (['flow_id', 'flow_document_id'] as $f) {
                 if ($request->has($f)) {
+                    // O ID colado à mão é o do Flow atual (o que a tela descreve); o que não mudou segue como estava.
+                    if ($f === 'flow_document_id' && ($data[$f] ?? null) && $data[$f] !== ($options[$f] ?? null)) {
+                        $options['flow_document_name'] = WhatsAppService::SIGNING_FLOW_DOCUMENT;
+                    }
                     $options[$f] = $data[$f] ?? null;
                 }
             }

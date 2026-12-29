@@ -100,7 +100,7 @@ class SigningVersionTest extends TestCase
             $this->postJson(route('signing.adopt', $t), $draw, $page)->assertOk();
             $this->postJson(route('signing.tax-id', $t), ['tax_id' => '529.982.247-25'], $page)->assertOk();
             foreach (['front', 'back'] as $side) {
-                IdentityDocument::create(['envelope_id' => $env->id, 'recipient_id' => $ana->id, 'side' => $side, 'document_type' => 'cnh', 'path' => "x/{$side}.enc", 'sha256' => str_repeat('a', 64), 'width' => 1600, 'height' => 1000, 'bytes' => 1000]);
+                IdentityDocument::create(['envelope_id' => $env->id, 'recipient_id' => $ana->id, 'side' => $side, 'document_type' => 'document', 'path' => "x/{$side}.enc", 'sha256' => str_repeat('a', 64), 'width' => 1600, 'height' => 1000, 'bytes' => 1000]);
             }
             $this->correct($env, [$ana->id => $change], documents: $documents);
 
@@ -142,7 +142,7 @@ class SigningVersionTest extends TestCase
             ['signing.tax-id', ['tax_id' => '529.982.247-25']],
             ['signing.token.send', []],
             ['signing.attachments.store', ['request_id' => 'abcd1234', 'file' => $this->fixturePdf()]],
-            ['signing.identity.store', ['side' => 'front', 'document_type' => 'cnh', 'image' => $this->fixturePdf()]],
+            ['signing.identity.store', ['side' => 'front', 'image' => $this->fixturePdf()]],
         ] as [$route, $data]) {
             $this->postJson(route($route, $t), $data, $page)->assertStatus(422)->assertJsonPath('errors.version.0', SigningService::OUTDATED);
         }

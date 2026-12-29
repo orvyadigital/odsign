@@ -337,7 +337,8 @@ class EnvelopeController extends Controller implements HasMiddleware
                 'id' => $d->id,
                 'side' => $d->side,
                 'side_label' => $d->sideLabel(),
-                'type_label' => $d->declaredLabel(),
+                // A tela publicada antes de 28/12/2026 ainda mostra este campo; sai com a próxima publicação (docs/pendencias.md).
+                'type_label' => 'documento pessoal',
                 'sha256' => $d->sha256,
                 'captured_at' => Presenter::date($d->created_at),
                 'url' => route('envelopes.identity', [$envelope->id, $d->id]),

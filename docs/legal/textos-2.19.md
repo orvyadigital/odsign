@@ -1,7 +1,8 @@
 # Textos legais 2.19: proposta de Termos de uso, Política de privacidade e Acordo de tratamento de dados
 
 **Situação:** proposta de 22/12/2026, **aprovada pelo dono em 23/12/2026 e não publicada**. Falta a leitura do advogado nos pontos marcados
-e o nome do encarregado de dados. Sai da
+e o nome do encarregado de dados. Em 28/12/2026, a A12 (9.3), a 19.6, a B9, a B15, a B16 e a C4 mudaram com o reconhecimento do
+documento na foto e **esperam de novo o ok do dono**. Sai da
 2.18 (`textos-2.18.md`). Nada muda no site nem no app até a publicação.
 
 **Arquivos no site** (fora deste repositório): `resources/views/site/legal/terms.blade.php`, `privacy.blade.php` e
@@ -180,9 +181,9 @@ rascunho de Preparar, em que o que faltou salvar fica na própria aba do navegad
 
 **Novo:**
 
-> 9.3. Na autenticação por documento pessoal, o Serviço confere só a foto: se há luz, se está nítida e se tem a forma de um documento. Na selfie com documento, confere também se há um rosto e um documento na imagem. O Serviço não diz se o documento é verdadeiro e não confirma, por consulta a bases oficiais ou por biometria, que a pessoa que assina é a titular dele. Quem enviou pode ver as fotos e conferir a identidade.
+> 9.3. Na autenticação por documento pessoal, o Serviço confere só a foto: se há luz, se está nítida e se nela aparece um documento pessoal, por reconhecimento automático da imagem, sem ler os dados nem identificar o documento. Na selfie com documento, confere também se há um rosto e um documento na imagem. O Serviço não diz se o documento é verdadeiro e não confirma, por consulta a bases oficiais ou por biometria, que a pessoa que assina é a titular dele. Quem enviou pode ver as fotos e conferir a identidade.
 
-**Motivo:** desde 02/12/2026 a conferência é só de luz, forma e nitidez, como a Política (5.2) já descreve.
+**Motivo:** desde 28/12/2026 a conferência é de luz, de haver um documento pessoal na foto e de nitidez; a Política (5.2) precisa dizer o mesmo.
 
 ### A13. Seção 15.3: suporte (depende de decisão)
 
@@ -246,7 +247,7 @@ rascunho de Preparar, em que o que faltou salvar fica na própria aba do navegad
 
 **Novo:** depois de `ou recusá-lo pelo botão Recusar.`, entra:
 
-> Se o remetente também pedir o documento pessoal, o Signatário escolhe o tipo do documento e tira a foto dele pela câmera do próprio WhatsApp, e a foto vai para os anexos da trilha.
+> Se o remetente também pedir o documento pessoal, o Signatário tira a foto dele pela câmera do próprio WhatsApp, e a foto vai para os anexos da trilha.
 
 **Motivo:** desde 12/12/2026 o documento pessoal também pode ser pedido na assinatura pelo WhatsApp.
 
@@ -378,7 +379,7 @@ A central sai do ar, e a ajuda, se voltar, fica dentro do site. Trocas pequenas,
 
 **Novo:**
 
-> Documento pessoal e selfie: quando o remetente escolhe uma dessas formas de autenticação, as fotos da frente e do verso do documento de identificação (na assinatura pelo WhatsApp, só do lado com a foto) ou a selfie com o documento ao lado do rosto, e o resultado da conferência das imagens (veja a seção 5).
+> Documento pessoal e selfie: quando o remetente escolhe uma dessas formas de autenticação, as fotos da frente e do verso do documento pessoal (na assinatura pelo WhatsApp, uma foto só) ou a selfie com o documento ao lado do rosto, e o resultado da conferência das imagens (veja a seção 5).
 
 **Motivo:** pelo WhatsApp é uma foto só, desde 12/12/2026.
 
@@ -452,7 +453,7 @@ E uma linha nova: `Saber se a conversa pelo WhatsApp está aberta, pelo número 
 
 **Novo:**
 
-> 5.1. Quando o remetente escolhe a autenticação por documento pessoal, o signatário fotografa a frente e o verso de um documento oficial com foto pela câmera do navegador ou, na assinatura pelo WhatsApp, só o lado com a foto, pela câmera do WhatsApp.
+> 5.1. Quando o remetente escolhe a autenticação por documento pessoal, o signatário fotografa a frente e o verso de um documento pessoal pela câmera do navegador ou, na assinatura pelo WhatsApp, tira uma foto só dele, pela câmera do WhatsApp. Depois da foto, um programa nos nossos servidores confere se nela aparece um documento pessoal, sem ler os dados nem identificar o documento.
 
 **Motivo:** o mesmo de B11.
 
@@ -464,9 +465,9 @@ E uma linha nova: `Saber se a conversa pelo WhatsApp está aberta, pelo número 
 
 **Novo:**
 
-> Na selfie, um detector confere se há um rosto e um documento na foto: no navegador, para orientar o enquadramento, e nos nossos servidores, na foto tirada. Só na selfie, uma leitura automática do texto da imagem (OCR) ajuda a reconhecer o documento, e a foto não é recusada por falta dela. O texto lido não é guardado: ficam só o resultado da conferência e, quando reconhecidos, o tipo de documento e quais termos oficiais impressos nele foram encontrados.
+> Na selfie, um detector confere se há um rosto e um documento na foto: no navegador, para orientar o enquadramento, e nos nossos servidores, na foto tirada. Nenhum texto do documento é lido: fica guardado só o resultado da conferência.
 
-**Motivo:** desde 22/12/2026, o que decide é o rosto e o documento na foto; a leitura do texto só ajuda.
+**Motivo:** desde 28/12/2026 não há mais leitura do texto (OCR) em nenhuma foto.
 
 ### B17. Seção 5.4: por quanto tempo as fotos ficam (depende de decisão)
 
@@ -649,7 +650,7 @@ comparação usa os que as contas já têm.
 
 **Novo:**
 
-> na selfie, um rosto e um documento na foto, com a ajuda da leitura automática do texto da imagem (OCR), que não é guardado.
+> na foto do documento pessoal, um documento; na selfie, um rosto e um documento; sem leitura do texto da imagem.
 
 **Motivo:** o mesmo de B16.
 

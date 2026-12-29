@@ -18,10 +18,10 @@ use GdImage;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Process;
 use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\TestWith;
+use Tests\Concerns\DocumentPhotos;
 use Tests\Concerns\SendsEnvelopes;
 use Tests\TestCase;
 
@@ -32,19 +32,12 @@ use Tests\TestCase;
  */
 class CameraCaptureTest extends TestCase
 {
-    use SendsEnvelopes;
+    use DocumentPhotos, SendsEnvelopes;
 
     protected const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M8AAAMBAQAY3Y2wAAAAAElFTkSuQmCC';
 
     /** Molduras do rosto e do documento nas selfies de tests/Fixtures/camera, em frações da foto. */
     protected const GUIDES = ['face' => [0.07, 0.097, 0.48, 0.806], 'card' => [0.57, 0.43, 0.4, 0.334]];
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-        Process::fake(['*' => Process::result('', '', 127)]); // sem o OCR, que é só um extra da selfie
-        Cache::forget('identity.tesseract.available');
-    }
 
     /** Envelope de uma pessoa, com o termo já aceito. @return array{0: Envelope, 1: Recipient, 2: string} */
     protected function link(string $method, array $person = []): array
@@ -105,7 +98,7 @@ class CameraCaptureTest extends TestCase
         return $img;
     }
 
-    /** @return array<string, GdImage> */
+    /** Nada, ou outra coisa: nenhuma é um documento pessoal. @return array<string, GdImage> */
     protected function empties(): array
     {
         return [
@@ -114,28 +107,17 @@ class CameraCaptureTest extends TestCase
             'toalha de tecido' => $this->scene(fn ($x, $y) => 95 + 6 * sin($x / 1.3) + 6 * sin($y / 1.3)),
             'luz forte na mesa' => $this->scene(fn ($x, $y) => 70 + 170 * exp(-(($x - 200) ** 2 / 9000 + ($y - 130) ** 2 / 4000))),
             'foto preta' => $this->scene(fn () => 5),
+            'teclado' => $this->image('teclado'),
+            'folha impressa' => $this->image('contrato'),
+            'cartão de banco' => $this->image('cartao_banco'),
+            'tela de celular' => $this->image('tela_celular'),
         ];
     }
 
-    /** Cartão claro, com linhas de texto, sobre a mesa escura. */
-    protected function card(int $ink = 30): GdImage
-    {
-        $img = imagecreatetruecolor(600, 378);
-        imagefill($img, 0, 0, imagecolorallocate($img, 40, 38, 36));
-        imagefilledrectangle($img, 27, 17, 572, 360, imagecolorallocate($img, 214, 232, 214));
-        for ($y = 50; $y < 330; $y += 24) {
-            for ($x = 50; $x < 540; $x += 14 + ($x * $y) % 9) {
-                imagefilledrectangle($img, $x, $y, $x + 7, $y + 10, imagecolorallocate($img, $ink, $ink, $ink));
-            }
-        }
-
-        return $img;
-    }
-
-    protected function send(string $token, string $side, GdImage $photo, array $meta = [], string $type = 'rg'): TestResponse
+    protected function send(string $token, string $side, GdImage $photo, array $meta = []): TestResponse
     {
         return $this->post(route('signing.identity.store', $token), [
-            'side' => $side, 'document_type' => $type, 'image' => UploadedFile::fake()->createWithContent('foto.jpg', $this->jpeg($photo)),
+            'side' => $side, 'image' => UploadedFile::fake()->createWithContent('foto.jpg', $this->jpeg($photo)),
             'meta' => json_encode($meta + ['source' => 'camera'] + ($side === 'selfie' ? ['guides' => self::GUIDES] : [])),
         ], ['Accept' => 'application/json']);
     }
@@ -154,29 +136,43 @@ class CameraCaptureTest extends TestCase
 
     // ---------------------------------------------------------------- documento pessoal
 
-    public function test_document_with_text_close_to_its_border_is_found_as_in_the_green_frame(): void
-    {
-        [, , $token] = $this->link('document');
-        $this->assertSame(['aceita'], $this->insist($token, 'front', $this->image('rg_aberto_madeira_clara'), 1));
-    }
-
-    public function test_worn_document_passes_after_two_refusals_of_the_same_side(): void
-    {
-        [, $r, $token] = $this->link('document');
-        $worn = $this->image('rg_gasto_mesa_branca');
-        $this->assertSame('Não encontramos um documento na foto. Encaixe o documento inteiro na moldura e tente de novo.', $this->send($token, 'front', $worn)->json('message'));
-        $this->assertSame(['no_document', 'aceita'], $this->insist($token, 'front', $worn, 4));
-        $this->assertNull(Cache::get("identity-shape:{$r->id}:front"), 'a conta zera com a foto aceita');
-        $this->assertSame(['no_document', 'no_document', 'aceita'], $this->insist($token, 'back', $worn, 4), 'cada lado tem a própria conta');
-    }
-
-    /** Aberto e em pé, o RG ou o passaporte ocupa só o meio da moldura deitada, e a mesa branca esconde as bordas dele. */
+    /** Qualquer um vale, na primeira foto: com a foto da pessoa ou sem ela, de frente ou de verso, aberto ou fechado. */
+    #[TestWith(['documento_frente'])]
+    #[TestWith(['documento_verso'])]
+    #[TestWith(['carteira_vacinacao'])]
+    #[TestWith(['rg_aberto_madeira_clara'])]
     #[TestWith(['rg_aberto_mesa_branca'])]
     #[TestWith(['passaporte_aberto_papel'])]
-    public function test_open_document_on_a_white_table_passes_after_two_refusals(string $photo): void
+    #[TestWith(['capa_passaporte'])]
+    public function test_any_personal_document_is_accepted_on_either_side(string $photo): void
     {
+        [, $r, $token] = $this->link('document');
+        foreach (['front', 'back'] as $side) {
+            $this->assertSame(['aceita'], $this->insist($token, $side, $this->image($photo), 1), $side);
+        }
+        foreach ($r->identityDocuments()->get() as $doc) {
+            $this->assertSame([IdentityDocument::TYPE, null], [$doc->document_type, $doc->recognized_type], 'ninguém pergunta nem diz qual é');
+            $this->assertGreaterThanOrEqual(IdDocumentService::DOCUMENT_MIN, $doc->analysis['quality']['document']);
+        }
+    }
+
+    public function test_doubtful_document_passes_after_two_refusals_of_the_same_side(): void
+    {
+        [$sure, $doubtful, $none] = [0.99, (IdDocumentService::DOCUMENT_MIN + IdDocumentService::DOCUMENT_MIN_RELAXED) / 2, IdDocumentService::DOCUMENT_MIN_RELAXED / 2];
+        $photo = $this->image('documento_frente');
+
+        [, $r, $token] = $this->link('document');
+        $this->detecting($doubtful);
+        $this->assertSame('Não identificamos um documento pessoal na foto. Encaixe o documento inteiro na moldura e tente de novo.', $this->send($token, 'front', $photo)->json('message'));
+        $this->assertSame(['no_document', 'aceita'], $this->insist($token, 'front', $photo, 4));
+        $this->assertNull(Cache::get("identity-document:{$r->id}:front"), 'a conta zera com a foto aceita');
+        $this->assertSame(['no_document', 'no_document', 'aceita'], $this->insist($token, 'back', $photo, 4), 'cada lado tem a própria conta');
+
+        // Com o documento já certo num lado, o outro (o verso quase em branco) entra com menos, mas nunca sem documento.
         [, , $token] = $this->link('document');
-        $this->assertSame(['no_document', 'no_document', 'aceita'], $this->insist($token, 'front', $this->image($photo), 4));
+        $this->detecting($sure, $none, $none, $none, $doubtful);
+        $this->assertSame(['aceita'], $this->insist($token, 'front', $photo, 1));
+        $this->assertSame(['no_document', 'no_document', 'no_document', 'aceita'], $this->insist($token, 'back', $photo, 4));
     }
 
     public function test_what_is_not_a_document_is_refused_however_much_the_person_insists(): void
@@ -252,7 +248,7 @@ class CameraCaptureTest extends TestCase
     /** @return array{accepted: bool, reason?: string} */
     protected function fromWhatsApp(Recipient $r, string $bytes): array
     {
-        return app(IdDocumentService::class)->captureBytes($r, 'front', 'rg', $bytes, ['source' => 'whatsapp'], ['ip' => null, 'user_agent' => 'WhatsApp']);
+        return app(IdDocumentService::class)->captureBytes($r, 'front', $bytes, ['source' => 'whatsapp'], ['ip' => null, 'user_agent' => 'WhatsApp']);
     }
 
     public function test_whole_whatsapp_photo_is_accepted_with_the_document_in_the_middle_and_refused_without_one(): void
@@ -281,9 +277,11 @@ class CameraCaptureTest extends TestCase
     public function test_photo_from_the_page_is_always_from_the_browser_camera(): void
     {
         [, , $token] = $this->link('document');
-        $this->send($token, 'front', $this->card(), ['source' => 'whatsapp'])->assertJson(['accepted' => true]);
+        $this->send($token, 'front', $this->image('documento_frente'), ['source' => 'whatsapp'])->assertJson(['accepted' => true]);
         $this->assertSame('câmera do navegador', IdentityDocument::sole()->cameraLabel());
-        $this->send($token, 'back', $this->image('whatsapp_rg_mesa_branca'), ['source' => 'whatsapp'])->assertJson(['reason' => 'no_document']);
+        // E sem a segunda procura, no meio da foto, que é só da foto inteira do WhatsApp.
+        $this->detecting(0, 1);
+        $this->send($token, 'back', $this->image('documento_verso'), ['source' => 'whatsapp'])->assertJson(['reason' => 'no_document']);
 
         [, , $token] = $this->link('selfie');
         $this->send($token, 'selfie', $this->image('selfie_pele_clara'), ['source' => 'whatsapp', 'facing' => 'user'])->assertJson(['accepted' => true]);
@@ -322,7 +320,7 @@ class CameraCaptureTest extends TestCase
     {
         [$e, $r, $token] = $this->link('document');
         foreach (['front', 'back'] as $side) {
-            $this->send($token, $side, $this->card())->assertJson(['accepted' => true]);
+            $this->send($token, $side, $this->image('documento_frente'))->assertJson(['accepted' => true]);
         }
         $signed = IdentityDocument::orderBy('id')->pluck('sha256', 'path')->all();
 
@@ -330,7 +328,7 @@ class CameraCaptureTest extends TestCase
             app(SigningService::class)->finish(Recipient::find($r->id));
             app(DeferredCallbackCollection::class)->invoke(); // a conclusão sai logo depois da resposta
         });
-        $this->send($token, 'front', $this->card(60))->assertStatus(422)->assertJsonPath('errors.envelope.0', 'Este documento não está disponível para assinatura.');
+        $this->send($token, 'front', $this->image('documento_verso'))->assertStatus(422)->assertJsonPath('errors.envelope.0', 'Este documento não está disponível para assinatura.');
 
         $this->assertSame('completed', $e->fresh()->status);
         $this->assertSame($signed, IdentityDocument::orderBy('id')->pluck('sha256', 'path')->all());
@@ -383,14 +381,14 @@ class CameraCaptureTest extends TestCase
         }
         $this->postJson(route('signing.identity.store', $token))->assertStatus(429);
         $this->postJson(route('signing.tax-id', $token), ['tax_id' => '529.982.247-25'])->assertOk();
-        $this->send($neighbor, 'front', $this->card())->assertOk()->assertJson(['accepted' => true]);
+        $this->send($neighbor, 'front', $this->image('documento_frente'))->assertOk()->assertJson(['accepted' => true]);
     }
 
-    public function test_trail_says_front_camera_only_when_it_was_and_the_type_as_informed(): void
+    public function test_trail_says_front_camera_only_when_it_was_and_never_which_document_it_is(): void
     {
         foreach (['user' => 'câmera frontal do navegador', 'environment' => 'câmera do navegador'] as $facing => $camera) {
             [$e, $r, $token] = $this->link('selfie');
-            $this->send($token, 'selfie', $this->image('selfie_pele_clara'), ['facing' => $facing], 'cnh')->assertJson(['accepted' => true, 'recognized' => 'CNH']);
+            $this->send($token, 'selfie', $this->image('selfie_pele_clara'), ['facing' => $facing])->assertJson(['accepted' => true]);
             $this->post(route('signing.consent', $token));
             $this->post(route('signing.finish', $token))->assertSessionHasNoErrors();
             $texts = [
@@ -400,7 +398,7 @@ class CameraCaptureTest extends TestCase
             ];
             foreach ($texts as $text) {
                 $this->assertStringContainsString("pela {$camera}", $text);
-                $this->assertStringContainsString('tipo informado: CNH', $text);
+                $this->assertStringNotContainsString('tipo informado', $text);
                 $this->assertSame($facing === 'user', str_contains($text, 'frontal'));
             }
             $this->assertSame($facing === 'user', str_contains($r->fresh()->methodLabel(), 'frontal'));
@@ -417,13 +415,14 @@ class CameraCaptureTest extends TestCase
         return (float) $m[1];
     }
 
-    public function test_green_frame_asks_for_a_little_more_than_the_server(): void
+    public function test_green_frame_only_measures_the_focus_and_asks_for_a_little_more_than_the_server(): void
     {
+        $page = (string) file_get_contents(resource_path('js/lib/idCapture.ts'));
+        $this->assertSame(1, preg_match('/export function inFocus\(.*?\n\}/s', $page, $m));
+        preg_match_all('/LIVE\.(\w+)/', $m[0], $limits);
+        $this->assertSame(['minDensity', 'minLight', 'maxBlur'], $limits[1], 'a moldura verde não diz se há um documento');
         $this->assertGreaterThan(IdDocumentService::LIGHT_MIN, $this->onPage('idCapture', 'minLight'));
-        $this->assertGreaterThan(IdDocumentService::FILL_COVERAGE, $this->onPage('idCapture', 'fillCoverage'));
-        $this->assertGreaterThanOrEqual(IdDocumentService::FILL_DENSITY, $this->onPage('idCapture', 'fillDensity'));
         $this->assertLessThan(IdDocumentService::BLUR_MAX, $this->onPage('idCapture', 'maxBlur'));
-        $this->assertGreaterThan(ImageAnalyzer::TOLERANT[1], $this->onPage('idCapture', 'SHOT_PEAK'));
         $this->assertGreaterThan(IdDocumentService::SELFIE_FACE_LIGHT_MIN, $this->onPage('selfieCapture', 'faceDark'));
         $this->assertGreaterThan(IdDocumentService::SELFIE_SHARPNESS_MIN, $this->onPage('selfieCapture', 'minSharpness'));
         $this->assertLessThan(IdDocumentService::SELFIE_BLUR_MAX, $this->onPage('selfieCapture', 'maxBlur'));
@@ -432,7 +431,6 @@ class CameraCaptureTest extends TestCase
         // O mesmo recorte, do mesmo jeito.
         $this->assertSame((float) IdDocumentService::SELFIE_FACE_IN_CARD, $this->onPage('selfieCapture', 'FACE_IN_CARD'));
         $this->assertSame((float) ImageAnalyzer::WIDTH, $this->onPage('idCapture', 'SHOT_WIDTH'));
-        $this->assertStringContainsString('const BANDS = ['.implode(', ', ImageAnalyzer::BANDS).'];', (string) file_get_contents(resource_path('js/lib/idCapture.ts')));
     }
 
     public function test_every_capture_screen_keeps_a_way_out(): void

@@ -138,7 +138,7 @@ switch ($argv[1] ?? '') {
         }
         $service->send($envelope->fresh());
         foreach ($o['photos'] ?? [] as $side) {
-            $recipients[0]->identityDocuments()->create(['envelope_id' => $envelope->id, 'side' => $side, 'document_type' => 'rg', 'path' => "teste/{$side}.enc", 'sha256' => str_repeat('0', 64), 'width' => 1600, 'height' => 1009, 'bytes' => 1]);
+            $recipients[0]->identityDocuments()->create(['envelope_id' => $envelope->id, 'side' => $side, 'document_type' => 'document', 'path' => "teste/{$side}.enc", 'sha256' => str_repeat('0', 64), 'width' => 1600, 'height' => 1009, 'bytes' => 1]);
         }
         $signing = app(SigningService::class);
         foreach ($recipients->take($o['signed'] ?? 0) as $r) {

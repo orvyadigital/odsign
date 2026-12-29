@@ -1393,7 +1393,7 @@ const autosave = useDraftSave<typeof form>({
                                                         </span>
                                                         <!-- Rubrica: confirmada junto com a assinatura; o primeiro nome sai na margem lateral de cada página do documento assinado -->
                                                         <UiCheckbox v-model="r.initials" label="Rubricar todas as páginas" />
-                                                        <!-- Documentos pedidos a quem assina (RG, comprovante de residência...), enviados antes de assinar -->
+                                                        <!-- Documentos pedidos a quem assina (documento pessoal, comprovante de residência...), enviados antes de assinar -->
                                                         <UiButton v-if="attachmentsEnabled || r.attachment_requests.length" variant="secondary" size="sm" @click="openDocs(r)"><FilePlus2 :size="18" aria-hidden="true" />Solicitar documentos em arquivo</UiButton>
                                                         <PlanLock v-else feature="signer_attachments" inline v-slot="{ plan }">Pedir documentos a quem assina faz parte do plano {{ plan }}.</PlanLock>
                                                     </template>

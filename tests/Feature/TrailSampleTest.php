@@ -49,12 +49,12 @@ class TrailSampleTest extends TestCase
 
         $html = view('pdf.certificate', ['envelope' => $env->fresh(), 'mode' => 'trail', 'completedAt' => $completedAt, 'icp' => $icp])->render();
         foreach (['Concluído</b> em 10/11/2026 11:03:02 · 3 de 3 assinaturas', 'Histórico', 'Validade jurídica', 'Anexos de autenticação',
-            'Código de 6 dígitos enviado por SMS', 'Documento pessoal (tipo informado: CNH)', 'Assinatura desenhada na tela', 'Chrome 130 · Windows', 'Safari 18 · iOS 18', 'alt="ICP-Brasil"'] as $text) {
+            'Código de 6 dígitos enviado por SMS', 'Documento pessoal: frente e verso fotografados pela câmera do navegador', 'Assinatura desenhada na tela', 'Chrome 130 · Windows', 'Safari 18 · iOS 18', 'alt="ICP-Brasil"'] as $text) {
             $this->assertStringContainsString($text, $html);
         }
         // O papel de quem assina, em negrito, na linha da data, no histórico e nas fotos do documento e da selfie; sem papel, só "Assinou em".
         foreach (['Documento pessoal e selfie · Renata Okada <span>· assinou como <b>Vendedor </b>· fotografado pela câmera do navegador em 10/11/2026 10:46:20</span>',
-            'Selfie · tipo informado: CNH · tirada pela câmera do navegador em 10/11/2026 10:47:02 · SHA-256 ',
+            'Selfie · tirada pela câmera do navegador em 10/11/2026 10:47:02 · SHA-256 ',
             'Assinatura desenhada · Carlos Eduardo Lima <span>· desenhada na tela em 10/11/2026 11:02:55</span>',
             '<span class="k">Assinou em</span> 10/11/2026 09:40:41', '<span class="k">Assinou como <b>Vendedor </b>em</span> 10/11/2026 10:48:12',
             '<span class="k">Assinou como <b>Testemunha e fiador </b>em</span> 10/11/2026 11:02:55', '<b>Thiago Mendes </b>assinou o envelope.',
@@ -128,7 +128,7 @@ class TrailSampleTest extends TestCase
         foreach (['front' => '10:46:20', 'back' => '10:46:37', 'selfie' => '10:47:02'] as $side => $hms) {
             $jpeg = $this->cardJpeg($side);
             IdentityDocument::create([
-                'envelope_id' => $env->id, 'recipient_id' => $recipients[1]->id, 'side' => $side, 'document_type' => 'cnh', 'recognized_type' => null,
+                'envelope_id' => $env->id, 'recipient_id' => $recipients[1]->id, 'side' => $side, 'document_type' => IdentityDocument::TYPE, 'recognized_type' => null,
                 'path' => $storage->put("identity/{$env->id}-{$side}.bin", Crypt::encryptString($jpeg)), 'sha256' => hash('sha256', $jpeg),
                 'width' => 900, 'height' => 570, 'bytes' => strlen($jpeg), 'analysis' => [], 'ip' => '203.0.113.58', 'created_at' => $at($hms), 'updated_at' => $at($hms),
             ]);
@@ -155,8 +155,8 @@ class TrailSampleTest extends TestCase
         $event('09:40:41', 'signed', "{$thiago->name} assinou o envelope", $thiago);
         $event('10:21:50', 'opened', "{$renata->name} abriu o envelope [documentos: {$docs}]", $renata);
         $event('10:22:05', 'consented', "{$renata->name} aceitou o termo de uso de assinatura eletrônica", $renata, ip: '203.0.113.99');
-        $event('10:46:20', 'identity_document_captured', 'Frente do documento pessoal fotografada pela câmera do navegador (tipo informado: CNH)', $renata);
-        $event('10:46:37', 'identity_document_captured', 'Verso do documento pessoal fotografado pela câmera do navegador (tipo informado: CNH)', $renata);
+        $event('10:46:20', 'identity_document_captured', 'Frente do documento pessoal fotografada pela câmera do navegador', $renata);
+        $event('10:46:37', 'identity_document_captured', 'Verso do documento pessoal fotografado pela câmera do navegador', $renata);
         $event('10:47:02', 'identity_document_captured', 'Selfie de Renata Okada com o documento pessoal tirada pela câmera do navegador', $renata);
         $event('10:48:12', 'signed', "{$renata->name} {$renata->signedSentence()} (documento pessoal)", $renata);
         $event('10:55:04', 'opened', "{$carlos->name} abriu o envelope [documentos: {$docs}]", $carlos);

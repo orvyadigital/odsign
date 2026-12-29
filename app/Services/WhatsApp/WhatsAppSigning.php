@@ -7,7 +7,6 @@ use App\Jobs\SendWhatsAppSigningDocument;
 use App\Models\Account;
 use App\Models\Envelope;
 use App\Models\Field;
-use App\Models\IdentityDocument;
 use App\Models\Recipient;
 use App\Models\WhatsappMessage;
 use App\Models\WhatsappSigning as SigningRecord;
@@ -292,17 +291,16 @@ class WhatsAppSigning
             if (! is_array($json)) {
                 return null;
             }
-            // Só os campos dos nossos Flows: o token da sessão, o CPF, o aceite e, no Flow com a foto, o tipo do documento e
-            // o ID das duas fotos na Meta (nada do arquivo vem no webhook).
+            // Só os campos dos nossos Flows: o token da sessão, o CPF, o aceite e, no Flow com a foto, o ID dela na Meta (nada
+            // do arquivo vem no webhook). O tipo do documento, que o Flow anterior ainda pergunta, não é lido.
             $photos = self::photoIds($json['fotos'] ?? null);
             $value = ['flow_token' => is_string($json['flow_token'] ?? null) ? $json['flow_token'] : '', 'cpf' => is_scalar($json['cpf'] ?? null) ? (string) $json['cpf'] : '',
-                'aceite' => filter_var($json['aceite'] ?? false, FILTER_VALIDATE_BOOLEAN),
-                'tipo' => is_string($json['tipo'] ?? null) && isset(IdentityDocument::TYPES[$json['tipo']]) ? $json['tipo'] : null, 'fotos' => $photos];
+                'aceite' => filter_var($json['aceite'] ?? false, FILTER_VALIDATE_BOOLEAN), 'fotos' => $photos];
 
-            // Sem a foto ou o tipo, a forma da resposta (só os nomes dos campos e os tipos, nunca os valores) vai ao log,
-            // para ver como a Meta mandou o PhotoPicker.
-            if (array_key_exists('fotos', $json) && (! $photos || ! $value['tipo'])) {
-                Log::warning('Resposta do Flow da assinatura pelo WhatsApp sem a foto ou o tipo reconhecidos', ['shape' => self::shape($json)]);
+            // Sem a foto, a forma da resposta (só os nomes dos campos e os tipos, nunca os valores) vai ao log, para ver como
+            // a Meta mandou o PhotoPicker.
+            if (array_key_exists('fotos', $json) && ! $photos) {
+                Log::warning('Resposta do Flow da assinatura pelo WhatsApp sem a foto reconhecida', ['shape' => self::shape($json)]);
             }
 
             return ['kind' => 'flow', 'value' => $value] + $base;
@@ -495,7 +493,7 @@ class WhatsAppSigning
         $signing->update(['status' => 'confirming', 'clicked_at' => Carbon::createFromTimestamp($reply['at']), 'click_wamid' => $reply['wamid'], 'click_from' => $reply['from'], 'click_profile' => $reply['profile'],
             'flow_token_hash' => hash('sha256', $flowToken), 'confirmed_at' => null]);
         $this->audit->log($e, 'whatsapp_signing_clicked', "{$r->name} tocou em Assinar no WhatsApp".($reply['profile'] ? " (perfil {$reply['profile']})" : ''), $r, ['wamid' => $reply['wamid']]);
-        // Com a forma Documento pessoal, o Flow com a foto da frente e do verso (12/12/2026); senão, o do CPF.
+        // Com a forma Documento pessoal, o Flow com a foto dele; senão, o do CPF.
         $photo = $r->hasAuth('document');
         $flowId = (string) $this->whatsapp->action('signing_whatsapp')?->option($photo ? 'flow_document_id' : 'flow_id');
         // O papel escolhido por quem enviou aparece antes de confirmar, como na página.
@@ -505,7 +503,7 @@ class WhatsAppSigning
         $sent = ! $flowId ? null : $this->whatsapp->sendSession('signing_whatsapp_flow', (string) $r->phone, ['type' => 'interactive', 'interactive' => [
             'type' => 'flow',
             'body' => ['text' => mb_substr($photo
-                ? "Para {$what}, confirme o seu CPF, fotografe o seu documento com foto (o lado com a sua foto) e confirme o aceite."
+                ? "Para {$what}, confirme o seu CPF, fotografe o seu documento pessoal e confirme o aceite."
                 : "Para {$what}, confirme o seu CPF e o aceite.", 0, 1024)],
             'footer' => ['text' => 'A confirmação abre no celular.'],
             'action' => ['name' => 'flow', 'parameters' => [
@@ -605,18 +603,17 @@ class WhatsAppSigning
     }
 
     /**
-     * Foto do documento do Flow (12/12/2026: uma só, o lado com a foto, guardada como a frente; a resposta do Flow antigo,
-     * com a frente e o verso, ainda é aceita): baixa da Meta e passa pela mesma conferência mínima da página
-     * (IdDocumentService: luz, a forma de um documento e a nitidez), guardada cifrada. Devolve o que a pessoa precisa
-     * refazer (null: aceita).
+     * Foto do documento pessoal do Flow (uma só, de qualquer lado, guardada como a frente; a resposta do primeiro Flow, com a
+     * frente e o verso, ainda é aceita): baixa da Meta e passa pela mesma conferência da página (IdDocumentService: luz, um
+     * documento na foto e a nitidez), guardada cifrada. Devolve o que a pessoa precisa refazer (null: aceita).
      *
      * @param  array<string, mixed>  $v
      */
     protected function photos(Envelope $e, Recipient $r, array $v, string $wamid): ?string
     {
         $ids = array_values((array) ($v['fotos'] ?? []));
-        if (! in_array(count($ids), [1, 2], true) || ! ($v['tipo'] ?? null)) {
-            return 'Para assinar, escolha o tipo do documento e tire a foto do lado com a sua foto. Toque em Assinar de novo.';
+        if (! in_array(count($ids), [1, 2], true)) {
+            return 'Para assinar, tire a foto do seu documento pessoal. Toque em Assinar de novo.';
         }
         $single = count($ids) === 1;
         $service = app(IdDocumentService::class);
@@ -630,7 +627,7 @@ class WhatsAppSigning
                 return 'Não conseguimos receber as fotos agora. Toque em Assinar de novo e tire as fotos outra vez.';
             }
             try {
-                $result = $service->captureBytes($r, $side, (string) $v['tipo'], $media['bytes'], ['source' => 'whatsapp', 'device' => 'whatsapp'], $origin);
+                $result = $service->captureBytes($r, $side, $media['bytes'], ['source' => 'whatsapp', 'device' => 'whatsapp'], $origin);
             } catch (ValidationException $ex) {
                 return (string) collect($ex->errors())->flatten()->first(); // assinado por outro caminho, anulado ou em correção enquanto a foto era conferida
             }
@@ -639,7 +636,7 @@ class WhatsAppSigning
                 $what = $single ? 'A foto do documento' : ($side === 'front' ? 'A foto da frente' : 'A foto do verso');
                 $why = match ($result['reason'] ?? null) {
                     'dark' => "{$what} ficou escura: procure um lugar mais iluminado.",
-                    'no_document' => "{$what} não mostra o documento inteiro: deixe o documento todo na foto, de perto.",
+                    'no_document' => 'Não identificamos um documento pessoal '.($single ? 'na foto' : ($side === 'front' ? 'na foto da frente' : 'na foto do verso')).': deixe o documento inteiro na foto, de perto.',
                     'blur' => "{$what} ficou tremida ou fora de foco: apoie o documento e segure firme.",
                     'rate_limit' => $result['message'],
                     default => "{$what} não abriu.",

@@ -45,7 +45,7 @@ class RetentionTest extends TestCase
         $r = Recipient::create(['envelope_id' => $env->id, 'type' => 'signer', 'name' => 'Ana', 'email' => 'ana@teste.test', 'channel' => 'email', 'auth_method' => 'document', 'routing_order' => 1, 'status' => $status, 'signed_at' => in_array($status, ['signed', 'completed'], true) ? now()->subMonths(3) : null]);
         $path = app(DocumentStorage::class)->put("envelopes/{$env->account_id}/{$env->id}/id-{$r->id}.bin", Crypt::encryptString('foto'));
 
-        return IdentityDocument::create(['envelope_id' => $env->id, 'recipient_id' => $r->id, 'side' => 'front', 'document_type' => 'cnh', 'path' => $path, 'sha256' => hash('sha256', 'foto'), 'width' => 900, 'height' => 570, 'bytes' => 4, 'analysis' => []]);
+        return IdentityDocument::create(['envelope_id' => $env->id, 'recipient_id' => $r->id, 'side' => 'front', 'document_type' => 'document', 'path' => $path, 'sha256' => hash('sha256', 'foto'), 'width' => 900, 'height' => 570, 'bytes' => 4, 'analysis' => []]);
     }
 
     public function test_photos_of_who_did_not_sign_leave_thirty_days_after_the_envelope_ends(): void

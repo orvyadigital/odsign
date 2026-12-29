@@ -1,11 +1,16 @@
 # Selfie com documento — `auth_selfie`
 
+> **Decisão de 28/12/2026.** A pessoa não escolhe mais o tipo do documento: vale qualquer documento pessoal, e a tela, a trilha e
+> o histórico não dizem qual é. A leitura do texto (OCR) saiu. No lugar dela, quando não se acham as bordas do cartão nem a foto
+> do titular, o servidor pergunta à rede do documento pessoal (`DocumentDetector`, `docs/modulos/auth-document.md`) se há um
+> documento na moldura. O resto da selfie (rosto, bordas do cartão, luz e foco) não mudou.
+
 Para testar ao vivo, há um link público de teste com o ícone Começar de novo: `docs/modulos/auth-document.md` › Links
 públicos de teste.
 
 Funcionalidade da área app (clientes), criada em 12/11/2026. Forma de autenticação **Selfie com documento**
-(`recipients.auth_method = selfie`): na hora de assinar, o signatário tira uma selfie segurando um documento oficial
-com foto ao lado do rosto, pela câmera frontal do navegador (getUserMedia, sem galeria nem aplicativo de câmera), com
+(`recipients.auth_method = selfie`): na hora de assinar, o signatário tira uma selfie segurando um documento
+pessoal ao lado do rosto, pela câmera frontal do navegador (getUserMedia, sem galeria nem aplicativo de câmera), com
 uma moldura oval para o rosto, um retângulo para o documento e orientação ao vivo (aproxime, afaste, centralize, luz,
 documento). A foto aceita fica cifrada, entra nos **Anexos** da trilha de assinaturas e o remetente a vê nos detalhes do
 envelope, como as fotos do documento pessoal (`docs/modulos/auth-document.md`), cujo fluxo esta forma reaproveita.
@@ -20,7 +25,7 @@ oferecem a foto do rosto com o documento; a orientação de captura segue o padr
 | Onde | O quê |
 |---|---|
 | `Recipient::AUTH_METHODS['selfie']` | "Selfie com documento"; `Recipient::PHOTO_METHODS` = `document` e `selfie` (formas que guardam fotos). |
-| `identity_documents` com `side = selfie` | A mesma tabela, cifra, regras e rotas das fotos do documento pessoal (`IdentityDocument::SIDES['selfie']`, `DOCUMENT_SIDES` = frente e verso). Uma selfie aceita por signatário (`unique(recipient_id, side)`); a nova substitui a anterior. `document_type` = o escolhido; `recognized_type` só quando o OCR leu o texto oficial no documento da selfie. `analysis`: `quality`, `face` (centro, tamanho e luz do rosto em frações da foto, pontuação do detector), `card` (zona, pontuação do retângulo, lados, inclinação, foto do titular achada, origem `guide`/`left`/`right`), `recognition` (marcadores, nunca o texto lido) e `capture` (dados do navegador, inclusive `guides`, `mirrored` e `layout`). |
+| `identity_documents` com `side = selfie` | A mesma tabela, cifra, regras e rotas das fotos do documento pessoal (`IdentityDocument::SIDES['selfie']`, `DOCUMENT_SIDES` = frente e verso). Uma selfie aceita por signatário (`unique(recipient_id, side)`); a nova substitui a anterior. `document_type` = `document` e `recognized_type` nulo desde 28/12/2026 (antes, o tipo escolhido e o lido pelo OCR). `analysis`: `quality`, `face` (centro, tamanho e luz do rosto em frações da foto, pontuação do detector), `card` (zona, pontuação do retângulo, lados, inclinação, foto do titular achada, `document` = a chance de haver um documento, quando a rede foi consultada, origem `guide`/`left`/`right`) e `capture` (dados do navegador, inclusive `guides`, `mirrored` e `layout`). |
 | `features` | Chave `auth_selfie` ("Autenticação por selfie com documento", `default_enabled = true`), inserida pela migração `2026_11_12_160000_add_tax_id_and_selfie_auth` e listada em `FeatureManager::CATALOG`. |
 | `resources/identity/facenet.bin` e `card-model.json` | Pesos do detector de rosto YuNet (MIT) e do localizador de cartão, usados pela página e pelo servidor (origem, SHA-256 e licença em `resources/identity/README.md`). |
 
@@ -30,13 +35,13 @@ oferecem a foto do rosto com o documento; a orientação de captura segue o padr
 |---|---|
 | `App\Services\Identity\FaceDetector` | Rede YuNet em PHP puro (22/12/2026, no lugar da cascata pico): `detect($img)` devolve os rostos (centro, lado, pontuação de 0 a 1), do maior para o menor, numa versão de 128 px da imagem (ou na largura pedida, e com a luz multiplicada por `gain`); `available()` = pesos legíveis e GD. ~0,15 s por busca sem JIT. Não reconhece nem compara pessoas. |
 | `App\Services\Identity\CardFinder` | Acha perto da moldura o retângulo inteiro de um cartão, deitado ou em pé e inclinado até 24°: `find($img, $frame)` devolve a pontuação (positiva: parece um documento), a inclinação e os lados, ou null. ~0,5 s sem JIT. Não lê nem identifica o documento. |
-| `IdDocumentService::captureSelfie()` | Limite de 30 tentativas/hora (o mesmo do documento); GD lê a foto (menor lado ≥ `SELFIE_MIN_SIDE` = 360 px, proporção 0,45–2,4) e reduz a 1600 px; recusa escura (`dark`, ponto claro da foto < 48, como no documento pessoal); acha o rosto (`FaceDetector`; sem ele, procura de novo na foto espelhada e menor, como a página a vê, e, com pouca luz, clareada: `faceSearches`), ignorando os que ficam dentro da moldura do documento (a foto do titular impressa), fora os de ao menos 25% da largura (`SELFIE_FACE_IN_CARD`: rosto e documento em lados trocados; `person`); recusa sem rosto (`no_face`; sem o documento também, `no_face_no_document`), rosto pequeno (`face_small`, < `SELFIE_FACE_MIN` = 18% da largura), rosto no escuro de verdade (`face_dark`, luz < `SELFIE_FACE_LIGHT_MIN` = 12) e tremida (`blur`, nitidez < `SELFIE_SHARPNESS_MIN` = 12 **e** desfoque > `SELFIE_BLUR_MAX` = 0,75, até 2 recusas por isso na mesma hora: depois bastam o rosto e o documento identificados); procura o documento (`findCard`) na moldura informada pela página (`meta.guides.card`, frações da foto, só diz onde procurar) ou, sem ela, dos dois lados do rosto; documento = um retângulo com ao menos `CARD_MIN_SCORE` (0; −1,5 depois de `STRIKES` = 2 recusas por falta do documento na mesma hora, `CARD_MIN_SCORE_RELAXED`) ou um rosto pequeno dentro da zona (a foto do titular). Com o Tesseract instalado, lê a zona do documento (uma leitura): marcadores oficiais registram o tipo e contam como documento; sem leitura, nada é recusado por isso. Recusa sem documento (`no_document`). Aceita: `store()` (JPEG 90 sem EXIF, SHA-256, `Crypt`, substituição numa transação com o envelope travado, só se ainda for a vez da pessoa (`SigningService::whileSigning`, 23/12/2026): duas fotos ao mesmo tempo, do computador e do celular, ficam com a última, sem erro no `unique(recipient_id, side)`, e nenhuma muda depois de assinar) e `identity_document_captured` ("Selfie de … com o documento pessoal tirada pela câmera frontal do navegador, com o rosto detectado e o documento ao lado (tipo informado: CNH)"; sem a certeza de que é a frontal, "pela câmera do navegador"). Recusada: nada guardado, trilha intacta, `Log::warning` só com as medidas (inclusive `face` e `card`). |
-| `IdDocumentService::selfieAvailable()` | Só o detector (o OCR é extra). |
+| `IdDocumentService::captureSelfie()` | Limite de 30 tentativas/hora (o mesmo do documento); GD lê a foto (menor lado ≥ `SELFIE_MIN_SIDE` = 360 px, proporção 0,45–2,4) e reduz a 1600 px; recusa escura (`dark`, ponto claro da foto < 48, como no documento pessoal); acha o rosto (`FaceDetector`; sem ele, procura de novo na foto espelhada e menor, como a página a vê, e, com pouca luz, clareada: `faceSearches`), ignorando os que ficam dentro da moldura do documento (a foto do titular impressa), fora os de ao menos 25% da largura (`SELFIE_FACE_IN_CARD`: rosto e documento em lados trocados; `person`); recusa sem rosto (`no_face`; sem o documento também, `no_face_no_document`), rosto pequeno (`face_small`, < `SELFIE_FACE_MIN` = 18% da largura), rosto no escuro de verdade (`face_dark`, luz < `SELFIE_FACE_LIGHT_MIN` = 12) e tremida (`blur`, nitidez < `SELFIE_SHARPNESS_MIN` = 12 **e** desfoque > `SELFIE_BLUR_MAX` = 0,75, até 2 recusas por isso na mesma hora: depois bastam o rosto e o documento identificados); procura o documento (`findCard`) na moldura informada pela página (`meta.guides.card`, frações da foto, só diz onde procurar) ou, sem ela, dos dois lados do rosto; documento = um retângulo com ao menos `CARD_MIN_SCORE` (0; −1,5 depois de `STRIKES` = 2 recusas por falta do documento na mesma hora, `CARD_MIN_SCORE_RELAXED`) ou um rosto pequeno dentro da zona (a foto do titular). Sem um nem outro, vale o documento que o `DocumentDetector` vê na zona (chance de ao menos `DOCUMENT_MIN`, 28/12/2026). Recusa sem documento (`no_document`). Aceita: `store()` (JPEG 90 sem EXIF, SHA-256, `Crypt`, substituição numa transação com o envelope travado, só se ainda for a vez da pessoa (`SigningService::whileSigning`, 23/12/2026): duas fotos ao mesmo tempo, do computador e do celular, ficam com a última, sem erro no `unique(recipient_id, side)`, e nenhuma muda depois de assinar) e `identity_document_captured` ("Selfie de … com o documento pessoal tirada pela câmera frontal do navegador, com o rosto detectado e o documento ao lado"; sem a certeza de que é a frontal, "pela câmera do navegador"). Recusada: nada guardado, trilha intacta, `Log::warning` só com as medidas (inclusive `face` e `card`). |
+| `IdDocumentService::selfieAvailable()` | Só o detector de rosto. |
 | `SigningController::identityCapture` | Mesma rota (`signing.identity.store`): para `selfie`, `side` precisa ser `selfie`; para `document`, frente ou verso. Termo aceito antes (mensagem própria da selfie); mesma validação do arquivo. `qrCode` vale para as duas formas (continuar no celular). |
-| `SigningService` | `authenticate()`: `selfie` exige a selfie aceita (erro em `selfie`). `authState()`: `selfie` com `available`, `types`, `photo` (tipo, rótulo e data) e `handoff_url`. |
+| `SigningService` | `authenticate()`: `selfie` exige a selfie aceita (erro em `selfie`). `authState()`: `selfie` com `available`, `photo` (a data) e `handoff_url`. |
 | `EnvelopeService` | `authOptions()`: `selfie` indisponível sem `feature('auth_selfie')` (segue o plano desde 30/11/2026, fora do Starter: "faz parte do plano Team." com o cadeado de `PlanLocks`; ajuste da conta ou do usuário: "não está liberada para a sua conta.") ou sem o detector ("a detecção de rosto não está instalada no servidor."); `sendErrors` barra o envio ("A autenticação por selfie com documento está indisponível: …"). `syncRecipients`: as fotos valem para a pessoa e a forma em que foram tiradas (trocar documento por selfie, ou o contrário, também apaga). |
-| `Recipient` | `authEvidence()` (`selfieEvidence`: tipo reconhecido "… reconhecido pelo texto impresso" ou "tipo informado: …", "rosto e documento fotografados juntos pela câmera frontal do navegador, com o rosto detectado na moldura e o documento ao lado") e `methodLabel()` ("selfie com o documento pessoal fotografada pela câmera frontal"). A palavra **frontal** só entra quando o navegador informou que era ela (`IdentityDocument::cameraLabel`, 23/12/2026): a pessoa pode trocar de câmera, e a webcam não diz. |
-| `resources/views/pdf/certificate.blade.php` | Selo com o método "Selfie com documento pessoal"; em **Anexos de autenticação**, "Selfie com documento · Nome" e "Tirada pela câmera frontal do navegador em …" (ou "pela câmera do navegador"), com a foto num quadro alto, "Selfie · TIPO", "Rosto detectado na moldura e documento ao lado" e o SHA-256 abreviado. |
+| `Recipient` | `authEvidence()` (`selfieEvidence`: "Selfie com o documento pessoal: rosto e documento fotografados juntos pela câmera frontal do navegador, com o rosto detectado na moldura e o documento ao lado") e `methodLabel()` ("selfie com o documento pessoal fotografada pela câmera frontal"). A palavra **frontal** só entra quando o navegador informou que era ela (`IdentityDocument::cameraLabel`, 23/12/2026): a pessoa pode trocar de câmera, e a webcam não diz. |
+| `resources/views/pdf/certificate.blade.php` | Selo com o método "Selfie com documento pessoal"; em **Anexos de autenticação**, "Selfie com documento · Nome" e "Tirada pela câmera frontal do navegador em …" (ou "pela câmera do navegador"), com a foto num quadro alto, "Rosto detectado na moldura e documento ao lado" e o SHA-256 abreviado. |
 | `EnvelopeController::show`/`identityDocument` | A selfie aparece em `identity_documents` (lado "Selfie com documento"); a visualização registra "… visualizou a selfie com o documento pessoal de …" e o arquivo sai como `selfie-com-documento.jpg`. Mesmas regras: só remetente ou administrador, nunca no "acessar como". |
 | API (`/api/v1`) | `auth_method = selfie` (contrato em `OpenApiSpec`, `docs/openapi.yaml`). Fotos nunca saem pela API nem pelos webhooks. |
 
@@ -94,7 +99,7 @@ No iPhone, o "Afaste um pouco o celular" aparecia com o rosto já encaixado e er
 aceita no servidor (rosto com pontuação 155 no detector, 47% da foto; nenhuma recusa no log) mostrou que o aperto era só
 da tela. Mudou: câmera em 4:3 com o quadro inteiro, oval de 48% com folga do lado de fora, rosto aceito até 1,25 vez a
 oval, escolha do rosto pela proximidade da oval, documento também pela foto do titular e por bordas um pouco para
-dentro da moldura, e **Abrir a câmera** logo abaixo da escolha do documento (as dicas vêm depois, também no documento
+dentro da moldura, e **Abrir a câmera** logo abaixo da introdução (as dicas vêm depois, também no documento
 pessoal). Conferido na demonstração isolada com câmera falsa em 4:3, 16:9 e no computador, inclusive com o rosto a 1,18
 vez a oval (antes, cortado pela borda do quadro, o rosto não era achado).
 
@@ -188,18 +193,16 @@ normal, meia luz e quarto escuro.
 - Limites calibrados com rostos sintéticos (testes) e uma foto real de referência; calibre com fotos reais pelas linhas
   "Documento pessoal recusado na assinatura." do log do app (`reason` `dark`, `no_face`, `face_small`, `face_dark`, `blur`,
   `no_document`, `no_face_no_document`, com `light`, `face` e `card`).
-- Outro objeto retangular do tamanho de um cartão passa (cartão de banco, caderneta), como no documento pessoal: a
-  conferência é só da forma. A selfie continua para a conferência humana.
+- Outro objeto retangular do tamanho de um cartão passa (cartão de banco, caderneta): na selfie, a conferência é primeiro da
+  forma, ao contrário do documento pessoal (28/12/2026). A selfie continua para a conferência humana.
 - Os documentos da calibração foram postos nas fotos por computador. O corte (`CARD_MIN_SCORE`) deve ser revisto com as
   recusas reais do log (`card.score`).
-- A leitura do texto do documento numa selfie raramente funciona (letras pequenas): o tipo costuma ficar o escolhido
-  pela pessoa.
 
 ## Testes
 
 `tests/Feature/TaxIdAndSelfieTest.php`: detector (rosto reto e inclinado em selfie desenhada com GD; nada sem rosto),
-cartão inteiro, claro e inclinado contra tijolos, batente e folhagem, mensagens do que não foi identificado, selfie aceita, cifrada, nos Anexos, vista pelo remetente com registro (com OCR simulado lendo a CNH), recusas
-(sem rosto, rosto pequeno, sem documento, escura) sem guardar nem registrar, aceita sem OCR e sem a moldura informada,
+cartão inteiro, claro e inclinado contra tijolos, batente e folhagem, mensagens do que não foi identificado, selfie aceita, cifrada, nos Anexos, vista pelo remetente com registro, sem dizer o tipo do documento, recusas
+(sem rosto, rosto pequeno, sem documento, escura) sem guardar nem registrar, aceita sem a moldura informada,
 só o signatário da selfie envia a selfie (documento pessoal: 422 em `side`; link pessoal: 404), moldura e `meta`
 malformados ignorados, nada muda depois de assinar (422 `envelope`), limite de 30 tentativas por hora (`rate_limit`, nada
 guardado nem registrado), troca selfie → documento na correção descarta a foto, funcionalidade desligada (padrão

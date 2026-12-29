@@ -18,9 +18,7 @@ use App\Services\Identity\IdDocumentService;
 use App\Services\Storage\DocumentStorage;
 use App\Support\TaxId;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\RateLimiter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\TestPlans;
@@ -29,13 +27,11 @@ use Tests\TestCase;
 /**
  * CPF ou CNPJ antes de assinar (opção marcada por padrão em Preparar) e a forma de autenticação "Selfie com
  * documento" (câmera frontal, rosto na moldura oval e documento ao lado). As selfies dos testes são desenhadas com GD:
- * rostos sombreados que o detector reconhece, sem foto de pessoa real no repositório. O OCR é simulado.
+ * rostos sombreados que o detector reconhece, sem foto de pessoa real no repositório.
  */
 class TaxIdAndSelfieTest extends TestCase
 {
     use TestPlans;
-
-    protected const CNH_FRONT = "REPÚBLICA FEDERATIVA DO BRASIL\nMINISTÉRIO DA INFRAESTRUTURA\nDEPARTAMENTO NACIONAL DE TRÂNSITO\nCARTEIRA NACIONAL DE HABILITAÇÃO\nNOME\nMARIA DA SILVA\nCPF 123.456.789-09\nDATA NASCIMENTO 04/05/1985";
 
     /** Selfie desenhada: 640 × 450, como o recorte das molduras que a página envia (rosto à direita, documento à esquerda). */
     protected const GUIDES = ['face' => [0.55, 0.06, 0.36, 0.86], 'card' => [0.0625, 0.422, 0.328, 0.293]];
@@ -57,26 +53,6 @@ class TaxIdAndSelfieTest extends TestCase
     protected function signer(array $extra = []): array
     {
         return array_replace(['type' => 'signer', 'name' => 'Maria Teste', 'email' => 'maria@teste.test', 'routing_order' => 1, 'channel' => 'email', 'auth_method' => 'link', 'require_tax_id' => true], $extra);
-    }
-
-    /** Tesseract "instalado" e, a cada leitura, o próximo texto da lista; sem lista, nada lido. */
-    protected function fakeOcr(array $texts = []): void
-    {
-        $reads = Process::sequence();
-        foreach ($texts as $t) {
-            $reads->push(Process::result($t));
-        }
-        Process::fake([
-            '*--list-langs*' => Process::result("List of available languages (3):\neng\nosd\npor\n"),
-            '*stdout*' => $reads->dontFailWhenEmpty(),
-        ]);
-        Cache::forget('identity.tesseract.available');
-    }
-
-    protected function noOcr(): void
-    {
-        Process::fake(['*' => Process::result('', '', 127)]);
-        Cache::forget('identity.tesseract.available');
     }
 
     /** Rosto sombreado (órbitas e sobrancelhas escuras, ponte do nariz clara, boca), desfocado como numa foto. */
@@ -149,10 +125,10 @@ class TaxIdAndSelfieTest extends TestCase
         return new UploadedFile($path, 'selfie.jpg', 'image/jpeg', null, true);
     }
 
-    protected function captureSelfie(string $token, UploadedFile $photo, string $type = 'cnh', array $guides = self::GUIDES)
+    protected function captureSelfie(string $token, UploadedFile $photo, array $guides = self::GUIDES)
     {
         return $this->post(route('signing.identity.store', $token), [
-            'side' => 'selfie', 'document_type' => $type, 'image' => $photo,
+            'side' => 'selfie', 'image' => $photo,
             'meta' => json_encode(['source' => 'camera', 'auto' => false, 'facing' => 'user', 'mirrored' => true, 'guides' => $guides, 'layout' => 'left']),
         ], ['Accept' => 'application/json']);
     }
@@ -339,7 +315,6 @@ class TaxIdAndSelfieTest extends TestCase
 
     public function test_selfie_with_document_is_checked_stored_encrypted_attached_to_the_trail_and_shown_to_the_sender(): void
     {
-        $this->fakeOcr([self::CNH_FRONT]);
         $sender = User::factory()->create();
         $env = $this->draft($sender);
         $this->sendFromPrepare($env, [$this->signer(['auth_method' => 'selfie', 'require_tax_id' => false])])->assertSessionHasNoErrors();
@@ -349,37 +324,35 @@ class TaxIdAndSelfieTest extends TestCase
         auth()->logout();
 
         $this->get(route('signing.show', $t))->assertInertia(fn ($p) => $p->where('auth.method', 'selfie')->where('auth.label', 'Selfie com documento')
-            ->where('auth.selfie.available', true)->where('auth.selfie.photo', null)->has('auth.selfie.types.cnh')->has('auth.selfie.handoff_url')->missing('auth.document'));
+            ->where('auth.selfie.available', true)->where('auth.selfie.photo', null)->has('auth.selfie.handoff_url')->missing('auth.document'));
         $this->get(route('signing.qrcode', $t))->assertOk();
         // Antes do aceite do termo, nada é guardado.
         $this->captureSelfie($t, $this->selfiePhoto())->assertStatus(422)->assertJsonValidationErrors('consent');
         $this->post(route('signing.consent', $t));
         $this->post(route('signing.finish', $t))->assertSessionHasErrors(['selfie' => 'Tire a selfie segurando o seu documento para concluir.']);
         // Só a foto única da selfie: frente e verso são do documento pessoal.
-        $this->post(route('signing.identity.store', $t), ['side' => 'front', 'document_type' => 'cnh', 'image' => $this->selfiePhoto()], ['Accept' => 'application/json'])->assertStatus(422)->assertJsonValidationErrors('side');
+        $this->post(route('signing.identity.store', $t), ['side' => 'front', 'image' => $this->selfiePhoto()], ['Accept' => 'application/json'])->assertStatus(422)->assertJsonValidationErrors('side');
 
-        $this->captureSelfie($t, $this->selfiePhoto())->assertOk()->assertJson(['accepted' => true, 'side' => 'selfie', 'recognized' => 'CNH']);
+        $this->captureSelfie($t, $this->selfiePhoto())->assertOk()->assertJson(['accepted' => true, 'side' => 'selfie']);
         $doc = IdentityDocument::where('recipient_id', $r->id)->sole();
         $this->assertSame('selfie', $doc->side);
-        $this->assertSame('cnh', $doc->recognized_type, 'o OCR leu o texto oficial do documento');
+        $this->assertSame([IdentityDocument::TYPE, null], [$doc->document_type, $doc->recognized_type], 'ninguém diz qual é o documento');
         $this->assertGreaterThan(0.25, $doc->analysis['face']['size'], 'posição e tamanho do rosto em frações da foto');
         $this->assertTrue($doc->analysis['card']['present']);
         $this->assertSame('guide', $doc->analysis['card']['source'], 'o documento foi achado na moldura informada pela página');
-        $this->assertArrayNotHasKey('text', $doc->analysis['recognition'], 'o texto lido não é guardado');
         $stored = app(DocumentStorage::class)->get($doc->path);
         $this->assertStringNotContainsString("\xFF\xD8\xFF", substr($stored, 0, 16), 'cifrada no armazenamento');
         $this->assertSame($doc->sha256, hash('sha256', Crypt::decryptString($stored)));
         $this->assertStringContainsString('Selfie de Maria Teste com o documento pessoal tirada pela câmera frontal', AuditEvent::where('envelope_id', $env->id)->where('action', 'identity_document_captured')->value('description'));
 
-        $this->get(route('signing.show', $t))->assertInertia(fn ($p) => $p->where('auth.selfie.photo.recognized', 'CNH'));
+        $this->get(route('signing.show', $t))->assertInertia(fn ($p) => $p->has('auth.selfie.photo.captured_at'));
         $this->post(route('signing.finish', $t))->assertSessionHasNoErrors()->assertRedirect(route('signing.show', $t));
         $env->refresh();
         $this->assertSame('completed', $env->status);
         $html = view('pdf.certificate', ['envelope' => $env, 'mode' => 'trail', 'completedAt' => $env->completed_at])->render();
-        foreach (['Selfie com o documento pessoal (CNH reconhecido pelo texto impresso)', 'Selfie com documento · ', 'Selfie · CNH', 'tirada pela câmera frontal do navegador'] as $text) {
+        foreach (['Selfie com o documento pessoal: rosto e documento fotografados juntos', 'Selfie com documento · ', 'Selfie · SHA-256 ', 'tirada pela câmera frontal do navegador'] as $text) {
             $this->assertStringContainsString($text, $html);
         }
-        $this->assertStringContainsString('CNH reconhecido pelo texto impresso', (string) $r->fresh()->authEvidence());
 
         // O remetente vê a selfie; cada visualização entra na trilha.
         $this->actingAs($sender);
@@ -390,7 +363,6 @@ class TaxIdAndSelfieTest extends TestCase
 
     public function test_selfie_is_refused_without_face_with_a_small_face_or_without_the_document(): void
     {
-        $this->noOcr();
         $sender = User::factory()->create();
         $env = $this->draft($sender);
         $this->sendFromPrepare($env, [$this->signer(['auth_method' => 'selfie', 'require_tax_id' => false])])->assertSessionHasNoErrors();
@@ -405,20 +377,15 @@ class TaxIdAndSelfieTest extends TestCase
         $this->assertSame(0, IdentityDocument::count(), 'fotos recusadas não são guardadas');
         $this->assertSame(0, AuditEvent::where('envelope_id', $env->id)->where('action', 'identity_document_captured')->count(), 'tentativas não entram na trilha');
 
-        // Sem o OCR instalado, a selfie com rosto e documento é aceita (o texto é um extra).
-        $this->captureSelfie($t, $this->selfiePhoto(), 'rg')->assertOk()->assertJson(['accepted' => true]);
-        $doc = IdentityDocument::sole();
-        $this->assertNull($doc->recognized_type);
-        $this->assertSame('RG/CIN', $doc->typeLabel(), 'sem leitura, o tipo escolhido pela pessoa');
+        $this->captureSelfie($t, $this->selfiePhoto())->assertOk()->assertJson(['accepted' => true]);
         // Sem a moldura informada, o documento é procurado dos dois lados do rosto.
-        $this->captureSelfie($t, $this->selfiePhoto(), 'rg', [])->assertOk()->assertJson(['accepted' => true]);
+        $this->captureSelfie($t, $this->selfiePhoto(), [])->assertOk()->assertJson(['accepted' => true]);
         $this->assertSame('left', IdentityDocument::sole()->analysis['card']['source']);
         $this->assertSame(1, IdentityDocument::count(), 'a nova selfie substitui a anterior');
     }
 
     public function test_selfie_accepts_a_tilted_head_and_the_face_on_the_document_side(): void
     {
-        $this->noOcr();
         $sender = User::factory()->create();
         $env = $this->draft($sender);
         $this->sendFromPrepare($env, [$this->signer(['auth_method' => 'selfie', 'require_tax_id' => false])])->assertSessionHasNoErrors();
@@ -430,7 +397,7 @@ class TaxIdAndSelfieTest extends TestCase
 
         // Rosto e documento em lados trocados: o rosto na moldura do documento é o da pessoa, pelo tamanho.
         $swapped = ['face' => [0.03, 0.06, 0.36, 0.86], 'card' => [0.55, 0.3, 0.4, 0.4]];
-        $this->captureSelfie($t, $this->selfiePhoto(), 'cnh', $swapped)->assertOk()->assertJson(['accepted' => true]);
+        $this->captureSelfie($t, $this->selfiePhoto(), $swapped)->assertOk()->assertJson(['accepted' => true]);
         $this->assertSame('left', IdentityDocument::sole()->analysis['card']['source']);
         // E, sem o rosto da pessoa, a foto impressa no documento não conta como o rosto dela.
         $this->captureSelfie($t, $this->selfiePhoto(face: 0))->assertOk()->assertJson(['accepted' => false, 'reason' => 'no_face']);
@@ -484,7 +451,6 @@ class TaxIdAndSelfieTest extends TestCase
 
     public function test_the_person_is_told_what_was_not_identified_and_to_try_again(): void
     {
-        $this->noOcr();
         $sender = User::factory()->create();
         $env = $this->draft($sender);
         $this->sendFromPrepare($env, [$this->signer(['auth_method' => 'selfie', 'require_tax_id' => false])])->assertSessionHasNoErrors();
@@ -511,7 +477,6 @@ class TaxIdAndSelfieTest extends TestCase
 
     public function test_selfie_capture_is_only_for_the_selfie_signer_while_signing_and_tolerates_malformed_guides(): void
     {
-        $this->fakeOcr();
         $sender = User::factory()->create();
         $env = $this->draft($sender);
         $this->sendFromPrepare($env, [
@@ -527,15 +492,15 @@ class TaxIdAndSelfieTest extends TestCase
         }
 
         // Documento pessoal: só frente e verso; link pessoal: não guarda fotos (a rota nem existe para ele).
-        $this->post(route('signing.identity.store', $tb), ['side' => 'selfie', 'document_type' => 'cnh', 'image' => $this->selfiePhoto()], ['Accept' => 'application/json'])
+        $this->post(route('signing.identity.store', $tb), ['side' => 'selfie', 'image' => $this->selfiePhoto()], ['Accept' => 'application/json'])
             ->assertStatus(422)->assertJsonValidationErrors('side');
         $this->captureSelfie($tc, $this->selfiePhoto())->assertNotFound();
         $this->assertSame(0, IdentityDocument::count());
 
         // Moldura do documento sem sentido e meta que não é JSON: ignoradas (o servidor procura dos dois lados do rosto).
-        $this->captureSelfie($tm, $this->selfiePhoto(), 'cnh', ['card' => 'x', 'face' => [1]])->assertOk()->assertJson(['accepted' => true]);
+        $this->captureSelfie($tm, $this->selfiePhoto(), ['card' => 'x', 'face' => [1]])->assertOk()->assertJson(['accepted' => true]);
         $this->assertNotSame('guide', IdentityDocument::sole()->analysis['card']['source']);
-        $this->post(route('signing.identity.store', $tm), ['side' => 'selfie', 'document_type' => 'cnh', 'image' => $this->selfiePhoto(), 'meta' => '{quebrado'], ['Accept' => 'application/json'])
+        $this->post(route('signing.identity.store', $tm), ['side' => 'selfie', 'image' => $this->selfiePhoto(), 'meta' => '{quebrado'], ['Accept' => 'application/json'])
             ->assertOk()->assertJson(['accepted' => true]);
         $this->assertSame(1, IdentityDocument::where('recipient_id', $maria->id)->count(), 'a nova selfie substitui a anterior');
 
@@ -549,7 +514,6 @@ class TaxIdAndSelfieTest extends TestCase
 
     public function test_selfie_attempts_are_limited_per_signer(): void
     {
-        $this->noOcr();
         $sender = User::factory()->create();
         $env = $this->draft($sender);
         $this->sendFromPrepare($env, [$this->signer(['auth_method' => 'selfie', 'require_tax_id' => false])])->assertSessionHasNoErrors();
@@ -569,7 +533,6 @@ class TaxIdAndSelfieTest extends TestCase
 
     public function test_switching_between_document_and_selfie_in_a_correction_discards_the_photos(): void
     {
-        $this->noOcr();
         $sender = User::factory()->create();
         $env = $this->draft($sender);
         $this->sendFromPrepare($env, [$this->signer(['auth_method' => 'selfie', 'require_tax_id' => false])])->assertSessionHasNoErrors();

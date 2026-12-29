@@ -181,7 +181,7 @@ class TenantIsolationTest extends TestCase
         $batch = EnvelopeBatch::create(['user_id' => $admin->id, 'name' => 'Lote', 'status' => 'processing', 'total' => 1]);
         Tenant::clear();
         $client = OauthClient::register(['name' => 'Aplicativo '.$admin->id, 'redirect_uris' => ['https://app.cliente.test/cb'], 'scopes' => ['account:read']])[0];
-        $identity = IdentityDocument::create(['envelope_id' => $envelope->id, 'recipient_id' => $recipient->id, 'side' => 'front', 'document_type' => 'cnh', 'path' => 'identity/x.bin', 'sha256' => str_repeat('a', 64), 'width' => 40, 'height' => 25, 'bytes' => 10]);
+        $identity = IdentityDocument::create(['envelope_id' => $envelope->id, 'recipient_id' => $recipient->id, 'side' => 'front', 'document_type' => 'document', 'path' => 'identity/x.bin', 'sha256' => str_repeat('a', 64), 'width' => 40, 'height' => 25, 'bytes' => 10]);
         $attachment = RecipientAttachment::create(['recipient_id' => $recipient->id, 'envelope_id' => $envelope->id, 'request_id' => 'rg', 'path' => 'attachments/x.bin', 'name' => 'rg.pdf', 'mime' => 'application/pdf', 'size' => 10, 'sha256' => str_repeat('b', 64)]);
 
         return [

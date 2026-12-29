@@ -14,7 +14,7 @@ principalmente no celular de 390 px.
   situações finais com os downloads) e os componentes de `resources/js/Components/Signing`: `TaxIdDialog.vue` (CPF ou
   CNPJ), `SignerRequests.vue` (documentos pedidos), `IdDocumentCapture.vue` (documento pessoal), `SelfieCapture.vue`
   (selfie com documento), `CameraErrorPanel.vue`, `CaptureHandoff.vue` (continuar no celular), `InitialsNote.vue`
-  (rubrica na confirmação final), `CaptureCard.vue`, `DocTypeChoice.vue`, `CaptureTips.vue` e `SigningGate.vue` (o
+  (rubrica na confirmação final), `CaptureCard.vue`, `CaptureTips.vue` e `SigningGate.vue` (o
   passo antes do documento, desde 20/11/2026); mais `resources/js/Components/SignatureAdopt.vue` (também em Meu perfil).
 - **Câmera**: `resources/js/lib/idCapture.ts`, `selfieCapture.ts` e `faceDetect.ts`, só a interface em volta. A tela, a
   moldura e as mensagens do documento pessoal são iguais de propósito (decisão de produto de 16/11/2026 no `CLAUDE.md`):
@@ -48,7 +48,7 @@ principalmente no celular de 390 px.
 | Botão desabilitado com a dica | `Components/ui/UiTooltip.vue` | Recusar sem o motivo; Continuar dos documentos pedidos (o que falta ou "Espere o envio do arquivo terminar.") e do CPF ("Digite o CPF completo para continuar."); os botões do código; desde 25/11/2026 também Criar/Salvar senha (o erro da senha ou da confirmação), Enviar código da confirmação do celular (o motivo: "acessar como", envio indisponível, celular vazio ou inválido) e Verificar hash ("Cole os 64 caracteres do hash SHA-256." ou "Espere a verificação do PDF terminar.") |
 | E-mail dentro de uma frase | `[overflow-wrap:anywhere]` (nunca `break-all`) | quebra só quando o endereço não cabe na linha: aviso da assinatura, telas de código, confirmação do Google, cadastro e o "Bem-vindo(a) de volta" |
 | Link pequeno fora do kit | `.ods-hit` de `resources/css/app.css` | o "termo de uso" do aviso e da barra da assinatura, os links do rodapé da assinatura, o "Experimente o ODSign grátis" da página final e o "conheça a plataforma" de Verificar: 40 px de toque sem mudar o desenho |
-| Câmera fora do vídeo | `Components/Signing/CaptureCard.vue`, `DocTypeChoice.vue`, `CaptureTips.vue` (novos) | introdução, conclusão, erro e continuar no celular do documento pessoal e da selfie, com o mesmo visual de antes |
+| Câmera fora do vídeo | `Components/Signing/CaptureCard.vue`, `CaptureTips.vue` (novos; o `DocTypeChoice.vue`, com o tipo do documento, saiu em 28/12/2026) | introdução, conclusão, erro e continuar no celular do documento pessoal e da selfie, com o mesmo visual de antes |
 | Foco das câmeras | `composables/useDialogFocus.ts` (o mesmo do `UiModal`) em `Components/Signing/IdDocumentCapture.vue` e `SelfieCapture.vue` (desde 27/11/2026) | a janela de tela cheia leva o foco ao abrir, gira o Tab dentro dela, guarda o foco a cada passo (introdução, câmera, conclusão) e devolve o foco a quem abriu; a câmera que termina de abrir depois de a janela fechar é desligada na hora |
 | Espaço da barra fixa | `Pages/Signing/Show.vue` (`ResizeObserver`, desde 27/11/2026) | o fim da página reserva a altura medida da barra de baixo (a frase dos passos, a do termo e o CPF), para ela nunca cobrir o fim do documento nem o rodapé; até medir, a reserva fixa de antes (`pb-44 sm:pb-36`) |
 | Rubrica | `Components/Signing/InitialsNote.vue` | na janela final de cada forma de autenticação, nunca num passo à parte |

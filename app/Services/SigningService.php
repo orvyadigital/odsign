@@ -45,6 +45,12 @@ class SigningService
         protected DocumentStorage $storage,
     ) {}
 
+    /**
+     * As telas publicadas antes de 28/12/2026 ainda perguntam o tipo do documento: com esta lista, mostram uma opção só, já
+     * marcada. Sai com a próxima publicação (docs/pendencias.md); a página nova não a usa.
+     */
+    protected const ONE_DOCUMENT_TYPE = ['rg' => 'Documento pessoal'];
+
     /** Valida o token e devolve o destinatário com o envelope. */
     public function resolve(string $token): Recipient
     {
@@ -687,7 +693,7 @@ class SigningService
                     $new = $photo->replicate();
                     $new->forceFill(['recipient_id' => $to->id, 'envelope_id' => $to->envelope_id, 'path' => $path, 'created_at' => $photo->created_at])->save();
                     $what = ['front' => 'Frente do documento pessoal', 'back' => 'Verso do documento pessoal', 'selfie' => 'Selfie com o documento pessoal'][$photo->side] ?? 'Foto';
-                    $this->audit->log($to->envelope, 'identity_document_captured', "{$what} de {$to->name}, com a mesma foto enviada {$about} ({$photo->declaredLabel()})", $to, ['side' => $photo->side, 'document_type' => $photo->document_type, 'shared_from' => $from->envelope_id], $photo->sha256);
+                    $this->audit->log($to->envelope, 'identity_document_captured', "{$what} de {$to->name}, com a mesma foto enviada {$about}", $to, ['side' => $photo->side, 'shared_from' => $from->envelope_id], $photo->sha256);
                 }
                 // O arquivo que a pessoa tirou depois da cópia também sai daqui.
                 foreach ($to->attachments()->get() as $gone) {
@@ -842,8 +848,8 @@ class SigningService
                 $this->audit->log($r->envelope, 'signature_token_verified', "Assinatura de {$r->name} confirmada com o código enviado ".self::tokenVia($via).' ['.$r->tokenDestinationMasked().']', $r, ['channel' => $via]);
                 break;
             case 'document':
-                // Pela página, a frente e o verso; pelo WhatsApp (12/12/2026), a foto do lado com a foto basta (o Flow pede
-                // uma só). A origem whatsapp só vem do WhatsAppSigning, depois do Flow conferido; a página nunca a passa.
+                // Pela página, a frente e o verso; pelo WhatsApp (12/12/2026), uma foto basta (o Flow pede uma só). A origem
+                // whatsapp só vem do WhatsAppSigning, depois do Flow conferido; a página nunca a passa.
                 $sides = $r->identityDocuments()->pluck('side')->all();
                 $needed = ($origin['channel'] ?? null) === 'whatsapp' ? ['front'] : IdentityDocument::DOCUMENT_SIDES;
                 if (array_diff($needed, $sides)) {
@@ -937,9 +943,9 @@ class SigningService
         if ($r->hasAuth('document')) {
             $docs = $r->identityDocuments()->get()->keyBy('side');
             $state['document'] = [
-                // Sempre disponível (a conferência mínima é só GD, sem nada a instalar no servidor); a tela ainda confere o campo.
+                // Sempre disponível (a conferência da foto não depende de nada a instalar no servidor); a tela ainda confere o campo.
                 'available' => true,
-                'types' => IdentityDocument::TYPES,
+                'types' => self::ONE_DOCUMENT_TYPE,
                 'front' => $this->capturedSide($docs->get('front')),
                 'back' => $this->capturedSide($docs->get('back')),
                 // Continuar no celular: o mesmo link pessoal (QR Code gerado pelo servidor).
@@ -950,7 +956,7 @@ class SigningService
             $selfie = $r->identityDocuments()->where('side', 'selfie')->first();
             $state['selfie'] = [
                 'available' => app(IdDocumentService::class)->selfieAvailable(),
-                'types' => IdentityDocument::TYPES,
+                'types' => self::ONE_DOCUMENT_TYPE,
                 'photo' => $this->capturedSide($selfie),
                 'handoff_url' => ShortLink::signing($token),
             ];
@@ -975,10 +981,10 @@ class SigningService
         return ['value' => $informed ? TaxId::mask($informed) : null, 'kind' => TaxId::kind($informed)];
     }
 
-    /** @return array{type: string, recognized: string, captured_at: string|null}|null */
+    /** @return array{captured_at: string|null}|null */
     protected function capturedSide(?IdentityDocument $doc): ?array
     {
-        return $doc ? ['type' => $doc->document_type, 'recognized' => $doc->typeLabel(), 'captured_at' => $doc->created_at?->toIso8601String()] : null;
+        return $doc ? ['captured_at' => $doc->created_at?->toIso8601String()] : null;
     }
 
     public function assertCanAct(Recipient $r): void

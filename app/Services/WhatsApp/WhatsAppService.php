@@ -696,19 +696,31 @@ class WhatsAppService
     public const SIGNING_FLOW = 'odsign_confirmar';
 
     /**
-     * Flow da assinatura pelo WhatsApp com a foto do documento pessoal (CPF, tipo, 1 foto pela câmera do lado com a foto e
-     * aceite). Uma foto só desde 12/12/2026, num Flow novo (o publicado não muda): o odsign_confirmar_documento, com a
-     * frente e o verso, fica na Meta sem uso, e a resposta dele ainda é aceita (WhatsAppSigning::photos).
+     * Flow da assinatura pelo WhatsApp com a foto do documento pessoal (CPF, 1 foto pela câmera e aceite), sem perguntar o
+     * tipo desde 28/12/2026. Um Flow publicado não muda: cada versão é outro, com outro nome. Os de antes
+     * (odsign_confirmar_documento_foto, com o tipo, e odsign_confirmar_documento, com a frente e o verso) seguem aceitos
+     * (WhatsAppSigning::photos), e o que está em uso só é trocado em Criar recomendados (ensureSigningFlow).
      */
-    public const SIGNING_FLOW_DOCUMENT = 'odsign_confirmar_documento_foto';
+    public const SIGNING_FLOW_DOCUMENT = 'odsign_confirmar_documento_pessoal';
 
     /** Opção da ação signing_whatsapp => nome do Flow na Meta (resources/whatsapp/flows/<nome>.json). */
     public const SIGNING_FLOWS = ['flow_id' => self::SIGNING_FLOW, 'flow_document_id' => self::SIGNING_FLOW_DOCUMENT];
 
     /**
+     * O Flow em uso é o atual? O do CPF nunca mudou de nome; o do documento diz o nome dele na ação (flow_document_name), e o
+     * de antes, sem o nome, vale até ser trocado.
+     */
+    public function signingFlowCurrent(string $option, ?WhatsappAction $action = null): bool
+    {
+        $action ??= $this->action('signing_whatsapp');
+
+        return (bool) $action?->option($option) && ($option !== 'flow_document_id' || $action->option('flow_document_name') === self::SIGNING_FLOW_DOCUMENT);
+    }
+
+    /**
      * Flows da assinatura pelo WhatsApp: cria e publica na Meta pela integração, ou reaproveita o que já existe com o
-     * mesmo nome (o rascunho é publicado), e grava o ID nas opções da ação. Nada a fazer para o que já tem o ID. Devolve
-     * o ID do Flow do CPF (o de sempre).
+     * mesmo nome (o rascunho é publicado), e grava o ID nas opções da ação, no lugar do Flow de uma versão anterior. Nada a
+     * fazer para o que já é o atual. Devolve o ID do Flow do CPF (o de sempre).
      */
     public function ensureSigningFlow(): string
     {
@@ -716,7 +728,7 @@ class WhatsAppService
         $client = $this->client();
         $remote = null;
         foreach (self::SIGNING_FLOWS as $option => $name) {
-            if ((string) $action->option($option)) {
+            if ($this->signingFlowCurrent($option, $action)) {
                 continue;
             }
             $remote ??= $client->flows();
@@ -730,7 +742,7 @@ class WhatsAppService
                 $json = (string) file_get_contents(resource_path('whatsapp/flows/'.$name.'.json'));
                 $id = $client->createFlow($name, ['OTHER'], (string) json_encode(json_decode($json, true), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
             }
-            $action->options = [$option => $id] + ($action->options ?? []);
+            $action->options = [$option => $id] + ($option === 'flow_document_id' ? ['flow_document_name' => $name] : []) + ($action->options ?? []);
         }
         if ($action->isDirty()) {
             $action->active ??= false;

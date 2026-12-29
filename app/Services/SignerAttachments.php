@@ -26,7 +26,7 @@ class SignerAttachments
 
     /** Sugestões da tela Preparar (o remetente também digita o próprio). */
     public const SUGGESTIONS = [
-        'RG ou CNH (frente e verso)',
+        'Documento pessoal (frente e verso)',
         'CPF',
         'Comprovante de residência',
         'Comprovante de renda',

@@ -141,7 +141,7 @@ class S3StorageTest extends TestCase
         Storage::disk('local')->put($path, $stored ?? Crypt::encryptString($jpeg));
 
         return IdentityDocument::create([
-            'envelope_id' => $env->id, 'recipient_id' => $r->id, 'side' => $side, 'document_type' => 'cnh', 'path' => $path,
+            'envelope_id' => $env->id, 'recipient_id' => $r->id, 'side' => $side, 'document_type' => 'document', 'path' => $path,
             'sha256' => hash('sha256', $jpeg), 'width' => 40, 'height' => 25, 'bytes' => strlen($jpeg),
         ]);
     }

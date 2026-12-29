@@ -73,15 +73,13 @@ const props = defineProps<{
         token?: { channel: TokenChannel; via: TokenChannel; masked: string; sent: boolean; resend_in: number; ttl: number };
         document?: {
             available: boolean;
-            types: Record<string, string>;
-            front: { type: string; recognized: string; captured_at: string | null } | null;
-            back: { type: string; recognized: string; captured_at: string | null } | null;
+            front: { captured_at: string | null } | null;
+            back: { captured_at: string | null } | null;
             handoff_url: string;
         };
         selfie?: {
             available: boolean;
-            types: Record<string, string>;
-            photo: { type: string; recognized: string; captured_at: string | null } | null;
+            photo: { captured_at: string | null } | null;
             handoff_url: string;
         };
     } | null;
@@ -1139,8 +1137,8 @@ const captureConfirm = computed(() => (initialsPending.value || (props.signAs &&
                 <p v-if="has('link')" class="mt-2">Este link é pessoal: o acesso por ele e a sua confirmação na tela registram a assinatura, que será incluída na trilha de assinaturas anexada ao fim do documento.</p>
                 <p v-if="has('signature')" class="mt-2">Você vai desenhar sua assinatura na tela; ela será incluída na trilha de assinaturas anexada ao fim do documento.</p>
                 <p v-if="usesToken" class="mt-2">Para confirmar a assinatura, enviaremos um código de 6 dígitos {{ tokenVia }} para {{ auth?.token?.masked }}.</p>
-                <p v-if="has('document')" class="mt-2">Para confirmar a assinatura, você vai fotografar a frente e o verso de um documento pessoal com foto pela câmera deste aparelho. As fotos ficam guardadas com segurança e são anexadas à trilha de assinaturas do documento assinado, que as partes recebem.</p>
-                <p v-if="has('selfie')" class="mt-2">Para confirmar a assinatura, você vai tirar uma selfie segurando um documento pessoal com foto, pela câmera da frente deste aparelho. A foto fica guardada com segurança e é anexada à trilha de assinaturas do documento assinado, que as partes recebem.</p>
+                <p v-if="has('document')" class="mt-2">Para confirmar a assinatura, você vai fotografar a frente e o verso do seu documento pessoal pela câmera deste aparelho. As fotos ficam guardadas com segurança e são anexadas à trilha de assinaturas do documento assinado, que as partes recebem.</p>
+                <p v-if="has('selfie')" class="mt-2">Para confirmar a assinatura, você vai tirar uma selfie segurando o seu documento pessoal, pela câmera da frente deste aparelho. A foto fica guardada com segurança e é anexada à trilha de assinaturas do documento assinado, que as partes recebem.</p>
                 <p v-if="taxId" class="mt-2">Antes de assinar, você vai digitar o seu CPF{{ signAs?.witness ? '' : ' (ou o CNPJ, se assinar por uma empresa)' }}, que constará na trilha de assinaturas.</p>
                 <p v-if="consentExtras" class="mt-2">{{ consentExtras }}</p>
                 <p class="mt-2">Você pode {{ signAs ? 'recusar a assinatura a qualquer momento pelo menu "Outras ações" e ' : '' }}solicitar uma cópia em papel ao remetente.</p>
@@ -1203,7 +1201,6 @@ const captureConfirm = computed(() => (initialsPending.value || (props.signAs &&
             v-if="captureOpen && auth?.document"
             :token="token"
             :sender="envelope.sender"
-            :types="auth.document.types"
             :front="auth.document.front"
             :back="auth.document.back"
             :handoff-url="auth.document.handoff_url"
@@ -1218,7 +1215,6 @@ const captureConfirm = computed(() => (initialsPending.value || (props.signAs &&
             v-if="selfieOpen && auth?.selfie"
             :token="token"
             :sender="envelope.sender"
-            :types="auth.selfie.types"
             :photo="auth.selfie.photo"
             :handoff-url="auth.selfie.handoff_url"
             :confirm-label="finalStep === 'selfie' ? captureConfirm : 'Continuar'"

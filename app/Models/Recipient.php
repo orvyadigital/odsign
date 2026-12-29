@@ -715,13 +715,9 @@ class Recipient extends Model
     {
         $docs = $this->relationLoaded('identityDocuments') ? $this->identityDocuments : $this->identityDocuments()->get();
         $front = $docs->firstWhere('side', 'front');
-        $type = $front?->declaredLabel();
-
         $camera = ($front?->analysis['capture']['source'] ?? null) === 'whatsapp' ? 'pela câmera do celular, no WhatsApp' : 'pela câmera do navegador';
 
-        $what = $docs->firstWhere('side', 'back') || ! $front ? 'frente e verso fotografados' : 'lado com a foto fotografado';
-
-        return 'Documento pessoal'.($type ? " ({$type})" : '').': '.$what.' '.$camera;
+        return ($docs->firstWhere('side', 'back') || ! $front ? 'Documento pessoal: frente e verso fotografados ' : 'Documento pessoal fotografado ').$camera;
     }
 
     /** Documento pessoal no resumo das formas: frente e verso (a página) ou uma foto só (o Flow do WhatsApp, 12/12/2026). */
@@ -730,14 +726,12 @@ class Recipient extends Model
         $docs = $this->relationLoaded('identityDocuments') ? $this->identityDocuments : $this->identityDocuments()->get();
         $single = $docs->firstWhere('side', 'front') && ! $docs->firstWhere('side', 'back');
 
-        return $single ? 'documento pessoal (o lado com a foto) fotografado pela câmera' : 'documento pessoal (frente e verso) fotografado pela câmera';
+        return $single ? 'documento pessoal fotografado pela câmera' : 'documento pessoal (frente e verso) fotografado pela câmera';
     }
 
     protected function selfieEvidence(): string
     {
-        $selfie = $this->selfie();
-
-        return 'Selfie com o documento pessoal'.($selfie ? " ({$selfie->declaredLabel()})" : '').': rosto e documento fotografados juntos pela '.($selfie?->cameraLabel() ?? 'câmera do navegador').', com o rosto detectado na moldura e o documento ao lado';
+        return 'Selfie com o documento pessoal: rosto e documento fotografados juntos pela '.($this->selfie()?->cameraLabel() ?? 'câmera do navegador').', com o rosto detectado na moldura e o documento ao lado';
     }
 
     protected function selfie(): ?IdentityDocument

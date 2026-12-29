@@ -198,7 +198,7 @@ git com `maintenance.autoDetach=false`. Para conferir: `docker exec odsign-prod-
 O `php -S` não é recomendado para produção (um processo por worker, sem limite de memória por requisição, sem
 reciclagem de processos nem fila de conexões). **Plano para PHP-FPM** (a fazer, numa janela de manutenção):
 
-1. Imagem com `php:8.5-fpm` (as mesmas extensões e o Tesseract do `docker/php/Dockerfile`), com
+1. Imagem com `php:8.5-fpm` (as mesmas extensões do `docker/php/Dockerfile`), com
    OPcache ligado, sem o JIT (`opcache.jit=disable`, como em `docker/php/php.ini`: com ele, o PHP 8.5 erra a conta do QR Code
    do comprovante e nenhum envelope conclui), e `pm = dynamic` (comece com `pm.max_children = 12`, `pm.max_requests = 500`).
 2. Serviço `app` com `php-fpm` (porta 9000 só na rede interna) e, entre ele e o WAF, um nginx interno com a raiz em

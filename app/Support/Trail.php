@@ -417,7 +417,7 @@ final class Trail
         return collect($parts)->join(', ', ' e ');
     }
 
-    /** "RG ou CNH (2 arquivos), Comprovante de residência (1 arquivo)"; null sem documentos enviados. */
+    /** "Documento pessoal (2 arquivos), Comprovante de residência (1 arquivo)"; null sem documentos enviados. */
     public static function attachmentsLine(Recipient $r): ?string
     {
         $files = $r->relationLoaded('attachments') ? $r->attachments : $r->attachments()->get();

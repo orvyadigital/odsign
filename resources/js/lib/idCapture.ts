@@ -3,12 +3,11 @@
  * análise do cartão: resources/js/lib/selfieCapture.ts), no padrão do DocuSign ID Verification: a câmera abre na
  * própria página (getUserMedia), nunca por <input type="file"> nem pelo aplicativo de câmera do celular, então não há
  * como escolher uma foto da galeria. Uma moldura no formato do cartão guia o enquadramento e cada quadro do vídeo é
- * analisado (bordas do documento na moldura, foco, luz e reflexo) só para orientar: com o documento bem enquadrado a
- * moldura fica verde, mas a foto só sai quando a pessoa toca em "Tirar a foto" (nunca automaticamente). Ao toque, a
- * página tira uma rajada curta e envia o quadro mais nítido (o próprio toque costuma tremer o celular). O servidor refaz
- * a análise com os mesmos critérios e recusa a foto escura, sem a forma de um documento ou borrada
- * (app/Services/Identity/IdDocumentService.php), sem confiar nestas medidas. A página mede também o próprio recorte que
- * enviaria, com a conta do servidor (`FrameAnalyzer.shot`): moldura verde é foto aceita.
+ * medido só para orientar: a moldura fica verde quando a imagem está em foco (`inFocus`, 28/12/2026), e não porque há um
+ * documento nela, mas a foto só sai quando a pessoa toca em "Tirar a foto" (nunca automaticamente). Ao toque, a página
+ * tira uma rajada curta e envia o quadro mais nítido (o próprio toque costuma tremer o celular). Quem diz se há um
+ * documento pessoal na foto é o servidor, depois dela (app/Services/Identity/IdDocumentService.php), sem confiar nestas
+ * medidas. O foco é medido no próprio recorte que a página enviaria, com a conta do servidor (`FrameAnalyzer.shot`).
  */
 import { HttpError } from '@/lib/http';
 
@@ -234,18 +233,10 @@ export interface FrameReport {
     glare: number;
     /** Variância do laplaciano na área interna: foco. */
     sharpness: number;
-    /** Fração de pixels com borda forte: há texto/foto (documento) na moldura. */
+    /** Fração de pixels com borda forte: há detalhe (texto, foto) na moldura. */
     density: number;
-    /** Lados do documento alinhados às linhas da moldura (0–4). */
-    sides: number;
-    /** Margem da moldura vazia (fundo) em volta do conteúdo: documento pequeno, longe da câmera. */
-    far: boolean;
-    /** Conteúdo também por fora da moldura: documento grande demais, perto da câmera. */
-    close: boolean;
     /** Diferença média para o quadro anterior: mão tremendo ou documento se mexendo. */
     motion: number;
-    /** Partes da moldura (de 12, numa grade 4 × 3) com bordas fortes: documento maior que a moldura enche quase todas. */
-    coverage: number;
     /** O recorte que seria enviado agora, medido como no servidor (FrameAnalyzer.shot); null quando não medido. */
     shot: ShotReport | null;
 }
@@ -256,28 +247,22 @@ export interface ShotReport {
     light: number;
     /** Nitidez (variância do laplaciano). */
     sharpness: number;
+    /** Fração de pixels com borda forte: sem nenhum detalhe, não há foco a medir. */
     density: number;
-    /** Lados com uma borda reta junto à margem do recorte (0–4). */
-    sides: number;
-    coverage: number;
     /** Desfoque (0 nítida, 1 borrada). */
     blur: number;
 }
 
 /**
- * Limites da análise ao vivo. Tolerantes de propósito (quem assina pode ter pouca prática com a câmera): o verso claro
- * da CNH/CIN sobre mesa clara mostra poucas bordas, e mão tremendo um pouco é normal. A moldura verde é um pouco mais
- * exigente que o servidor (IdDocumentService: luz a partir de 48, desfoque até 0,48, conteúdo em 8 partes com 4% de
- * bordas), para o quadro verde não ser recusado depois.
+ * Limites do foco ao vivo. Tolerantes de propósito (quem assina pode ter pouca prática com a câmera), e um pouco mais
+ * exigentes que os do servidor (IdDocumentService: luz a partir de 48, desfoque até 0,48), para o quadro em foco não
+ * voltar por escuro ou borrado. `minDensity` e `minLight` são o mínimo para haver foco a medir: parede lisa e lente
+ * tapada não têm.
  */
-export const LIVE = { minSides: 2, minDensity: 0.01, minLight: 52, brightAbove: 250, maxGlare: 0.1, maxBlur: 0.45, fillCoverage: 9, fillDensity: 0.04, maxMotion: 18 };
+export const LIVE = { minDensity: 0.01, minLight: 52, maxBlur: 0.45, maxMotion: 18 };
 
-/** Largura do recorte nas medidas do servidor (ImageAnalyzer::WIDTH) e as faixas em que ele procura as bordas (BANDS). */
+/** Largura do recorte nas medidas do servidor (ImageAnalyzer::WIDTH). */
 const SHOT_WIDTH = 360;
-const BANDS = [0.24, 0.155];
-
-/** Pico mínimo da borda no recorte: 10 no servidor; um pouco mais aqui, porque o JPEG e a redução mudam a conta. */
-const SHOT_PEAK = 12;
 
 /** Largura do recorte na medida do desfoque: a mesma do servidor (ImageAnalyzer::BLUR_WIDTH). */
 export const BLUR_WIDTH = 480;
@@ -353,45 +338,6 @@ function luminance(px: Uint8ClampedArray, n: number): Float32Array {
     return l;
 }
 
-/**
- * Há uma borda reta paralela ao lado? O trecho [a0, a1] do lado é dividido em 8 partes; em cada uma, a linha (ou
- * coluna) da faixa [from, to] com maior gradiente médio é o pico. É borda quando ao menos 4 partes têm pico nítido e os
- * picos estão alinhados, a até metade da faixa um do outro. Tolerante, para o verso claro achar a moldura: é o mesmo
- * critério do servidor no documento pessoal (ImageAnalyzer::edge com TOLERANT).
- */
-function edge(l: Float32Array, w: number, h: number, horizontal: boolean, from: number, to: number, a0 = 0, a1 = horizontal ? w : h, minPeak = 10): boolean {
-    const f = Math.max(1, Math.floor(from));
-    const t = Math.min((horizontal ? h : w) - 2, Math.floor(to));
-    if (t - f < 3) return false;
-    const start = Math.floor(a0 + (a1 - a0) * 0.08);
-    const seg = Math.max(4, Math.floor((Math.floor(a0 + (a1 - a0) * 0.92) - start) / 8));
-    const maxQ = (horizontal ? w : h) - 1;
-    const peaks: number[] = [];
-    for (let s = 0; s < 8; s++) {
-        const qa = Math.max(1, start + s * seg);
-        const qb = Math.min(maxQ, qa + seg);
-        const values: number[] = [];
-        let best = -1;
-        let at = f;
-        for (let p = f; p <= t; p++) {
-            let g = 0;
-            for (let q = qa; q < qb; q++) {
-                g += horizontal ? Math.abs(l[(p + 1) * w + q] - l[(p - 1) * w + q]) : Math.abs(l[q * w + p + 1] - l[q * w + p - 1]);
-            }
-            const v = g / Math.max(1, qb - qa);
-            values.push(v);
-            if (v > best) {
-                best = v;
-                at = p;
-            }
-        }
-        values.sort((x, y) => x - y);
-        const median = values[values.length >> 1];
-        if (best >= minPeak && best >= 1.8 * Math.max(median, 2)) peaks.push(at);
-    }
-    return peaks.length >= 4 && Math.max(...peaks) - Math.min(...peaks) <= Math.max(3, (t - f) * 0.5);
-}
-
 /** As medidas do servidor na luminância `l` da foto reduzida a w × h: ImageAnalyzer::analyze, conta por conta. */
 export function measureShot(l: Float32Array, w: number, h: number): Omit<ShotReport, 'blur'> {
     const strong = (i: number) => Math.abs(l[i + 1] - l[i - 1]) + Math.abs(l[i + w] - l[i - w]) > 48;
@@ -416,22 +362,7 @@ export function measureShot(l: Float32Array, w: number, h: number): Omit<ShotRep
     const n = Math.max(1, (x1 - x0) * (y1 - y0));
     let light = 255;
     for (let above = levels[light]; light > 0 && above <= n * 0.03; ) above += levels[--light];
-    let coverage = 0;
-    for (let row = 0; row < 3; row++) {
-        for (let col = 0; col < 4; col++) {
-            const xa = Math.max(1, Math.floor(w * 0.08 + (w * 0.84 * col) / 4));
-            const xb = Math.min(w - 1, Math.floor(w * 0.08 + (w * 0.84 * (col + 1)) / 4));
-            const ya = Math.max(1, Math.floor(h * 0.1 + (h * 0.8 * row) / 3));
-            const yb = Math.min(h - 1, Math.floor(h * 0.1 + (h * 0.8 * (row + 1)) / 3));
-            let filled = 0;
-            for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) if (strong(y * w + x)) filled++;
-            if (filled >= 0.01 * (xb - xa) * (yb - ya)) coverage++;
-        }
-    }
-    const found = (horizontal: boolean, size: number, end: boolean) =>
-        BANDS.some((b) => edge(l, w, h, horizontal, end ? size * (1 - b) : 0, end ? size : size * b, undefined, undefined, SHOT_PEAK));
-    const sides = [found(true, h, false), found(true, h, true), found(false, w, false), found(false, w, true)].filter(Boolean).length;
-    return { light, sharpness: Math.max(0, lapSq / n - (lap / n) ** 2), density: edges / n, sides, coverage };
+    return { light, sharpness: Math.max(0, lapSq / n - (lap / n) ** 2), density: edges / n };
 }
 
 export class FrameAnalyzer {
@@ -476,7 +407,7 @@ export class FrameAnalyzer {
         return blurEffect(l, aw, ah, x0 - ax, x1 - ax, y0 - ay, y1 - ay);
     }
 
-    /** O recorte `crop` de `source` medido como o servidor mede a foto recebida (ImageAnalyzer): luz, forma e nitidez. */
+    /** O recorte `crop` de `source` medido como o servidor mede a foto recebida (ImageAnalyzer): luz, detalhe e nitidez. */
     shot(source: CanvasImageSource, crop: Rect): ShotReport {
         const w = SHOT_WIDTH;
         const h = Math.max(3, Math.round((w * crop.h) / crop.w));
@@ -493,7 +424,7 @@ export class FrameAnalyzer {
      * Analisa o quadro atual dentro da moldura (`guide` em pixels do vídeo).
      */
     analyze(video: HTMLVideoElement, guide: Rect): FrameReport {
-        // Região analisada: a moldura com 15% de folga, para achar as bordas do cartão em volta das linhas.
+        // Região analisada: a moldura com 15% de folga.
         const region = expand(guide, 0.15, 0.15, video.videoWidth, video.videoHeight);
         const w = AW;
         const h = Math.max(16, Math.round((AW * region.h) / region.w));
@@ -545,50 +476,6 @@ export class FrameAnalyzer {
         n = Math.max(1, n);
         const lapMean = lap / n;
 
-        // Lados do documento junto às linhas da moldura e, se não estiverem, bem para dentro (documento longe).
-        const bx = gw * 0.09;
-        const by = gh * 0.12;
-        const flags = [
-            edge(l, w, h, true, gy0 - by, gy0 + by, gx0, gx1),
-            edge(l, w, h, true, gy1 - by, gy1 + by, gx0, gx1),
-            edge(l, w, h, false, gx0 - bx, gx0 + bx, gy0, gy1),
-            edge(l, w, h, false, gx1 - bx, gx1 + bx, gy0, gy1),
-        ];
-        const sides = flags.filter(Boolean).length;
-        // Fora do alinhamento: o documento está longe (faixa interna da moldura vazia, só fundo) ou perto demais
-        // (texto e bordas também na faixa de fora da moldura).
-        let far = false;
-        let close = false;
-        if (sides < LIVE.minSides) {
-            const outer = [
-                density(l, w, gx0, gy0 - gh * 0.14, gx1, gy0 - 3),
-                density(l, w, gx0, gy1 + 3, gx1, gy1 + gh * 0.14),
-                density(l, w, gx0 - gw * 0.12, gy0, gx0 - 3, gy1),
-                density(l, w, gx1 + 3, gy0, gx1 + gw * 0.12, gy1),
-            ];
-            const inner = [
-                density(l, w, gx0, gy0 + 3, gx1, gy0 + gh * 0.12),
-                density(l, w, gx0, gy1 - gh * 0.12, gx1, gy1 - 3),
-                density(l, w, gx0 + 3, gy0, gx0 + gw * 0.1, gy1),
-                density(l, w, gx1 - gw * 0.1, gy0, gx1 - 3, gy1),
-            ];
-            close = outer.filter((d) => d > 0.05).length >= 3;
-            far = !close && inner.filter((d) => d < 0.012).length >= 3;
-        }
-
-        // Conteúdo espalhado (como ImageAnalyzer::coverage): das 12 partes da área do recorte enviado (moldura + 5%,
-        // sem 8% dos lados e 10% de cima e de baixo), quantas têm bordas fortes em ao menos 1% dos pixels.
-        const cx = gx0 - gw * 0.05 + gw * 1.1 * 0.08;
-        const cw = gw * 1.1 * 0.84;
-        const cy = gy0 - gh * 0.05 + gh * 1.1 * 0.1;
-        const ch = gh * 1.1 * 0.8;
-        let coverage = 0;
-        for (let row = 0; row < 3; row++) {
-            for (let col = 0; col < 4; col++) {
-                if (density(l, w, cx + (cw * col) / 4, cy + (ch * row) / 3, cx + (cw * (col + 1)) / 4, cy + (ch * (row + 1)) / 3) >= 0.01) coverage++;
-            }
-        }
-
         // Movimento: diferença média para o quadro anterior numa grade 32 × 20.
         const grid = new Float32Array(32 * 20);
         for (let gy = 0; gy < 20; gy++) {
@@ -606,69 +493,29 @@ export class FrameAnalyzer {
             glare: glare / n,
             sharpness: Math.max(0, lapSq / n - lapMean * lapMean),
             density: edges / n,
-            sides,
-            far,
-            close,
             motion,
-            coverage,
             shot: null,
         };
     }
 }
 
-/** Fração de pixels com borda forte no retângulo (limitado ao quadro analisado). */
-function density(l: Float32Array, w: number, x0: number, y0: number, x1: number, y1: number): number {
-    const h = l.length / w;
-    const xa = Math.max(1, Math.floor(x0));
-    const xb = Math.min(w - 2, Math.ceil(x1));
-    const ya = Math.max(1, Math.floor(y0));
-    const yb = Math.min(h - 2, Math.ceil(y1));
-    let n = 0;
-    let edges = 0;
-    for (let y = ya; y < yb; y++) {
-        for (let x = xa; x < xb; x++) {
-            const i = y * w + x;
-            n++;
-            if (Math.abs(l[i + 1] - l[i - 1]) + Math.abs(l[i + w] - l[i - w]) > 48) edges++;
-        }
-    }
-    return n ? edges / n : 0;
-}
-
 /**
- * A forma de um documento na moldura: 2 bordas retas do cartão junto às linhas ou, com o documento maior que a moldura,
- * conteúdo forte em quase toda ela. Vale para o que está em volta da moldura e para o próprio recorte que iria ao
- * servidor, que confere só ele (IdDocumentService::looksLikeDocument).
+ * O recorte que iria ao servidor está em foco? É só isto que deixa a moldura verde (28/12/2026): se é um documento, quem diz
+ * é o servidor, depois da foto. Sem detalhe ou sem luz não há foco a medir.
  */
-function documentShape(r: FrameReport): boolean {
-    return [r, r.shot].every((m) => !!m && (m.sides >= LIVE.minSides || (m.coverage >= LIVE.fillCoverage && m.density >= LIVE.fillDensity)));
-}
-
-/** O quadro está bom para fotografar (documento enquadrado, nítido, sem reflexo e com luz suficiente)? */
-export function frameOk(r: FrameReport): boolean {
-    return (
-        r.density >= LIVE.minDensity &&
-        documentShape(r) &&
-        r.shot !== null &&
-        r.shot.light >= LIVE.minLight &&
-        r.shot.blur <= LIVE.maxBlur &&
-        r.brightness <= LIVE.brightAbove &&
-        r.glare <= LIVE.maxGlare
-    );
+export function inFocus(r: FrameReport): boolean {
+    const s = r.shot;
+    return s !== null && s.density >= LIVE.minDensity && s.light >= LIVE.minLight && s.blur <= LIVE.maxBlur;
 }
 
 /** Orientação para a pessoa, na ordem do que mais atrapalha. */
 export function guidance(r: FrameReport | null, side: 'front' | 'back'): string {
-    const what = side === 'front' ? 'a frente do documento (lado com a foto)' : 'o verso do documento';
-    if (!r || r.density < LIVE.minDensity) return `Posicione ${what} dentro da moldura`;
-    if (r.shot && r.shot.light < LIVE.minLight) return 'Pouca luz: procure um lugar mais iluminado';
-    if (r.brightness > LIVE.brightAbove || r.glare > LIVE.maxGlare) return 'Reflexo no documento: incline-o um pouco ou afaste da luz';
-    if (r.close) return 'Afaste um pouco: o documento precisa caber inteiro na moldura';
-    if (r.far) return 'Aproxime o documento até ele preencher a moldura';
-    if (!documentShape(r)) return 'Encaixe o documento inteiro na moldura';
-    if (!r.shot || r.shot.blur > LIVE.maxBlur) return 'Imagem desfocada: segure firme e espere focar';
+    const s = r?.shot;
+    if (!r || !s || s.density < LIVE.minDensity) return `Posicione ${side === 'front' ? 'a frente' : 'o verso'} do documento dentro da moldura`;
+    if (s.light < LIVE.minLight) return 'Pouca luz: procure um lugar mais iluminado';
+    if (s.blur > LIVE.maxBlur) return 'Imagem desfocada: segure firme e espere focar';
     if (r.motion > LIVE.maxMotion) return 'Segure firme…';
-    return 'Documento detectado: toque em Tirar a foto';
+    return 'Imagem nítida: toque em Tirar a foto';
 }
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
