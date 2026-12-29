@@ -87,7 +87,8 @@ units=(orvya-deploy orvya-php-backup odsign-backup-db); [[ $MODE == --imagem ]] 
 for unit in "${units[@]}"; do
     [[ $(systemctl show -p ActiveState --value "$unit.service" 2>/dev/null) != activating ]] || no "trabalho em andamento: $unit."
 done
-busy=$(ps -eo pid=,args= | grep -E '(docker(-compose| compose| buildx)? .*build|vite(\.js)? build|gradle[^ ]* |composer (install|update)|npm (ci|install)|docker save|pg_restore|pg_dump)' | grep -vE "grep|montar\.sh" | head -3 | cut -c1-110)
+# O docker-init só repete o comando que abriu o contêiner, mesmo depois de ele terminar: o trabalho de verdade tem o próprio processo.
+busy=$(ps -eo pid=,args= | grep -E '(docker(-compose| compose| buildx)? .*build|vite(\.js)? build|gradle[^ ]* |composer (install|update)|npm (ci|install)|docker save|pg_restore|pg_dump)' | grep -vE "grep|montar\.sh|^ *[0-9]+ [^ ]*docker-init " | head -3 | cut -c1-110)
 [[ -z $busy ]] || no "outra tarefa pesada em andamento: $busy"
 
 say "ODSign, commit $SHORT ($(g log -1 --format=%s | cut -c1-90))"
