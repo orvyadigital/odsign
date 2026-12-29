@@ -45,12 +45,6 @@ class SigningService
         protected DocumentStorage $storage,
     ) {}
 
-    /**
-     * As telas publicadas antes de 28/12/2026 ainda perguntam o tipo do documento: com esta lista, mostram uma opção só, já
-     * marcada. Sai com a próxima publicação (docs/pendencias.md); a página nova não a usa.
-     */
-    protected const ONE_DOCUMENT_TYPE = ['rg' => 'Documento pessoal'];
-
     /** Valida o token e devolve o destinatário com o envelope. */
     public function resolve(string $token): Recipient
     {
@@ -945,7 +939,6 @@ class SigningService
             $state['document'] = [
                 // Sempre disponível (a conferência da foto não depende de nada a instalar no servidor); a tela ainda confere o campo.
                 'available' => true,
-                'types' => self::ONE_DOCUMENT_TYPE,
                 'front' => $this->capturedSide($docs->get('front')),
                 'back' => $this->capturedSide($docs->get('back')),
                 // Continuar no celular: o mesmo link pessoal (QR Code gerado pelo servidor).
@@ -956,7 +949,6 @@ class SigningService
             $selfie = $r->identityDocuments()->where('side', 'selfie')->first();
             $state['selfie'] = [
                 'available' => app(IdDocumentService::class)->selfieAvailable(),
-                'types' => self::ONE_DOCUMENT_TYPE,
                 'photo' => $this->capturedSide($selfie),
                 'handoff_url' => ShortLink::signing($token),
             ];

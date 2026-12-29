@@ -97,13 +97,13 @@ decidiu em 23/12/2026.
 
 ### Documento pessoal com uma opção só, esperando o dono
 
-28. O servidor reconhece o documento na foto desde 28/12/2026 (`modulos/auth-document.md`). Faltam, com o ok do dono: publicar as telas e,
-    junto, os 11 artigos da central (prontos numa receita fora do repositório; falta a captura nova da janela) e a dica do documento nos planos
-    do site (`app/Services/Site/PlanCatalog.php`); clicar em **Criar recomendados** (Superadmin › WhatsApp › Modelos), que publica na Meta o
-    Flow sem a pergunta do tipo, no lugar do que está em uso; e, nos textos legais, trocar "documento oficial com foto" e tirar a leitura do
-    texto (OCR) da selfie (`legal/textos-2.19.md`, A12, A17, B9, B15, B16 e C4). Com as telas novas no ar, tirar a sobra que só a tela antiga
-    lê: `ONE_DOCUMENT_TYPE` em `SigningService` e `type_label` em `EnvelopeController::show`. Na próxima imagem do app, tirar o
-    `tesseract-ocr` do `docker/php/Dockerfile` e o `tesseract` da conferência do `scripts/montar.sh`.
+28. No ar desde 28/12/2026 no servidor, nas telas, na central de ajuda e na dica dos planos do site (`modulos/auth-document.md`). Faltam, com
+    o ok do dono: clicar em **Criar recomendados** (Superadmin › WhatsApp › Modelos), que publica na Meta o Flow sem a pergunta do tipo, no
+    lugar do que está em uso; no site, a página de recursos (texto, pergunta e imagem), o guia do celular e as descrições dos artigos, que
+    ainda citam o documento oficial com foto (correção pronta numa receita fora do repositório); e, nos textos legais, trocar "documento
+    oficial com foto" e tirar a leitura do texto (OCR) da selfie (`legal/textos-2.19.md`, A12, A17, B9, B15, B16 e C4). Falta também percorrer
+    uma assinatura de verdade com a foto do documento. Na próxima imagem do app, tirar o `tesseract-ocr` do `docker/php/Dockerfile` e o
+    `tesseract` da conferência do `scripts/montar.sh`.
 
 ### Perguntas da revisão de 12/2026
 
