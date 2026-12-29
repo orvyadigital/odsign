@@ -52,6 +52,13 @@ Já usa o ODSign? Entre com a sua conta. Se ainda não usa, crie a sua conta no 
 
 ## Notas da versão (500)
 
+Versão 1.7.1 (versão 12, de 29/12/2026):
+
+• Ao anular um envelope, salvar um contato ou trocar o destino de um link, o motivo do erro aparece na própria janela
+• A forma de envio que não está mais disponível é trocada sozinha ao usar um modelo ou um destinatário recente
+• Prévia de documentos e uso com rede instável mais estáveis
+• Melhorias e correções
+
 Versão 1.7.0 (versão 11, enviada em 28/12/2026):
 
 • Links curtos: encurte um endereço com o ods.li, copie, compartilhe, troque o destino e exclua, no menu do app
