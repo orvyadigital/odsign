@@ -239,6 +239,8 @@ class ListsScreenTest : ScreenTest() {
         waitForTag("row-${TestServer.envelopeId(1)}")
         val far = hasTestTag("row-${TestServer.envelopeId(300)}")
         waitUntil(60_000) { runCatching { compose.onNodeWithTag("envelopes").performScrollToNode(far) }.isSuccess }
+        // A página seguinte, que o fim da lista pede, chega antes da contagem: interrompida no meio, ela sairia de novo na volta.
+        live(1_000)
         val before = server.calls("GET envelopes").size
         compose.runOnIdle { app.push(Route.Envelope(TestServer.envelopeId(300))) }
         live(500)
