@@ -120,6 +120,7 @@ function resendSetup() {
     router.post(route('settings.two-factor.whatsapp'), {}, {
         preserveScroll: true,
         onStart: () => (resending.value = true),
+        onSuccess: () => setupWait.restart(),
         onError: (errors) => errors.code && setupForm.setError('code', errors.code),
         onFinish: () => (resending.value = false),
     });
@@ -307,7 +308,7 @@ function sendPasswordLink() {
                 <UiCodeInput id="two-factor-code" v-model="setupForm.code" required autocomplete="one-time-code" label="Código de 6 dígitos do app" :error="setupForm.errors.code" />
             </form>
             <template #footer>
-                <UiButton variant="ghost" @click="setupOpen = false">Cancelar</UiButton>
+                <UiButton variant="ghost" @click="((setupOpen = false), closeSetup(false))">Cancelar</UiButton>
                 <UiButton variant="primary" type="submit" form="two-factor-setup" :loading="setupForm.processing" :disabled="setupForm.code.length < 6">{{ twoFactor.enabled ? 'Confirmar' : 'Ativar' }}</UiButton>
             </template>
         </UiModal>

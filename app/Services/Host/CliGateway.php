@@ -2,6 +2,7 @@
 
 namespace App\Services\Host;
 
+use App\Http\Middleware\EnsureSuperadmin;
 use App\Models\ActivityLog;
 use App\Models\User;
 use App\Services\Auth\TwoFactor;
@@ -125,7 +126,7 @@ class CliGateway
         $store->flush();
         $store->setId($id);
         $store->start();
-        if ((int) $store->get(Auth::guard('web')->getName()) !== $user->id || $store->has('impersonator_id')) {
+        if ((int) $store->get(Auth::guard('web')->getName()) !== $user->id || $store->has('impersonator_id') || EnsureSuperadmin::over($store)) {
             return false;
         }
         $this->remember($session, $id);

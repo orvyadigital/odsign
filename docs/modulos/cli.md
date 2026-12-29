@@ -49,7 +49,8 @@ muda, e a página passa a pedir o instalador de novo.
 - **A senha do root nunca passa pelo app.** Vai do navegador ao serviço do host e dele ao `su`; não é guardada, comparada nem
   escrita em registro. O que se digita e o que aparece na tela também não são registrados.
 - **Quem pode abrir:** membro da equipe com o módulo e as duas etapas ligadas, fora do "acessar como", com o ingresso assinado. O
-  serviço pergunta ao app a cada minuto se isso continua valendo; tirou o módulo ou encerrou a sessão, a CLI fecha.
+  serviço pergunta ao app a cada minuto se isso continua valendo; tirou o módulo, encerrou a sessão ou se passaram 12 horas
+  desde que a pessoa entrou no Superadmin, a CLI fecha. O que foi deixado com `nohup` ou `tmux` continua.
 - **Senhas erradas:** 5 da mesma pessoa ou 10 de todas em 15 minutos fecham a entrada por 15 minutos, também depois de reiniciar o serviço.
 - **Sem uso** (5 minutos a 2 horas; 30 minutos de início), a tela bloqueia e pede a senha. Os terminais sem tela aberta encerram
   sozinhos (10 minutos a 24 horas; 8 horas de início). O que foi deixado com `nohup` ou `tmux` continua.

@@ -708,6 +708,7 @@ struct TwoFactorCodeSheet: View {
     @State private var error: String?
     @State private var busy = false
     @State private var sendingCode = false
+    @State private var sentMessage: String?
     @State private var recovery = false
 
     init(action: TwoFactorAction, usesWhatsApp: Bool, done: @escaping (ProfileResult) -> Void) {
@@ -754,6 +755,9 @@ struct TwoFactorCodeSheet: View {
                 .padding(.leading, -12)
                 .disabled(sendingCode)
                 .accessibilityIdentifier("two-factor-send-code")
+                if let sentMessage {
+                    Callout(sentMessage, tone: .success)
+                }
             }
         }
     }
@@ -761,8 +765,11 @@ struct TwoFactorCodeSheet: View {
     private func sendCode() async {
         sendingCode = true
         defer { sendingCode = false }
+        sentMessage = nil
+        error = nil
         do {
-            app.show(message: try await app.api.sendTwoFactorCode())
+            // O aviso do app fica atrás desta folha: a confirmação aparece nela.
+            sentMessage = try await app.api.sendTwoFactorCode()
         } catch {
             self.error = FieldErrors(error)["code"] ?? app.message(for: error)
         }

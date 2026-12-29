@@ -75,6 +75,7 @@ function stop() {
     timer = undefined;
 }
 async function connect() {
+    stop();
     connecting.value = true;
     starting.value = true;
     connectError.value = null;
@@ -92,7 +93,7 @@ async function connect() {
 watch(connecting, (open) => {
     if (!open) stop();
 });
-onBeforeUnmount(stop);
+onBeforeUnmount(() => ((connecting.value = false), stop()));
 
 // Código de pareamento: no celular, Dispositivos conectados › Conectar com número de telefone.
 const phone = ref<string | null>('');

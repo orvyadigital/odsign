@@ -38,6 +38,12 @@ class WhatsappSigning extends Model
         return strtoupper(substr($this->pdf_sha256, 0, 12));
     }
 
+    /** A Meta recusou a mídia (ou o envio com ela): o próximo pedido sobe o PDF de novo, em vez de repetir o mesmo ID. */
+    public function forgetMedia(): void
+    {
+        $this->update(['media_id' => null, 'media_uploaded_at' => null]);
+    }
+
     public function mediaValid(): bool
     {
         return $this->media_id && $this->media_uploaded_at && $this->media_uploaded_at->gt(now()->subDays(self::MEDIA_DAYS));

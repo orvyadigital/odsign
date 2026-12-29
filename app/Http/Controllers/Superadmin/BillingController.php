@@ -198,6 +198,8 @@ class BillingController extends Controller
         $charging = Subscription::where('account_id', $account->id)->where('status', '<>', 'canceled')->whereNull('canceled_at')->whereNotNull('asaas_subscription_id')->exists();
         try {
             $billing->subscribe($account, Plan::findOrFail($data['plan_id']), $data);
+        } catch (\PDOException $e) {
+            throw $e; // o erro do banco vai para o log, nunca para a tela
         } catch (\RuntimeException $e) {
             return back()->with('error', $e->getMessage());
         }
@@ -222,6 +224,8 @@ class BillingController extends Controller
         ], [], ['value' => 'valor', 'due_date' => 'vencimento']);
         try {
             $billing->oneOff(Account::findOrFail($data['account_id']), (float) $data['value'], $data['due_date'], $data['description'], $data['billing_type']);
+        } catch (\PDOException $e) {
+            throw $e; // o erro do banco vai para o log, nunca para a tela
         } catch (\RuntimeException $e) {
             return back()->with('error', $e->getMessage());
         }
@@ -233,6 +237,8 @@ class BillingController extends Controller
     {
         try {
             $done = $billing->cancelPayment($payment);
+        } catch (\PDOException $e) {
+            throw $e; // o erro do banco vai para o log, nunca para a tela
         } catch (\RuntimeException $e) {
             return back()->with('error', $e->getMessage());
         }
@@ -244,6 +250,8 @@ class BillingController extends Controller
     {
         try {
             $done = $billing->markPaid($payment);
+        } catch (\PDOException $e) {
+            throw $e; // o erro do banco vai para o log, nunca para a tela
         } catch (\RuntimeException $e) {
             return back()->with('error', $e->getMessage());
         }

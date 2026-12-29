@@ -30,7 +30,7 @@ export interface OAuthClientRow {
 defineProps<{ clients: OAuthClientRow[] }>();
 const busy = ref<number | null>(null);
 const post = (c: OAuthClientRow, done?: () => void) =>
-    router.post(route('superadmin.integrations.oauth.toggle', c.id), {}, { preserveScroll: true, onStart: () => (busy.value = c.id), onFinish: () => ((busy.value = null), done?.()) });
+    router.post(route('superadmin.integrations.oauth.toggle', c.id), { active: !c.active }, { preserveScroll: true, onStart: () => (busy.value = c.id), onFinish: () => ((busy.value = null), done?.()) });
 // Desligar corta o aplicativo de todas as contas na hora: confirma com o alcance, como as integrações. Ligar não pede.
 const { request: confirmRequest, ask } = useConfirm();
 function toggle(c: OAuthClientRow) {

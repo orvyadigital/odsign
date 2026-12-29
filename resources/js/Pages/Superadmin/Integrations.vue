@@ -69,10 +69,13 @@ const CATALOG: { type: string; group: GroupKey; name: string; title: string; des
 /** Valores iniciais das credenciais (cópia, para o formulário não mexer nas props). */
 const withDefaults = (credentials: Record<string, string | null>) => ({ ...credentials });
 const forms = reactive<Record<string, { active: boolean; credentials: Record<string, string | null> }>>(Object.fromEntries(Object.entries(props.integrations).map(([k, v]) => [k, { active: v.active, credentials: withDefaults(v.credentials) }])));
+const same = (a?: { active: boolean; credentials: unknown }, b?: { active: boolean; credentials: unknown }) => JSON.stringify([a?.active, a?.credentials]) === JSON.stringify([b?.active, b?.credentials]);
+// Só o que mudou no servidor: testar uma integração não apaga o que está digitado e ainda não foi salvo.
 watch(
     () => props.integrations,
-    (list) => Object.entries(list).forEach(([k, v]) => (forms[k] = { active: v.active, credentials: withDefaults(v.credentials) })),
+    (list, old) => Object.entries(list).forEach(([k, v]) => !same(v, old?.[k]) && (forms[k] = { active: v.active, credentials: withDefaults(v.credentials) })),
 );
+const unsaved = (t: string) => !same(forms[t], props.integrations[t]);
 
 const googleHomepage = computed(() => `https://${props.google.domain}/`);
 const page = usePage();
@@ -114,7 +117,14 @@ const testing = ref(false);
 const save = (t: string, done?: (saved: boolean) => void) => {
     saving.value = true;
     let saved = false;
-    router.put(route('superadmin.integrations.update', t), forms[t] as Record<string, any>, { preserveScroll: true, preserveState: true, onSuccess: () => (saved = true), onFinish: () => ((saving.value = false), done?.(saved)) });
+    // Uma cópia: depois do Confirme que é você, o mesmo pedido sai de novo, e o interruptor já voltou.
+    const body = { active: forms[t].active, credentials: { ...forms[t].credentials } };
+    const onSuccess = (p: { props: unknown }) => {
+        saved = true;
+        const now = (p.props as typeof props).integrations?.[t];
+        if (now) forms[t] = { active: now.active, credentials: withDefaults(now.credentials) };
+    };
+    router.put(route('superadmin.integrations.update', t), body as Record<string, any>, { preserveScroll: true, preserveState: true, onSuccess, onFinish: () => ((saving.value = false), done?.(saved)) });
 };
 const test = (t: string) => {
     testing.value = true;
@@ -437,7 +447,8 @@ onBeforeUnmount(() => clearInterval(tsaPoll));
                             </template>
                             <p v-if="tsaInfo?.test_pending" role="status" class="flex items-center gap-2 text-sm text-on-surface-variant"><UiSpinner size="sm" decorative />Teste na fila (limite de 1 requisição por segundo)…</p>
                             <p v-else-if="current.i.last_test_ok && tsaInfo?.test_result" class="text-xs text-on-surface-variant">{{ tsaInfo.test_result }}</p>
-                            <UiButton variant="secondary" :loading="testing || !!tsaInfo?.test_pending" @click="test(current.type)">{{ current.type === 'icp_seal' ? 'Testar selo' : tsaInfo ? 'Testar carimbo' : 'Testar conexão' }}</UiButton>
+                            <UiButton variant="secondary" :loading="testing || !!tsaInfo?.test_pending" :disabled="unsaved(current.type)" @click="test(current.type)">{{ current.type === 'icp_seal' ? 'Testar selo' : tsaInfo ? 'Testar carimbo' : 'Testar conexão' }}</UiButton>
+                            <p v-if="unsaved(current.type)" class="text-xs text-on-surface-variant">Salve antes de testar: o teste usa as credenciais salvas.</p>
                             <p v-if="current.type === 'icp_seal'" class="text-xs text-on-surface-variant">Sela um PDF de exemplo com o certificado ativo e verifica o resultado (cadeia e LCR conferidas agora).</p>
                         </div>
                     </UiCard>

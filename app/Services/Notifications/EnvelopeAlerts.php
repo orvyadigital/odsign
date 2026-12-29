@@ -9,6 +9,7 @@ use App\Models\SmsMessage;
 use App\Models\User;
 use App\Models\UserNotification;
 use App\Models\WhatsappMessage;
+use App\Services\Abuse\MessageCeiling;
 use App\Services\AuditLogger;
 use App\Services\Mail\MailFailure;
 use App\Services\Notifier;
@@ -413,6 +414,7 @@ class EnvelopeAlerts
         $code = (string) ($m instanceof SmsMessage ? $m->provider_status : $m->error_code);
 
         return match (true) {
+            $code === MessageCeiling::CODE => 'ceiling',
             $m->status === 'skipped' => 'quota',
             $m->status === 'uncertain' => 'unconfirmed',
             in_array($code, ['131026', QrSender::NO_WHATSAPP, 'invalid_number', 'Invalid', 'Blocked'], true) => 'number',

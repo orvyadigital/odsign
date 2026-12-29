@@ -14,6 +14,7 @@ use App\Models\Subscription;
 use App\Models\User;
 use App\Models\UserSignature;
 use App\Models\WebhookDelivery;
+use App\Models\WhatsappSubscriber;
 use App\Services\PersonalTraces;
 use App\Services\Storage\DocumentStorage;
 use App\Support\SignupOrigin;
@@ -83,7 +84,9 @@ class ErasureLeftovers extends Command
                 // Códigos e avisos de uma pessoa ou de uma conta. O celular que ainda é de alguém fica.
                 ->orWhere(fn (Builder $w) => $w->whereNull('envelope_id')->whereNull('user_id')->where('to', '!=', '')
                     ->when($model === SmsMessage::class, fn (Builder $s) => $s->whereNull('signup_id'))
-                    ->whereNotExists(User::whereColumn('users.phone', "{$table}.to")));
+                    ->whereNotExists(User::whereColumn('users.phone', "{$table}.to"))
+                    // Quem aceitou as novidades pelo WhatsApp pode não ter cadastro: as mensagens são de alguém que ainda está aqui.
+                    ->whereNotExists(WhatsappSubscriber::whereColumn('whatsapp_subscribers.phone', "{$table}.to")));
 
             return ['Mensagens com celular ou texto', $table, $model::where($orphans)->count(), fn () => $traces->scrub($model, $orphans)];
         })->values()->all();

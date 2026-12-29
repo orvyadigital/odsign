@@ -228,7 +228,11 @@ class AuthController extends Controller
             if (! $user) {
                 throw new RuntimeException('invalid');
             }
-            $codes->verify('password', $user, $data['code']);
+            $row = $codes->verify('password', $user, $data['code']);
+            // O código vale para o e-mail que o recebeu: trocado o e-mail de login, o do endereço antigo deixa de valer.
+            if (mb_strtolower((string) $row->getAttribute('email')) !== mb_strtolower((string) $user->email)) {
+                throw new RuntimeException('invalid');
+            }
         } catch (RuntimeException) {
             throw ValidationException::withMessages(['code' => 'Código incorreto ou expirado. Confira o código ou peça um novo.']);
         }

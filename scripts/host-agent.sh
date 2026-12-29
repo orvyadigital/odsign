@@ -92,7 +92,8 @@ valid_hostname() { # RFC 1123: rótulos de 1-63 [a-z0-9-], sem hífen nas pontas
 # Servidores DNS: 1 a 4 IPs válidos, sem loopback/multicast/não especificado (quebrariam a resolução).
 valid_dns() {
     [[ $# -ge 1 && $# -le 4 ]] || return 1
-    python3 - "$@" <<'PY'
+    # -I: nada da pasta atual, que os contêineres gravam, entra no Python do root.
+    python3 -I - "$@" <<'PY'
 import ipaddress, sys
 try:
     for a in sys.argv[1:]:

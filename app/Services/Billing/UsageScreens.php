@@ -47,7 +47,7 @@ class UsageScreens
         $month = UsageBilling::monthOf(now());
         $price = UsagePrice::forMonth($month);
         $blocker = $offered && ! $on ? $this->plan->blocker($account) : null;
-        $scheduled = is_array($account->setting(UsageBilling::NEXT)) ? $account->subscription : null;
+        $scheduled = UsagePlan::scheduled($account) ? $account->subscription : null;
         $overageOn = $this->billing->overageOn($account);
         $card = SavedCards::of($account);
         $current = $this->billing->estimate($account);

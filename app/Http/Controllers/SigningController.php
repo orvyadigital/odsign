@@ -30,6 +30,7 @@ use App\Support\ShortLink;
 use App\Support\SignerInvite;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -132,6 +133,7 @@ class SigningController extends Controller
                 'ttl' => WhatsAppCodes::TTL_MINUTES,
             ] : null,
             'needsSms' => $needsSms,
+            'canUnlock' => ($needsWhatsApp || $needsSms) && $this->canUnlock($r),
             'sms' => $needsSms ? [
                 'masked' => Phone::mask($r->phone),
                 'sent' => (bool) $smsCodes->pending('signing', $r),
@@ -308,6 +310,12 @@ class SigningController extends Controller
         return redirect()->route('signing.show', $token);
     }
 
+    /** O código pelo celular abre algo para a pessoa: a vez dela ou um documento concluído, também o de outro do mesmo conjunto. */
+    protected function canUnlock(Recipient $r): bool
+    {
+        return in_array($this->signing->state($r), ['sign', 'completed'], true) || $r->inSet()->contains(fn (Recipient $x) => $x->envelope->status === 'completed');
+    }
+
     /** Envia (ou reenvia) o código de 6 dígitos para o WhatsApp informado pelo remetente. */
     public function whatsappSend(string $token, WhatsAppCodes $codes, AuditLogger $audit)
     {
@@ -317,7 +325,7 @@ class SigningController extends Controller
             return back()->withErrors(['whatsapp' => 'Informe primeiro o código de acesso.']);
         }
         // Assinar ou, depois de concluído, baixar o documento (os downloads também exigem o código).
-        if (! in_array($this->signing->state($r), ['sign', 'completed'], true)) {
+        if (! $this->canUnlock($r)) {
             return back();
         }
         try {
@@ -340,10 +348,12 @@ class SigningController extends Controller
         abort_unless($r->whatsapp_auth && $r->phone, 404);
         $request->validate(['code' => ['required', 'string', 'max:12']], [], ['code' => 'código']);
         $via = $codes->sentVia('signing', $r);
+        // Sem código esperando, não há o que errar: a trilha não ganha uma linha por pedido.
+        $asked = (bool) $codes->pending('signing', $r);
         try {
             $codes->verify('signing', $r, (string) $request->input('code'));
         } catch (RuntimeException $e) {
-            $audit->log($r->envelope, "{$via}_code_failed", 'Código do '.Recipient::CHANNELS[$via]." incorreto ou expirado informado por {$r->name}", $r);
+            $asked && $audit->log($r->envelope, "{$via}_code_failed", 'Código do '.Recipient::CHANNELS[$via]." incorreto ou expirado informado por {$r->name}", $r);
 
             return back()->withErrors(['code' => $e->getMessage()]);
         }
@@ -364,7 +374,7 @@ class SigningController extends Controller
         if ($this->signing->needsAccessCode($r)) {
             return back()->withErrors(['sms' => 'Informe primeiro o código de acesso.']);
         }
-        if (! in_array($this->signing->state($r), ['sign', 'completed'], true)) {
+        if (! $this->canUnlock($r)) {
             return back();
         }
         try {
@@ -385,10 +395,11 @@ class SigningController extends Controller
         $r = $this->person($token);
         abort_unless($r->sms_auth && $r->phone, 404);
         $request->validate(['code' => ['required', 'string', 'max:8192']], [], ['code' => 'código']);
+        $asked = (bool) $codes->pending('signing', $r);
         try {
             $codes->verify('signing', $r, (string) $request->input('code'));
         } catch (RuntimeException $e) {
-            $audit->log($r->envelope, 'sms_code_failed', "Código do SMS incorreto ou expirado informado por {$r->name}", $r);
+            $asked && $audit->log($r->envelope, 'sms_code_failed', "Código do SMS incorreto ou expirado informado por {$r->name}", $r);
 
             return back()->withErrors(['code' => $e->getMessage()]);
         }
@@ -644,7 +655,8 @@ class SigningController extends Controller
             default => $package->file($e, $kind),
         };
         abort_unless($file, 404);
-        app(AuditLogger::class)->log($e, 'downloaded', "{$r->name} transferiu o documento ({$kind})", $r);
+        // Até 10 registros por dia, por pessoa e arquivo: o link repetido em laço encheria a trilha de todos.
+        RateLimiter::attempt("download-log:{$r->id}:{$kind}", 10, fn () => app(AuditLogger::class)->log($e, 'downloaded', "{$r->name} transferiu o documento ({$kind})", $r), 86400);
 
         return response($file['content'], 200, ['Content-Type' => $file['type'], 'Content-Disposition' => Downloads::disposition($file['name'])]);
     }

@@ -16,6 +16,7 @@ use App\Services\Sms\SmsService;
 use App\Services\Sms\SmsText;
 use App\Support\Dates;
 use App\Support\ListPage;
+use App\Support\NameSearch;
 use App\Support\Phone;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -187,7 +188,7 @@ class SmsController extends Controller
         if (($search = trim((string) $request->input('q', ''))) !== '') {
             $digits = preg_replace('/\D+/', '', $search);
             $q->where(fn ($w) => $w->when($digits !== '', fn ($w) => $w->orWhereLike('to', "%{$digits}%"))
-                ->orWhereHas('account', fn ($a) => $a->whereLike('name', "%{$search}%"))
+                ->orWhereHas('account', fn ($a) => NameSearch::apply($a, $search))
                 ->orWhereLike('body', "%{$search}%"));
         }
         $page = ListPage::of($q);

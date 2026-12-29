@@ -384,6 +384,8 @@ class CheckoutController extends Controller
         $type = self::METHODS[$data['method']];
         try {
             $page = $methods->to($request->user()->account, $type);
+        } catch (\PDOException $e) {
+            throw $e; // o erro do banco vai para o log, nunca para a tela
         } catch (RuntimeException $e) {
             return redirect()->route('settings.plan')->with('error', $e->getMessage());
         } catch (LockTimeoutException) {
@@ -398,6 +400,8 @@ class CheckoutController extends Controller
     {
         try {
             return redirect()->route('settings.plan')->with('success', $message($do()));
+        } catch (\PDOException $e) {
+            throw $e; // o erro do banco vai para o log, nunca para a tela
         } catch (RuntimeException $e) {
             return redirect()->route('settings.plan')->with('error', $e->getMessage());
         } catch (LockTimeoutException) {
@@ -503,6 +507,11 @@ class CheckoutController extends Controller
                 return response()->json(['message' => $e->getMessage()], 422);
             }
             $sub = $e->order;
+        } catch (\PDOException $e) {
+            // Antes de RuntimeException, de que ela herda: a mensagem do banco traz a consulta e os valores.
+            report($e);
+
+            return response()->json(['message' => 'Não foi possível gerar a cobrança agora. Tente de novo em alguns minutos.'], 500);
         } catch (RuntimeException $e) {
             // Recusa do cartão = o Asaas recusou os dados (400/422). Chave inválida (401/403), registro de outro ambiente (404),
             // limite de requisições ou falta de rede não são culpa do cartão: não contam para a pausa.
@@ -714,6 +723,8 @@ class CheckoutController extends Controller
         }
         try {
             $sub = $trials->start($request->user()->account, $plan);
+        } catch (\PDOException $e) {
+            throw $e; // o erro do banco vai para o log, nunca para a tela
         } catch (RuntimeException $e) {
             return redirect()->route('settings.plan')->with('error', $e->getMessage());
         } catch (LockTimeoutException) {
@@ -731,6 +742,8 @@ class CheckoutController extends Controller
     {
         try {
             $sub = $cancellation->cancel($request->user()->account, $request->user());
+        } catch (\PDOException $e) {
+            throw $e; // o erro do banco vai para o log, nunca para a tela
         } catch (RuntimeException $e) {
             return redirect()->route('settings.plan')->with('error', $e->getMessage());
         } catch (LockTimeoutException) {
@@ -748,6 +761,8 @@ class CheckoutController extends Controller
     {
         try {
             [$sub, $viaLink] = $cancellation->resume($request->user()->account, $request->user());
+        } catch (\PDOException $e) {
+            throw $e; // o erro do banco vai para o log, nunca para a tela
         } catch (RuntimeException $e) {
             return redirect()->route('settings.plan')->with('error', $e->getMessage());
         } catch (LockTimeoutException) {

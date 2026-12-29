@@ -23,11 +23,12 @@ async function load() {
     failed.value = false;
     items.value = [];
     try {
-        items.value = (await http<{ items: Item[] }>(route('superadmin.features.overrides', key))).items;
+        const res = await http<{ items: Item[] }>(route('superadmin.features.overrides', key));
+        if (props.feature?.key === key) items.value = res.items; // outra pode ter sido aberta enquanto a resposta vinha
     } catch {
-        failed.value = true;
+        if (props.feature?.key === key) failed.value = true;
     } finally {
-        loading.value = false;
+        if (props.feature?.key === key || !props.feature) loading.value = false;
     }
 }
 watch(() => props.feature?.key, load);

@@ -51,7 +51,6 @@ function toEnd(e: Event) {
                 autocomplete="one-time-code"
                 enterkeyhint="done"
                 spellcheck="false"
-                :maxlength="length"
                 v-bind="$attrs"
                 :aria-invalid="error ? true : undefined"
                 :aria-describedby="fieldDescription(fieldId, error, help, attrs['aria-describedby'])"

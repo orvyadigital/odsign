@@ -14,7 +14,7 @@ import type { UsageBanner as UsageNotice } from '@/Components/Plans/usage';
 import UiButton from '@/Components/ui/UiButton.vue';
 import UiEmptyState from '@/Components/ui/UiEmptyState.vue';
 import UiPageHeader from '@/Components/ui/UiPageHeader.vue';
-import { formatDate } from '@/lib/format';
+import { formatDate, todayISO } from '@/lib/format';
 import { http } from '@/lib/http';
 import { toast } from '@/lib/toast';
 import { envelopeFileAccept } from '@/lib/envelopeFiles';
@@ -141,7 +141,7 @@ const planBanner = computed(() => {
     const p = props.plan;
     if (!p) return null;
     const until = p.until ? formatDate(p.until, false) : null;
-    const daysLeft = p.until && ['free', 'trial', 'canceled'].includes(p.status) ? Math.max(0, Math.ceil((new Date(p.until).getTime() - Date.now()) / DAY)) : null;
+    const daysLeft = p.until && ['free', 'trial', 'canceled'].includes(p.status) ? Math.max(0, Math.round((Date.parse(p.until) - Date.parse(todayISO())) / DAY)) : null;
     const heads: Record<string, { lead: string; tail?: string; icon: typeof Sparkles }> = {
         free: { lead: `Plano ${p.name}`, tail: until ? 'grátis até' : 'grátis', icon: Sparkles },
         free_ended: { lead: `Os dias grátis do plano ${p.name} terminaram`, icon: TriangleAlert },

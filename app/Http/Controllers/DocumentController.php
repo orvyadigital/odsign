@@ -59,7 +59,7 @@ class DocumentController extends Controller implements HasMiddleware
 
         return response($storage->get($document->pdf_path), 200, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'inline; filename="'.addslashes($document->name).'"',
+            'Content-Disposition' => Downloads::disposition($document->name, 'inline'),
             'Cache-Control' => 'private, max-age=600',
         ]);
     }

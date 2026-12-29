@@ -18,7 +18,9 @@ struct AuditView: View {
             VStack(alignment: .leading, spacing: 16) {
                 PageHeader("Histórico", description: "Tudo o que aconteceu no envelope, na ordem.")
                 if let error {
-                    Callout(error)
+                    Callout(error, actionTitle: "Tentar de novo") {
+                        Task { await load() }
+                    }
                 }
                 if loading && events.isEmpty {
                     LoadingView()
@@ -39,15 +41,20 @@ struct AuditView: View {
             .padding(.top, 8)
             .padding(.bottom, 32)
         }
-        .task {
-            defer { loading = false }
-            do {
-                events = try await app.api.auditEvents(id: id)
-            } catch {
-                self.error = app.message(for: error)
-            }
-        }
+        .refreshable { await load() }
+        .task { await load() }
         .workspacePage()
+    }
+
+    private func load() async {
+        loading = true
+        defer { loading = false }
+        do {
+            events = try await app.api.auditEvents(id: id)
+            error = nil
+        } catch {
+            self.error = app.message(for: error)
+        }
     }
 
     private func row(_ event: AuditEvent) -> some View {

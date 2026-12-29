@@ -44,7 +44,8 @@ KEY=$(telas_de "$COMMIT")
 LIVE=$(sed -n 's/^commit=//p' public/build/.montagem 2>/dev/null); LIVE_KEY=$(sed -n 's/^telas=//p' public/build/.montagem 2>/dev/null)
 
 # O que está instalado é o que a trava pede?
-node_ok() { python3 - <<'PY'
+# -I: sem ele, o Python do root carregaria um módulo deixado nesta pasta, que os contêineres gravam.
+node_ok() { python3 -I - <<'PY'
 import json, sys
 try:
     have = json.load(open('node_modules/.package-lock.json'))['packages']; want = json.load(open('package-lock.json'))['packages']
@@ -54,7 +55,7 @@ bad += [k for k, x in want.items() if k and k not in have and not x.get('optiona
 sys.exit(1 if bad else 0)
 PY
 }
-vendor_ok() { python3 - <<'PY'
+vendor_ok() { python3 -I - <<'PY'
 import json, sys
 try:
     have = {p['name']: p['version'] for p in json.load(open('vendor/composer/installed.json'))['packages']}; lock = json.load(open('composer.lock'))
@@ -177,7 +178,7 @@ if (( do_telas )); then
     grep -q 'built in' "$log" || die 'a montagem das telas não chegou ao fim.'
     mv "$tmp/src/public/build" "$stage/build"
     # Todo arquivo do manifesto existe e não está vazio.
-    python3 - "$stage/build" <<'PY' || die 'as telas estão incompletas.'
+    python3 -I - "$stage/build" <<'PY' || die 'as telas estão incompletas.'
 import json, os, sys
 base = sys.argv[1]; items = json.load(open(base + '/manifest.json')).values(); files = set()
 for item in items: files.update([item['file'], *item.get('css', []), *item.get('assets', [])])

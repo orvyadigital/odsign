@@ -2,6 +2,7 @@
 
 namespace App\Services\Pdf;
 
+use RuntimeException;
 use setasign\Fpdi\PdfParser\PdfParser;
 use setasign\Fpdi\PdfParser\StreamReader;
 use setasign\Fpdi\PdfParser\Type\PdfArray;
@@ -100,6 +101,12 @@ class PageAnnotations
     /** @var list<int> objetos das camadas desligadas */
     protected array $off = [];
 
+    /** @var array<int, bool> resultado de cada regra de camada já conferida, pelo número do objeto */
+    protected array $rules = [];
+
+    /** Hora limite da leitura: um arquivo montado para nunca acabar não prende o processo. */
+    protected float $until;
+
     protected int $next = 1;
 
     /** @var array<int, string> número do objeto => texto do objeto novo ou regravado */
@@ -117,6 +124,7 @@ class PageAnnotations
      */
     public function __construct(protected string $path, protected bool $asShown = false)
     {
+        $this->until = microtime(true) + ($asShown ? 240 : 60);
         $this->parser = new PdfParser(StreamReader::createByFile($path));
         $reader = new PdfReader($this->parser);
         $this->catalog = $this->parser->getCatalog();
@@ -652,7 +660,17 @@ class PageAnnotations
         $operator = $this->name($this->resolve($rule->value[0] ?? null));
         foreach (array_slice($rule->value, 1) as $item) {
             $inner = $this->resolve($item);
-            $shown = $inner instanceof PdfArray ? $depth > 9 || $this->ruleShows($inner, $depth + 1) : ! ($item instanceof PdfIndirectObjectReference && in_array((int) $item->value, $this->off, true));
+            $number = $item instanceof PdfIndirectObjectReference ? (int) $item->value : 0;
+            if ($inner instanceof PdfArray && $depth <= 9 && $number) {
+                // A mesma regra pode ser citada muitas vezes, até por ela mesma: cada uma é conferida uma vez só.
+                if (! isset($this->rules[$number])) {
+                    $this->rules[$number] = true;
+                    $this->rules[$number] = $this->ruleShows($inner, $depth + 1);
+                }
+                $shown = $this->rules[$number];
+            } else {
+                $shown = $inner instanceof PdfArray ? $depth > 9 || $this->ruleShows($inner, $depth + 1) : ! ($number && in_array($number, $this->off, true));
+            }
             if ($operator === 'Not') {
                 return ! $shown;
             }
@@ -668,6 +686,9 @@ class PageAnnotations
 
     protected function resolve(mixed $value): ?PdfType
     {
+        if (microtime(true) > $this->until) {
+            throw new RuntimeException('Este PDF é complexo demais para ser lido. Abra o arquivo no computador, use Imprimir e Salvar como PDF, e envie o arquivo novo.');
+        }
         try {
             $value = $value instanceof PdfType ? PdfType::resolve($value, $this->parser) : null;
         } catch (\Exception) {

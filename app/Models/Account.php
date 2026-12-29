@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
 
 class Account extends Model
 {
@@ -333,14 +334,18 @@ class Account extends Model
      */
     public function setStatusByTeam(bool $active): void
     {
-        if ($this->status === ($active ? 'active' : 'suspended')) {
-            return;
-        }
-        $this->update([
-            'status' => $active ? 'active' : 'suspended',
-            'suspended_at' => $active ? null : now(),
-            'settings' => Arr::except($this->settings ?? [], [self::AWAITING_PLAN, BillingService::SUSPENSION_MARK]),
-        ]);
+        DB::transaction(function () use ($active) {
+            // Travada e relida: um pagamento que chega na mesma hora também muda a situação e as configurações.
+            self::lockForBilling($this->id);
+            if ($this->refresh()->status === ($active ? 'active' : 'suspended')) {
+                return;
+            }
+            $this->update([
+                'status' => $active ? 'active' : 'suspended',
+                'suspended_at' => $active ? null : now(),
+                'settings' => Arr::except($this->settings ?? [], [self::AWAITING_PLAN, BillingService::SUSPENSION_MARK]),
+            ]);
+        });
     }
 
     /** Plano pago (ou cortesia) em vigor: solta os envios de quem aguardava um plano. Devolve se reativou. */

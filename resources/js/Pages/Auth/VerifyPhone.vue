@@ -61,7 +61,7 @@ watch(
     () => props.step,
     (s) => (step.value = s),
 );
-const { wait } = useCountdown(() => props.resendIn);
+const { wait, restart } = useCountdown(() => props.resendIn);
 
 const localError = computed(() => phoneError(phoneForm.phone));
 /** Canais que chegam ao número digitado: por SMS, só celular do Brasil. O primeiro é o botão principal. */
@@ -85,7 +85,7 @@ function sendBy(channel: Channel) {
     send();
 }
 function send() {
-    phoneForm.post(route('phone.send'), { preserveScroll: true, onSuccess: () => codeForm.reset() });
+    phoneForm.post(route('phone.send'), { preserveScroll: true, onSuccess: () => (codeForm.reset(), restart()) });
 }
 function resend() {
     if (props.preview) return toast('Pré-visualização: nada foi enviado.', 'success');

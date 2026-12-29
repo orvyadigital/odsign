@@ -55,6 +55,8 @@ const props = defineProps<{
     /** Remetente exigiu código por SMS (forma de envio SMS). */
     needsSms?: boolean;
     sms?: { masked: string; sent: boolean; resend_in: number; ttl: number } | null;
+    /** O código pelo celular abre algo para esta pessoa, também o documento já concluído de outro do mesmo conjunto. */
+    canUnlock?: boolean;
     needsConsent: boolean;
     /** O que esta tela mostra (documentos, papel e pedidos), devolvido em cada ação; null com o documento fechado. */
     version?: string | null;
@@ -285,7 +287,7 @@ function sendSmsCode() {
 }
 /** Código pelo celular antes de abrir o documento: a mesma tela para o WhatsApp e o SMS, só muda o canal. */
 const phoneGate = computed(() => {
-    if (props.state !== 'sign' && props.state !== 'completed') return null;
+    if (!props.canUnlock && props.state !== 'sign' && props.state !== 'completed') return null;
     if (props.needsWhatsApp && props.whatsapp)
         return { info: props.whatsapp, ...(props.whatsapp.via === 'sms' ? { via: 'por SMS', icon: MessageSquareText } : { via: 'pelo WhatsApp', icon: WhatsAppIcon }), inputId: 'wa-code', form: waForm, wait: waWait.value, sending: waSending.value, error: waError.value, send: sendWhatsAppCode, verify: () => waForm.post(route('signing.whatsapp.verify', props.token), { onSuccess: () => waForm.reset() }) };
     if (props.needsSms && props.sms)
@@ -656,7 +658,11 @@ async function guide() {
 }
 function clickSignature(f: FieldInfo) {
     if (filled(f) && !hasSignature.value) return;
-    ensureConsent(() => (adoptOpen.value = true)); // também permite trocar a assinatura já adotada
+    // Também permite trocar a assinatura já adotada. Pelo campo, adotar não conclui: isso é só do botão Assinar.
+    ensureConsent(() => {
+        finishAfterAdopt.value = false;
+        adoptOpen.value = true;
+    });
 }
 async function adopt() {
     if (adopting.value) return;

@@ -456,7 +456,7 @@ class Stats:
 def absolute(path):
     if not isinstance(path, str) or not path.startswith('/') or '\0' in path:
         raise Refused('Informe o caminho completo, começando por /.')
-    return os.path.normpath(path)
+    return '/' + os.path.normpath(path).lstrip('/')  # normpath mantém as duas barras do começo
 
 
 def plain_name(name):
@@ -622,7 +622,10 @@ class Upload:
         self.received += len(chunk)
         if self.received > self.size:
             raise Refused('Chegou mais do que o tamanho do arquivo.')
-        self.handle.write(chunk)
+        # Sem buffer, uma gravação pode levar só uma parte: segue até o fim.
+        left = memoryview(chunk)
+        while left:
+            left = left[self.handle.write(left):]
         self.agent.channel.send(t='got', id=self.ident, position=self.received)
 
     def finish(self):

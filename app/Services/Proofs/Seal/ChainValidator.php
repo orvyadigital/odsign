@@ -263,7 +263,13 @@ class ChainValidator
         }
         $res = $this->openssl->run(['pkcs7', '-inform', str_contains($body, '-----BEGIN PKCS7') ? 'PEM' : 'DER', '-print_certs'], $body);
 
-        return $res['code'] === 0 ? Der::pemBlocks($res['stdout']) : [];
+        if ($found = $res['code'] === 0 ? Der::pemBlocks($res['stdout']) : []) {
+            return $found;
+        }
+        // Resposta sem certificado (uma página de manutenção que responde 200): esquece, para tentar de novo, e conta como fora do ar.
+        Cache::forget('proofs:seal:aia:'.hash('sha256', $url));
+
+        return null;
     }
 
     protected function fetchCrl(string $url, bool $fresh = false): ?string

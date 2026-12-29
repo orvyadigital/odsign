@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\UserDevice;
 use App\Services\Auth\UserSessions;
 use App\Services\FeatureManager;
+use App\Support\NameSearch;
 use App\Support\Phone;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -76,13 +77,13 @@ class TeamController extends Controller
     /** Busca usuários comuns para promover. */
     public function candidates(Request $request): JsonResponse
     {
-        $s = trim((string) $request->input('q'));
+        $s = NameSearch::typed($request);
         if (mb_strlen($s) < 2) {
             return response()->json([]);
         }
 
         return response()->json(self::promotable()
-            ->where(fn ($w) => $w->whereLike('name', "%{$s}%")->orWhereLike('email', "%{$s}%"))
+            ->where(fn ($w) => $w->where(fn ($n) => NameSearch::apply($n, $s))->orWhereLike('email', '%'.SearchController::escape($s).'%'))
             ->orderBy('name')->limit(8)->get()->map(fn (User $u) => self::candidate($u)));
     }
 
@@ -93,7 +94,11 @@ class TeamController extends Controller
             $data = $request->validate(['user_id' => ['required', 'integer', 'exists:users,id']] + $modules);
             $user = User::findOrFail($data['user_id']);
             abort_if($user->is_superadmin, 422, 'Este usuário já faz parte da equipe.');
-            $user->update(['is_superadmin' => true]);
+            // Entrar na equipe e receber os módulos é uma coisa só: pela metade, a pessoa ficaria com os módulos de fábrica.
+            DB::transaction(function () use ($user, $data) {
+                $user->update(['is_superadmin' => true]);
+                $this->sync($user, $data['modules'] ?? []);
+            });
             $msg = "{$user->name} agora faz parte da equipe.";
         } else {
             $request->merge(['email' => $request->string('email', '', true)->trim()->lower()->value()]);
@@ -103,14 +108,13 @@ class TeamController extends Controller
                 'phone' => ['nullable', 'string', 'max:30', Phone::rule()],
                 'password' => ['required', Password::defaults()],
             ] + $modules, [], ['phone' => 'celular']);
-            $user = User::create([
+            DB::transaction(fn () => $this->sync(User::create([
                 'name' => $data['name'], 'email' => $data['email'], 'phone' => Phone::normalize($data['phone'] ?? null), 'password' => $data['password'], 'account_id' => $request->user()->account_id,
-                'role' => 'admin', 'status' => 'active', 'is_superadmin' => true, 'email_verified_at' => now(),
-            ]);
+                'role' => 'admin', 'status' => 'active', 'is_superadmin' => true,
+            ]), $data['modules'] ?? []));
             $msg = 'Superadmin criado.';
         }
-        // Sem a escolha do acesso, a pessoa entra sem nenhum módulo.
-        $this->sync($user, $data['modules'] ?? [], $fm);
+        $fm->flush();
 
         return back()->with('success', $msg);
     }
@@ -122,7 +126,8 @@ class TeamController extends Controller
         if ($user->id === $request->user()->id && ! in_array('superadmin.team', $data['modules'], true)) {
             return back()->with('error', 'Você não pode remover o seu próprio acesso à Equipe.');
         }
-        $this->sync($user, $data['modules'], $fm);
+        DB::transaction(fn () => $this->sync($user, $data['modules']));
+        $fm->flush();
         ActivityLog::record('permissions_updated', $user, ['modules' => array_values(array_intersect($data['modules'], array_keys(self::MODULES)))]);
 
         return back()->with('success', 'Permissões atualizadas.');
@@ -140,12 +145,11 @@ class TeamController extends Controller
         return back()->with('success', "Acesso de Superadmin revogado de {$user->name}.");
     }
 
-    /** Grava um override explícito (ligado/desligado) para cada módulo. */
-    protected function sync(User $user, array $enabled, FeatureManager $fm): void
+    /** Grava um override explícito (ligado/desligado) para cada módulo: sem a escolha do acesso, a pessoa entra sem nenhum. */
+    protected function sync(User $user, array $enabled): void
     {
         foreach (array_keys(self::MODULES) as $key) {
             FeatureOverride::updateOrCreate(['feature_key' => $key, 'scope' => 'user', 'scope_id' => $user->id], ['enabled' => in_array($key, $enabled, true)]);
         }
-        $fm->flush();
     }
 }

@@ -271,6 +271,10 @@ class PdfService
         $sizes = [];
         for ($i = 1; $i <= $count; $i++) {
             $s = $this->importPage($pdf, $i);
+            // 200 polegadas, o maior lado que o formato PDF prevê.
+            if (max($s['width'], $s['height']) > 14400) {
+                throw new RuntimeException("Página {$i} maior que o permitido no formato PDF.");
+            }
             $sizes[] = ['w' => round($s['width'], 2), 'h' => round($s['height'], 2)];
         }
         $pdf->Output('', 'S');
@@ -442,6 +446,8 @@ class PdfService
         $temps = [];
         $ink = null;
         $number = 0;
+        // Um prazo só para achar o espaço em branco de todos os documentos: a conclusão tem 5 minutos ao todo (CompleteEnvelope).
+        $until = microtime(true) + 90;
         $this->noRoom = ['stamp' => [], 'initials' => []];
         // Quem rubricou todas as páginas (opção do remetente; um clique antes de assinar), na ordem do envelope.
         $initialers = $envelope->recipients
@@ -458,7 +464,8 @@ class PdfService
                 $count = $pdf->setSourceFile($local);
                 $byPage = $envelope->fields->where('document_id', $doc->id)->groupBy('page');
                 $ink?->close();
-                $ink = $envelope->envelope_id_stamping || $initialers->isNotEmpty() ? PageInk::open($local) : null;
+                $ink = ($envelope->envelope_id_stamping || $initialers->isNotEmpty()) && PageInk::fits($doc->page_sizes)
+                    ? PageInk::open($local, (int) max(1, $until - microtime(true))) : null;
 
                 for ($i = 1; $i <= $count; $i++) {
                     $size = $this->importPage($pdf, $i);
@@ -561,8 +568,11 @@ class PdfService
      */
     public function marginRoom(Envelope $envelope, Document $document): array
     {
+        if (! PageInk::fits($document->page_sizes)) {
+            return array_fill(0, count($document->page_sizes), null);
+        }
         $file = $this->storage->toTemp($document->pdf_path);
-        $ink = PageInk::open($file, seconds: 20);
+        $ink = PageInk::open($file, seconds: 40);
         try {
             $pdf = $this->newPdf();
 

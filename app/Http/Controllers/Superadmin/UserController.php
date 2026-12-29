@@ -14,6 +14,7 @@ use App\Models\Feature;
 use App\Models\User;
 use App\Models\UserDevice;
 use App\Services\Auth\PasswordLinks;
+use App\Services\Auth\SecurityNotices;
 use App\Services\Auth\UserSessions;
 use App\Services\Erasure;
 use App\Services\FeatureManager;
@@ -169,7 +170,7 @@ class UserController extends Controller
             'phone' => [app(PhoneVerification::class)->required() ? 'required' : 'nullable', 'string', 'max:30', Phone::rule()],
             'password' => ['required', Password::defaults()],
         ], [], ['phone' => 'celular']);
-        User::create(['phone' => Phone::normalize($data['phone'] ?? null)] + $data + ['status' => 'active', 'email_verified_at' => now(), 'is_superadmin' => false]);
+        User::create(['phone' => Phone::normalize($data['phone'] ?? null)] + $data + ['status' => 'active', 'is_superadmin' => false]);
 
         return back()->with('success', 'Usuário criado.');
     }
@@ -219,6 +220,9 @@ class UserController extends Controller
             $sessions->end($user);
         } elseif ($data['status'] === 'blocked') {
             $sessions->end($user, devices: false);
+        }
+        if (isset($data['password'])) {
+            SecurityNotices::passwordChanged($user);
         }
 
         return back()->with('success', 'Usuário atualizado.'.($heir ? " Os envelopes e modelos ficaram em {$from}, com {$heir->name}." : '')

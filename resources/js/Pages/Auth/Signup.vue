@@ -108,10 +108,10 @@ function next() {
 
 // ---------------------------------------------------------------- 3/3 código
 const codeForm = useForm({ code: '' });
-const { wait } = useCountdown(() => props.resendIn);
+const { wait, restart: countAgain } = useCountdown(() => props.resendIn);
 const verify = () => !previewed('home') && codeForm.post(route('signup.verify'), { preserveScroll: true });
 const resending = ref(false);
-const resend = () => !previewed() && router.post(route('signup.resend'), {}, { preserveScroll: true, onStart: () => (resending.value = true), onFinish: () => (resending.value = false) });
+const resend = () => !previewed() && router.post(route('signup.resend'), {}, { preserveScroll: true, onStart: () => (resending.value = true), onSuccess: () => countAgain(), onFinish: () => (resending.value = false) });
 const errors = computed(() => (page.props.errors ?? {}) as Record<string, string>);
 const codeError = computed(() => codeForm.errors.code || errors.value.code);
 

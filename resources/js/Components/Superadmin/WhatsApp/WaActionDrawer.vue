@@ -93,7 +93,10 @@ const textIsDefault = computed(() => text.value.trim() === (props.action?.text_d
 const textDirty = computed(() => text.value.trim() !== (props.action?.text_template ?? '').trim());
 /** Por que o Salvar está desabilitado: o mesmo que os erros embaixo do texto dizem. */
 const saveHint = computed(() =>
-    !props.action?.text_template
+    // Salvar aqui a desligaria também na Cloud API: o interruptor não pode ficar ligado sem o texto comum.
+    qrMode.value && !props.action?.text_template
+        ? 'Esta ação só existe na Cloud API da Meta: ela não muda enquanto o QR Code está em uso.'
+        : !props.action?.text_template
         ? null
         : !text.value.trim()
           ? 'Escreva o texto da mensagem.'

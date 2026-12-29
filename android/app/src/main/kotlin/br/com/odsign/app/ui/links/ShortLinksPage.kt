@@ -348,9 +348,13 @@ private fun TargetEditor(app: AppModel, link: ShortLink, onClose: () -> Unit, on
         }
     }
 
-    FullScreenDialog(onClose) {
+    // Fechar no meio esconderia se foi salvo.
+    fun close() {
+        if (!saving) onClose()
+    }
+    FullScreenDialog(::close) {
         Column(Modifier.fillMaxSize().background(Ods.colors.canvas)) {
-            FocusBar("Trocar destino", onClose, closeLabel = "Cancelar") {
+            FocusBar("Trocar destino", ::close, closeLabel = "Cancelar") {
                 OdsButton("Salvar", { save() }, Modifier.padding(end = 12.dp), enabled = url.isNotBlank(), loading = saving, testTag = "link-save")
             }
             Column(

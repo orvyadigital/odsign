@@ -107,13 +107,20 @@ class EnvelopeDetailModel(val id: String) {
         }
     }
 
-    suspend fun perform(label: String, app: AppModel, success: String, action: suspend () -> EnvelopeDetail) {
+    /** Nulo quando deu certo. Com [inPlace], o motivo do erro volta para a tela que chamou, que fica por cima do aviso do app. */
+    suspend fun perform(label: String, app: AppModel, success: String, inPlace: Boolean = false, action: suspend () -> EnvelopeDetail): String? {
         busy = label
-        try {
+        return try {
             detail = action().also(app::saw)
             app.show(success)
+            null
         } catch (error: Exception) {
-            app.show(error)
+            if (inPlace) {
+                app.message(error)
+            } else {
+                app.show(error)
+                error.message.orEmpty()
+            }
         } finally {
             busy = null
         }
@@ -255,8 +262,9 @@ fun EnvelopePage(app: AppModel, id: String) {
     }
     if (showVoid) {
         VoidDialog(onCancel = { showVoid = false }) { reason ->
-            model.perform("void", app, "Envelope anulado. Os destinatários serão avisados.") { app.api.void(id, reason) }
-            showVoid = false
+            val problem = model.perform("void", app, "Envelope anulado. Os destinatários serão avisados.", inPlace = true) { app.api.void(id, reason) }
+            if (problem == null) showVoid = false
+            problem
         }
     }
 }
@@ -497,25 +505,35 @@ private fun Proofs(detail: EnvelopeDetail) {
 
 /** Anular (a janela do web em tela cheia no celular): o motivo vai para a trilha e para o aviso aos destinatários. */
 @Composable
-fun VoidDialog(onCancel: () -> Unit, onConfirm: suspend (String) -> Unit) {
+fun VoidDialog(onCancel: () -> Unit, onConfirm: suspend (String) -> String?) {
     var reason by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
     var sending by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    FullScreenDialog(onCancel) {
+    // Fechar no meio esconderia se o envelope foi anulado.
+    fun close() {
+        if (!sending) onCancel()
+    }
+    FullScreenDialog(::close) {
         Column(Modifier.fillMaxSize().background(Ods.colors.card)) {
-            FocusBar("Anular envelope", onCancel, closeLabel = "Cancelar") {
+            FocusBar("Anular envelope", ::close, closeLabel = "Cancelar") {
                 OdsButton(
                     "Anular", {
                         sending = true
+                        error = null
                         scope.launch {
-                            onConfirm(reason.trim())
-                            sending = false
+                            try {
+                                error = onConfirm(reason.trim())
+                            } finally {
+                                sending = false
+                            }
                         }
                     },
                     Modifier.padding(end = 12.dp), danger = true, enabled = reason.isNotBlank() && !sending, loading = sending, testTag = "confirm-void",
                 )
             }
-            Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(16.dp)) {
+            Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                error?.let { Callout(it) }
                 OdsTextField(
                     reason, { reason = PlainText.limited(it, 200) }, "Motivo", singleLine = false, minLines = 3,
                     help = "Ninguém mais consegue assinar este envelope. Os destinatários são avisados e o motivo fica na trilha.",

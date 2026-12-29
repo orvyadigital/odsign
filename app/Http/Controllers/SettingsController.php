@@ -403,8 +403,9 @@ class SettingsController extends Controller
     /** Só usuários da própria conta. Quem é da equipe do ODSign é gerenciado em Equipe, no Superadmin, também quando está nela. */
     protected function authorizeManaging(Request $request, User $user): void
     {
-        abort_unless($user->account_id === $request->user()->account_id, 404);
-        abort_if($user->is_superadmin && ! $request->user()->is_superadmin, 403, 'Esta pessoa é da equipe do ODSign e é gerenciada em Superadmin › Equipe.');
+        $me = $request->user();
+        abort_unless($user->account_id === $me->account_id, 404);
+        abort_if($user->is_superadmin && $user->id !== $me->id && ! ($me->is_superadmin && feature('superadmin.team', $me)), 403, 'Esta pessoa é da equipe do ODSign e é gerenciada em Superadmin › Equipe.');
     }
 
     /**

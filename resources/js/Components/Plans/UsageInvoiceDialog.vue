@@ -21,7 +21,8 @@ const retrying = ref(false);
 const failure = ref<string | null>(null);
 let timer: ReturnType<typeof setInterval> | undefined;
 const stop = () => clearInterval(timer);
-onBeforeUnmount(stop);
+let gone = false;
+onBeforeUnmount(() => ((gone = true), stop()));
 watch(
     () => [props.invoice?.id, props.invoice?.status],
     () => {
@@ -32,15 +33,20 @@ watch(
 );
 async function showPix() {
     if (!props.invoice || loadingPix.value) return;
+    const { id } = props.invoice;
+    /** A janela fechou ou já é a de outra fatura: a resposta não é mais desta tela. */
+    const left = () => gone || props.invoice?.id !== id;
     loadingPix.value = true;
     failure.value = null;
     try {
-        pix.value = (await http<{ pix: { image: string | null; payload: string } }>(route('settings.plan.invoice.pix', props.invoice.id), 'POST')).pix;
+        const res = await http<{ pix: { image: string | null; payload: string } }>(route('settings.plan.invoice.pix', id), 'POST');
+        if (left()) return;
+        pix.value = res.pix;
         // O banco confirma em segundos: a página acompanha enquanto o QR Code está na tela.
         stop();
         timer = setInterval(() => document.visibilityState === 'visible' && router.reload({ only: ['usageBilling', 'overdue', 'payments'] }), 5000);
     } catch (e) {
-        failure.value = e instanceof HttpError ? e.message : 'Não foi possível gerar o Pix agora. Tente de novo.';
+        if (!left()) failure.value = e instanceof HttpError ? e.message : 'Não foi possível gerar o Pix agora. Tente de novo.';
     } finally {
         loadingPix.value = false;
     }

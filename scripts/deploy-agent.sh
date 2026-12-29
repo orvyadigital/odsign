@@ -163,7 +163,13 @@ for req in "$REQ"/*.version; do
         echo "Versão inválida." >&3
         put_file "$status" failed
     elif deploy "$version" >&3 2>&1; then
-        plain_file "$entry" && prepend_changelog "$entry"
+        # Lida de uma pasta só do root: entre a conferência e a leitura, um contêiner poderia trocar o arquivo por um link.
+        work="$(mktemp -d "$LOCKS/entrada.XXXXXX")" && mv -f -- "$entry" "$work/entry.md" 2>/dev/null
+        if [[ -n "$work" ]] && plain_file "$work/entry.md"; then
+            prepend_changelog "$work/entry.md"
+            mv -f -- "$work/entry.md" "$REQ/done/$id.changelog.md"
+        fi
+        [[ -z "$work" ]] || rm -rf -- "$work"
         drop_previous_image "$version" >&3 2>&1
         step "Concluído: versão $version no ar" >&3
         put_file "$status" success

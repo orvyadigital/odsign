@@ -274,6 +274,12 @@ trait ActsOnAccount
             ]);
         }
         $this->consume($conversation, 'odsign_gerenciar_usuario', $user, $data, $preview);
+        // O mesmo teto e o mesmo contador do convite pelo site (SettingsController::storeUser).
+        $key = 'user-invites:'.$account->id;
+        if (RateLimiter::tooManyAttempts($key, (int) config('limits.user_invites', 50))) {
+            throw new SupportToolDenied('A conta já convidou muitas pessoas hoje. Dá para convidar de novo amanhã.');
+        }
+        RateLimiter::hit($key, 86400);
         $person = User::create($data + ['account_id' => $account->id, 'status' => 'active', 'password' => Str::random(40)]);
         app(PasswordLinks::class)->send($person, $user);
 

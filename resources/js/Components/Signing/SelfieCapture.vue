@@ -295,8 +295,9 @@ watch(
         if (p && p.captured_at !== taken.value?.captured_at) {
             if (taken.value?.preview) URL.revokeObjectURL(taken.value.preview);
             taken.value = p;
+            // Só uma selfie nova encerra o Continuar no celular: a de antes, que a pessoa quer refazer, volta em toda consulta.
+            if (step.value === 'handoff') step.value = 'done';
         }
-        if (p && step.value === 'handoff') step.value = 'done';
     },
 );
 

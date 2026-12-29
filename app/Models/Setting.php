@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class Setting extends Model
 {
@@ -44,7 +45,7 @@ class Setting extends Model
     public static function get(string $key, mixed $default = null): mixed
     {
         try {
-            $all = Cache::memo()->rememberForever('settings.all', fn () => static::pluck('value', 'key')->all());
+            $all = Cache::memo()->remember('settings.all', 300, fn () => static::pluck('value', 'key')->all());
         } catch (\Throwable) {
             return $default;
         }
@@ -56,5 +57,7 @@ class Setting extends Model
     {
         static::updateOrCreate(['key' => $key], ['value' => $value]);
         Cache::memo()->forget('settings.all');
+        // Dentro de uma transação, outro pedido guardaria de novo o valor antigo antes de ela terminar.
+        DB::afterCommit(fn () => Cache::memo()->forget('settings.all'));
     }
 }

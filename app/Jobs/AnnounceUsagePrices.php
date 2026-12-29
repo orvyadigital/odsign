@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\UsagePrice;
 use App\Models\UsageRecord;
 use App\Services\Billing\UsageBilling;
+use App\Services\Billing\UsagePlan;
 use App\Services\Notifications\AccountAlerts;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -40,7 +41,7 @@ class AnnounceUsagePrices implements ShouldQueue
         $account = Account::with(['plan', 'subscription'])->find($this->accountId);
         $kind = match (true) {
             ! $account => null,
-            UsageBilling::onUsage($account), is_array($account->setting(UsageBilling::NEXT)) => UsageRecord::USAGE,
+            UsageBilling::onUsage($account), UsagePlan::scheduled($account) => UsageRecord::USAGE,
             $billing->overageOn($account) => UsageRecord::OVERAGE,
             default => null,
         };

@@ -327,6 +327,8 @@ private fun Security(app: AppModel, model: ProfileModel) {
     var confirmation by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
     var setup by remember { mutableStateOf<TwoFactorSetup?>(null) }
+    // O código reenviado volta com os mesmos dados: é este número que recomeça a contagem.
+    var setupRound by remember { mutableIntStateOf(0) }
     var recovery by remember { mutableStateOf<List<String>>(emptyList()) }
     var errors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var busy by remember { mutableStateOf<String?>(null) }
@@ -348,7 +350,10 @@ private fun Security(app: AppModel, model: ProfileModel) {
     }
     fun applied(result: MessageData<Profile>) {
         profile = result.data.copy(setup = null, recoveryCodes = emptyList())
-        result.data.setup?.let { setup = it }
+        result.data.setup?.let {
+            setup = it
+            setupRound += 1
+        }
         if (result.data.recoveryCodes.isNotEmpty()) recovery = result.data.recoveryCodes
         result.message?.let { app.show(it) }
         code = ""
@@ -431,7 +436,7 @@ private fun Security(app: AppModel, model: ProfileModel) {
                             }
                         }, kind = ButtonKind.GHOST)
                         if (pending.method == "whatsapp") {
-                            ResendCodeButton(pending.resendIn ?: 60, pending, busy = busy == "resend", onResend = {
+                            ResendCodeButton(pending.resendIn ?: 60, setupRound, busy = busy == "resend", onResend = {
                                 run("resend") { applied(app.api.twoFactorSetupWhatsApp()) }
                             })
                         }

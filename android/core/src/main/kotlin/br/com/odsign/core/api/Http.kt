@@ -1,9 +1,12 @@
 package br.com.odsign.core.api
 
 import br.com.odsign.core.domain.PlainText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -66,6 +69,20 @@ class UrlConnectionTransport(internal val stallMillis: Long = ApiClient.SENDING_
         // Daqui para a frente o servidor pode ter recebido o pedido inteiro.
         var sent = false
         val stalled = AtomicBoolean(false)
+        val finished = AtomicBoolean(false)
+        // A leitura de uma tela que fechou para na hora, em vez de ocupar a rede até o tempo máximo. O que grava vai até o fim.
+        val leaving = if (request.method == "GET") {
+            launch {
+                try {
+                    awaitCancellation()
+                } catch (cancelled: CancellationException) {
+                    if (!finished.get()) connection.disconnect()
+                    throw cancelled
+                }
+            }
+        } else {
+            null
+        }
         try {
             connection.requestMethod = request.method
             connection.connectTimeout = minOf(15_000, request.timeoutMillis)
@@ -87,10 +104,13 @@ class UrlConnectionTransport(internal val stallMillis: Long = ApiClient.SENDING_
             val headers = connection.headerFields.filterKeys { it != null }.mapValues { it.value.joinToString(", ") }
             HttpResponse(status, bytes, headers)
         } catch (error: IOException) {
+            ensureActive()
             val offline = stalled.get() || error is UnknownHostException || error is ConnectException || error is SocketTimeoutException ||
                 error is NoRouteToHostException || error is InterruptedIOException
             throw NetworkException(error.message ?: "Falha de rede", offline, error, sent)
         } finally {
+            finished.set(true)
+            leaving?.cancel()
             connection.disconnect()
         }
     }

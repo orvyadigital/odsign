@@ -402,7 +402,10 @@ const AI_TIMEOUT_MS = 75_000;
 let aiPoll: ReturnType<typeof setInterval> | null = null;
 let aiSteps: ReturnType<typeof setInterval> | null = null;
 let aiStartedAt = 0;
+/** Muda a cada leitura: a resposta de uma consulta antiga, que chega depois de parar ou recomeçar, não vale. */
+let aiTurn = 0;
 function stopAiTimers() {
+    aiTurn++;
     if (aiPoll) clearInterval(aiPoll);
     if (aiSteps) clearInterval(aiSteps);
     aiPoll = aiSteps = null;
@@ -433,10 +436,12 @@ function watchAi() {
     aiStep.value = 0;
     aiStartedAt = Date.now();
     aiSteps = setInterval(() => (aiStep.value = Math.min(AI_STEPS.length - 1, aiStep.value + 1)), 2500);
+    const turn = aiTurn;
     aiPoll = setInterval(async () => {
         if (Date.now() - aiStartedAt > AI_TIMEOUT_MS) return aiFail();
         try {
             const res = await http<{ ai: AiExtraction | null }>(route('envelopes.ai.status', props.envelope.id));
+            if (turn !== aiTurn) return;
             if (!res.ai || res.ai.status === 'failed') return aiFail(res.ai?.error);
             if (res.ai.status === 'done') void applyAi(res.ai);
         } catch {
@@ -588,6 +593,11 @@ function pick(input: HTMLInputElement) {
 }
 async function upload(files: FileList | File[] | null) {
     if (!files || !files.length) return;
+    // Arrastar e soltar outro no meio de um envio: dois ao mesmo tempo perderiam a conta do que já chegou.
+    if (uploading.value) {
+        dragOver.value = false;
+        return void toast('Espere o arquivo terminar de subir.', 'error');
+    }
     // Um arquivo por requisição: juntos, vários arquivos passariam do limite do corpo (30 MB) e o proxy responde 413.
     let list = Array.from(files);
     // Assinatura pelo WhatsApp: um documento só (o PDF vai na conversa).
@@ -599,7 +609,7 @@ async function upload(files: FileList | File[] | null) {
     const tooBig = list.filter((f) => f.size > MAX_UPLOAD_BYTES);
     tooBig.forEach((f) => toast(`${f.name}: arquivo acima de 25 MB.`, 'error'));
     uploading.value = true;
-    await autosave.hold();
+    await autosave.hold(true);
     let added = 0;
     let ask = false;
     try {
@@ -794,6 +804,11 @@ async function focusFirstError() {
 }
 async function save(send: boolean, confirmed = false) {
     if (saving.value) return;
+    // O arquivo que ainda sobe ficaria de fora do que as pessoas recebem.
+    if (send && uploading.value) {
+        toast('Espere o arquivo terminar de subir.', 'error');
+        return;
+    }
     if (send && !validate()) {
         toast('Revise os campos destacados.', 'error');
         void focusFirstError();
@@ -1083,7 +1098,10 @@ const autosave = useDraftSave<typeof form>({
     // "Sou o único signatário" marcado agora: a lista de antes ainda pode voltar, e guardar a apagaria do servidor.
     body: (leaving) => {
         const { recipients, ...rest } = payload({});
-        return listBefore.value && !leaving ? rest : { ...rest, recipients };
+        if (listBefore.value && onlySigner.value && !leaving) return rest;
+        // O código de acesso novo, no lugar de um que já vale, só entra ao sair ou enviar: pela metade, ele trocaria o atual.
+        const kept = (r: (typeof recipients)[number], i: number) => (form.recipients[i]?.has_access_code && 'access_code' in r && r.access_code ? { ...r, access_code: undefined } : r);
+        return { ...rest, recipients: leaving ? recipients : recipients.map(kept) };
     },
     // Um nome pela metade viraria outra pessoa a cada pausa, e os campos dela (modelo) perderiam o que já tinham.
     busy: () => uploading.value || !!document.activeElement?.id.startsWith('rname-'),

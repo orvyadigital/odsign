@@ -163,9 +163,13 @@ private fun ContactEditor(app: AppModel, contact: Contact?, onClose: () -> Unit,
         }
     }
 
-    FullScreenDialog(onClose) {
+    // Fechar no meio esconderia se foi salvo.
+    fun close() {
+        if (!saving) onClose()
+    }
+    FullScreenDialog(::close) {
         Column(Modifier.fillMaxSize().background(Ods.colors.canvas)) {
-            FocusBar(if (contact == null) "Novo contato" else "Contato", onClose, closeLabel = "Cancelar") {
+            FocusBar(if (contact == null) "Novo contato" else "Contato", ::close, closeLabel = "Cancelar") {
                 OdsButton("Salvar", ::save, Modifier.padding(end = 12.dp), enabled = input.name.isNotBlank(), loading = saving, testTag = "contact-save")
             }
             Column(

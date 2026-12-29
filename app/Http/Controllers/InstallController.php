@@ -61,7 +61,6 @@ class InstallController extends Controller
                     'role' => 'admin',
                     'is_superadmin' => true,
                     'status' => 'active',
-                    'email_verified_at' => now(),
                 ]);
                 Setting::put('installed_at', now()->toIso8601String());
                 Setting::put('app.name', config('app.name'));

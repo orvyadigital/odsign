@@ -906,7 +906,8 @@ class BillingService
         if ($fallback) {
             $account->update(['plan_id' => $fallback->id]);
             $this->reactivateIfClear($account);
-        } elseif (! $account->operatorAccount()) {
+        } elseif (! $account->operatorAccount() && ! $account->blocked()) {
+            // A conta que a equipe fechou continua fechada: a marca de "aguardando plano" a abriria.
             $account->suspendAwaitingPlan('refunded');
         }
         ActivityLog::record('plan_refunded', $account, ['plan' => $sub->plan?->name, 'payment' => $payment->id, 'value' => (float) $payment->value, 'fallback' => $fallback?->name],

@@ -256,7 +256,14 @@ fun RecipientEditor(
                             ListDivider(inset = 56.dp)
                             ListRow(item.name, supporting = item.subtitle, icon = "CircleUser", onClick = {
                                 val filled = DraftRecipient.fromRecent(item)
-                                settle(value.copy(name = filled.name, email = filled.email, phone = filled.phone, channel = filled.channel, authMethod = filled.authMethod))
+                                // A forma de envio usada da outra vez pode não valer mais: troca pela que vale com o que há da pessoa.
+                                val channel = when {
+                                    capabilities == null || capabilities.isAvailable(filled.channel) -> filled.channel
+                                    filled.phone.isEmpty() -> Channel.EMAIL
+                                    else -> listOf(Channel.WHATSAPP, Channel.SMS).firstOrNull { capabilities.isAvailable(it) } ?: Channel.EMAIL
+                                }
+                                val method = if (channel != Channel.EMAIL && filled.authMethod == AuthMethod.EMAIL) AuthMethod.LINK else filled.authMethod
+                                settle(value.copy(name = filled.name, email = filled.email, phone = filled.phone, channel = channel, authMethod = method))
                             }, testTag = "recent-${item.id}")
                         }
                     }

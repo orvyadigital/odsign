@@ -40,6 +40,9 @@ class EnvelopeNotification extends Mailable implements ShouldBeEncrypted
     /** Seis tentativas em pouco mais de 4 h: a queda passageira do provedor só atrasa o e-mail. */
     public int $tries = 6;
 
+    /** Abaixo do retry_after da fila: um servidor de e-mail que não responde não prende quem envia. */
+    public int $timeout = 120;
+
     /** @return list<int> segundos até cada nova tentativa */
     public function backoff(): array
     {

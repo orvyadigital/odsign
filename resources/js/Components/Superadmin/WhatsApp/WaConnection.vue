@@ -206,8 +206,8 @@ const showFields = ref(false);
                     {{ showFields ? 'Ocultar os eventos' : `Ver os ${connection.webhook.fields.length} eventos do webhook` }}<ChevronDown :size="18" class="transition-transform" :class="{ 'rotate-180': showFields }" />
                 </UiButton>
                 <p v-if="showFields" class="mt-1 text-xs break-words text-on-surface-variant">{{ connection.webhook.fields.join(', ') }}.</p>
-                <UiTooltip :text="connection.configured ? null : 'Salve as credenciais e teste a conexão antes de configurar o webhook.'" class="mt-4">
-                    <UiButton :loading="subscribing" :disabled="!connection.configured" @click="subscribe"><Webhook :size="18" />{{ connection.app_ready ? 'Configurar automaticamente' : 'Inscrever o app na conta' }}</UiButton>
+                <UiTooltip :text="connection.configured && !form.isDirty ? null : 'Salve as credenciais e teste a conexão antes de configurar o webhook.'" class="mt-4">
+                    <UiButton :loading="subscribing" :disabled="!connection.configured || form.isDirty" @click="subscribe"><Webhook :size="18" />{{ connection.app_ready ? 'Configurar automaticamente' : 'Inscrever o app na conta' }}</UiButton>
                 </UiTooltip>
                 <p v-if="!connection.app_ready" class="mt-2 text-xs text-on-surface-variant">Com o ID e o segredo do app nas credenciais, o endereço e os eventos também são configurados na Meta por aqui.</p>
             </UiCard>

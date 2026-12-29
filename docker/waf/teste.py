@@ -261,6 +261,7 @@ def pedidos():
         s = senha(i)
         yield 'senha', f'entrar, {s}', js('POST', '/login', {'email': 'ana@exemplo.com.br', 'password': s, 'remember': True})
         yield 'senha', f'entrar pelo app, {s}', js('POST', '/api/app/auth/login', {'email': 'ana@exemplo.com.br', 'password': s, 'device_name': 'iPhone de Ana'}, **app)
+        yield 'senha', f'conta nova no Superadmin, {s}', js('POST', '/superadmin/contas', {'name': 'Empresa Exemplo', 'admin_name': 'Ana Souza', 'admin_email': 'ana@exemplo.com.br', 'admin_password': s})
         yield 'senha', f'cadastro, {s}', js('POST', '/cadastro/dados', {'name': 'Ana Souza', 'password': s})
         yield 'senha', f'cadastro pelo app, {s}', js('POST', '/api/app/signup/details', {'name': 'Ana Souza', 'password': s}, **app)
         yield 'senha', f'criar a senha, {s}', js('POST', f'/criar-senha/12/{"a1" * 16}?signature={"b2" * 32}', {'password': s, 'password_confirmation': s})

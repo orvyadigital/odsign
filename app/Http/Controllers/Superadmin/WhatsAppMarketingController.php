@@ -210,7 +210,10 @@ class WhatsAppMarketingController extends Controller
     {
         $data = $request->validate(['person' => ['required', 'string', 'regex:/^(user|signer):\d{1,18}$/'], 'template_id' => ['required', 'integer']], [], ['person' => 'pessoa', 'template_id' => 'modelo']);
         [$kind, $id] = explode(':', $data['person']);
-        $this->attempt('person', fn () => $this->marketing->single($this->person($kind, $id), WhatsappTemplate::findOrFail($data['template_id']), $request->user()));
+        // Fora do attempt: "não encontrado" responde 404 com a frase da página, e não o erro interno.
+        $person = $this->person($kind, $id);
+        $template = WhatsappTemplate::findOrFail($data['template_id']);
+        $this->attempt('person', fn () => $this->marketing->single($person, $template, $request->user()));
 
         return back()->with('success', 'Mensagem na fila. O resultado aparece na lista.');
     }
@@ -227,7 +230,8 @@ class WhatsAppMarketingController extends Controller
         if ($person instanceof User) {
             $this->marketing->choose($person, false, 'team');
         } else {
-            $this->marketing->unsubscribe($person, 'team');
+            // A saída vale para o celular, em todos os cadastros.
+            $this->marketing->optOut($person->phone, 'team');
             ActivityLog::record('whatsapp_marketing_changed', null, ['signer' => $person->id, 'accepts' => false, 'source' => 'team'], 'quem assinou sem cadastro (saiu)');
         }
 

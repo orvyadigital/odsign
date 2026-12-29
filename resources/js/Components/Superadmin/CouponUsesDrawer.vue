@@ -24,12 +24,13 @@ async function load() {
     failed.value = false;
     try {
         const data = await http<{ used: Use[]; held: Use[] }>(route('superadmin.coupons.redemptions', id));
+        if (props.coupon?.id !== id) return; // outro cupom foi aberto enquanto a resposta vinha
         used.value = data.used;
         held.value = data.held;
     } catch {
-        failed.value = true;
+        if (props.coupon?.id === id) failed.value = true;
     } finally {
-        loading.value = false;
+        if (props.coupon?.id === id || !props.coupon) loading.value = false;
     }
 }
 watch(() => props.coupon?.id, load);

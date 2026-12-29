@@ -94,7 +94,7 @@ dump_banco() { compose exec -T postgres sh -c 'exec pg_dump --format=custom --no
 pasta_zst() { { tar --warning=no-file-changed -c "$@" || [[ $? == 1 ]]; } | zstd -q -T2 -3 -c; }
 imagens_zst() { docker save "$@" | zstd -q -T2 -3 -c; }
 # O código do commit no ar já está no git; aqui vão também o vendor e as telas montadas, que não estão.
-codigo_zst() { { git -c safe.directory="$ROOT" ls-files -z; printf '%s\0' vendor public/build; } | tar --warning=no-file-changed --null --ignore-failed-read -c -T - | zstd -q -T2 -3 -c; }
+codigo_zst() { { git -c safe.directory="$ROOT" ls-files -z && printf '%s\0' vendor public/build; } | tar --warning=no-file-changed --null --ignore-failed-read -c -T - | zstd -q -T2 -3 -c; }
 
 copia_banco() { guardar "banco/odsign-banco-$STAMP.dump" dump_banco; }
 copia_arquivos() {

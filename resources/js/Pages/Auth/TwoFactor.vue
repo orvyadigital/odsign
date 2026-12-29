@@ -22,10 +22,10 @@ const choosing = ref(false);
 const whatsapp = computed(() => props.method === 'whatsapp');
 
 // Reenviar o código pelo WhatsApp depois do intervalo (o servidor também confere).
-const { wait } = useCountdown(() => props.resendIn);
+const { wait, restart } = useCountdown(() => props.resendIn);
 const resending = ref(false);
 function resend() {
-    router.post(route('login.two-factor.whatsapp'), {}, { preserveScroll: true, onStart: () => (resending.value = true), onFinish: () => (resending.value = false) });
+    router.post(route('login.two-factor.whatsapp'), {}, { preserveScroll: true, onStart: () => (resending.value = true), onSuccess: () => restart(), onFinish: () => (resending.value = false) });
 }
 
 function verify() {

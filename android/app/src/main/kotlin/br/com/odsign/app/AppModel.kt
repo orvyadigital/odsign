@@ -246,6 +246,8 @@ class AppModel(
             registerForPushIfAllowed()
         } catch (_: ApiError.Unauthorized) {
             sessionEnded()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             if (stopped(error)) return
             // Sem rede: entra com o que der; as telas mostram o erro e tentam de novo, e a conta também (ensureAccount).
@@ -351,7 +353,10 @@ class AppModel(
     }
 
     suspend fun loadMe() {
+        val session = tokens.read()
         val fresh = api.me()
+        // A pessoa saiu (ou entrou com outra conta) durante a espera: a resposta é da sessão anterior.
+        if (tokens.read() != session) throw CancellationException("A sessão mudou")
         me = fresh
         prefs.set(PERSON_KEY, fresh.user.id)
         summary = fresh.notifications

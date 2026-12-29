@@ -11,7 +11,11 @@ import br.com.odsign.core.models.AiMention
 import br.com.odsign.core.models.AiReading
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
 /**
  * Preencher com IA em Preparar (24/12/2026, docs/integracoes/anthropic.md), como no site: a cada documento adicionado, a pergunta; com o
@@ -89,9 +93,11 @@ class AiFillModel(private val prepare: PrepareModel) {
     private suspend fun read(app: AppModel) {
         var id: Int? = null
         try {
-            val started = app.api.startAiReading(prepare.draft)
-            id = started.id
-            val reading = wait(started, app) ?: return
+            // O pedido vai até o fim mesmo com a pessoa cancelando no meio: sem o número da leitura, os documentos não seriam apagados já.
+            val answer = withContext(NonCancellable) { runCatching { app.api.startAiReading(prepare.draft) } }
+            id = answer.getOrNull()?.id
+            currentCoroutineContext().ensureActive()
+            val reading = wait(answer.getOrThrow(), app) ?: return
             if (reading.isDone) apply(reading, app) else fail(reading.error)
         } catch (cancelled: CancellationException) {
             throw cancelled

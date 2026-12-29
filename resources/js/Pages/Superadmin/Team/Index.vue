@@ -100,11 +100,12 @@ const { results, loading, failed, retry } = useRemoteSearch(search, (q) => http<
 const addList = computed(() => Object.keys(addMods.value).filter((k) => addMods.value[k]));
 /** O que falta para adicionar (a dica do botão desabilitado). */
 const addMissing = computed(() => (addMode.value === 'promote' && !picked.value ? 'Busque e escolha o usuário que entra na equipe.' : !addList.value.length ? 'Escolha o perfil de acesso ou ao menos um módulo.' : null));
+const promoting = ref(false);
 function submitAdd() {
     const o = { preserveScroll: true, onSuccess: () => (addOpen.value = false) };
     if (addMode.value === 'promote') {
         if (!picked.value) return;
-        router.post(route('superadmin.team.store'), { user_id: picked.value.id, modules: addList.value }, o);
+        router.post(route('superadmin.team.store'), { user_id: picked.value.id, modules: addList.value }, { ...o, onStart: () => (promoting.value = true), onFinish: () => (promoting.value = false) });
     } else {
         form.transform((d) => ({ ...d, modules: addList.value })).post(route('superadmin.team.store'), o);
     }
@@ -224,7 +225,7 @@ onMounted(() => {
             <template #footer>
                 <UiButton variant="ghost" @click="addOpen = false">Cancelar</UiButton>
                 <UiTooltip :text="addMissing">
-                    <UiButton variant="primary" class="max-sm:w-full" :disabled="!!addMissing" :loading="form.processing" @click="submitAdd">Adicionar à equipe</UiButton>
+                    <UiButton variant="primary" class="max-sm:w-full" :disabled="!!addMissing" :loading="form.processing || promoting" @click="submitAdd">Adicionar à equipe</UiButton>
                 </UiTooltip>
             </template>
         </UiDrawer>

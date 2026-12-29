@@ -73,5 +73,6 @@ art up
 curl -fsS -o /dev/null --max-time 15 "$SITE" || exit 1
 trap - EXIT INT TERM
 echo "Em manutenção: $(($(date +%s%3N) - start)) ms"
-art queue:restart; rm -rf -- "$keep" "${ROOT:?}/vendor.anterior" "$NEW"
+art queue:restart || echo 'AVISO: as filas não reiniciaram e seguem com o código anterior: rode php artisan queue:restart no contêiner app.' >&2
+rm -rf -- "$keep" "${ROOT:?}/vendor.anterior" "$NEW"
 echo "Publicado: ${COMMIT:0:8}. Confira agora o site, o registro de erros e as conexões externas (CLAUDE.md, Publicação)."

@@ -61,6 +61,8 @@ export class Connection {
         this.waiting.splice(0).forEach((deliver) => deliver());
     }
 
+    private disposed = false;
+
     // ---------------------------------------------------------------- entrar
     async enter(password: string): Promise<Entry> {
         let answer: Message | null;
@@ -110,6 +112,11 @@ export class Connection {
     }
 
     private take(socket: WebSocket, ready: Message): void {
+        // A pessoa saiu da página enquanto a entrada era conferida: a conexão do root não fica aberta.
+        if (this.disposed) {
+            socket.onclose = null;
+            return socket.close();
+        }
         this.socket = socket;
         this.key = ready.key as string;
         this.asked = null;
@@ -269,6 +276,7 @@ export class Connection {
     }
 
     dispose(): void {
+        this.disposed = true;
         this.key = null;
         this.handlers = null;
         clearInterval(this.timer);

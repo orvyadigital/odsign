@@ -41,7 +41,8 @@ final class LinkTarget
             self::refuse('O endereço não pode ter usuário e senha.');
         }
         $host = self::host((string) $parts['host']);
-        if (array_any((array) config('links.redirectors'), fn (string $from) => self::within($host, [strstr($from, '/', true)]) && preg_match('#^/*'.preg_quote(ltrim((string) strstr($from, '/'), '/'), '#').'(?:/|$)#i', rawurldecode($parts['path'] ?? '')))) {
+        $path = self::opened($parts['path'] ?? '');
+        if (array_any((array) config('links.redirectors'), fn (string $from) => self::within($host, [strstr($from, '/', true)]) && preg_match('#^/*'.preg_quote(ltrim((string) strstr($from, '/'), '/'), '#').'(?:/|$)#i', $path))) {
             self::refuse('Este endereço só leva a outro. Use o endereço final da página.');
         }
         $rest = ($parts['path'] ?? '').(isset($parts['query']) ? '?'.$parts['query'] : '').(isset($parts['fragment']) ? '#'.$parts['fragment'] : '');
@@ -53,6 +54,22 @@ final class LinkTarget
         }
 
         return $url;
+    }
+
+    /** O caminho que o navegador pede, com "." e ".." (também %2e) já resolvidos; pedaço vazio conta como pedaço. */
+    protected static function opened(string $path): string
+    {
+        $open = [];
+        foreach (explode('/', substr($path, 1)) as $piece) {
+            $piece = rawurldecode($piece);
+            if ($piece === '..') {
+                array_pop($open);
+            } elseif ($piece !== '.') {
+                $open[] = $piece;
+            }
+        }
+
+        return '/'.implode('/', $open);
     }
 
     /** O domínio em minúsculas e, com acento, na forma que a internet usa (xn--). */

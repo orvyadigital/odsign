@@ -190,7 +190,8 @@ num contêiner da mesma VPS. Envia as **mesmas ações** como mensagens comuns; 
   recebe o texto comum da ação (`PlainTexts`, o mesmo do QR Code, editado num lugar só) no lugar do modelo, como
   mensagem de texto (`type: text`, sem prévia do link). A Meta não cobra a mensagem comum na janela, e o texto é o que o
   Superadmin escreveu. Vale para as ações com texto (`PlainTexts::SUPPORTED`: códigos, convite, lembrete e concluído);
-  a assinatura pelo WhatsApp (PDF, botões e Flow) segue só pelo modelo, com a regra própria do documento assinado.
+  a assinatura pelo WhatsApp (PDF, botões e Flow) segue só pelo modelo, com a regra própria do documento assinado. A conversa vale só para o
+  número da plataforma em que a pessoa escreveu (29/12/2026): trocou o número, a janela de cada pessoa começa de novo.
 - **Onde:** Superadmin › WhatsApp › Mensagens, interruptor **Texto comum com a conversa aberta** (só com a Cloud API em
   uso; `PUT superadmin/whatsapp/texto-comum`, setting `whatsapp.session_text`), ligado na produção em 22/12/2026. Na janela de
   cada ação, abaixo do modelo, o editor do texto (o mesmo do QR Code) e a prévia; na lista, "Conversa aberta: texto

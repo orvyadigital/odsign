@@ -322,6 +322,8 @@ const order = ref<Order | null>(props.order);
 /** Pedido deixado em Pagar de outra forma: até o novo sair, ele ainda pode ser aprovado, e a página mostra. */
 let left: number | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
+/** A pessoa saiu da página: a consulta que ainda estava a caminho não faz mais nada. */
+let closed = false;
 const waitingSince = ref(Date.now());
 const slow = ref(false);
 
@@ -331,6 +333,7 @@ async function poll() {
     if (document.hidden) return schedule();
     try {
         const res = await http<{ order: Order | null }>(route('settings.plan.payment.status', { pedido: id }));
+        if (closed) return;
         // A pessoa trocou de forma ou pagou enquanto a resposta vinha.
         if (id !== (order.value?.id ?? left)) return;
         const gone = !res.order || res.order.state === 'canceled';
@@ -352,6 +355,7 @@ async function poll() {
 function schedule() {
     if (timer) clearTimeout(timer);
     timer = null;
+    if (closed) return;
     const o = order.value;
     if (o ? o.state === 'paid' || o.state === 'canceled' : !left) return;
     timer = setTimeout(poll, o?.method === 'boleto' ? 15000 : o?.state === 'processing' ? 3000 : 5000);
@@ -369,7 +373,10 @@ watch(
     },
     { immediate: true },
 );
-onBeforeUnmount(() => timer && clearTimeout(timer));
+onBeforeUnmount(() => {
+    closed = true;
+    if (timer) clearTimeout(timer);
+});
 
 function otherMethod() {
     if (!order.value) return;

@@ -231,6 +231,8 @@ final class AppModel {
             await registerForPushIfAllowed()
         } catch APIError.unauthorized {
             sessionEnded()
+        } catch is CancellationError {
+            return
         } catch {
             guard !stopped(by: error) else { return }
             // Sem rede: entra com o que der; as telas mostram o erro e tentam de novo, e a conta também (ensureAccount).
@@ -381,7 +383,10 @@ final class AppModel {
     }
 
     func loadMe() async throws {
+        let session = tokens.value
         let fresh = try await api.me()
+        // A pessoa saiu (ou entrou com outra conta) durante a espera: a resposta é da sessão anterior.
+        guard tokens.value == session else { throw CancellationError() }
         me = fresh
         remember(fresh)
         summary = fresh.notifications
@@ -421,6 +426,8 @@ final class AppModel {
                 authOptions = try await api.authOptions(platform: "ios")
                 state = .signedOut
             }
+        } catch is CancellationError {
+            return
         } catch {
             show(error)
         }
@@ -461,7 +468,8 @@ final class AppModel {
     // MARK: - Contadores e push
 
     func refreshSummary() async {
-        guard state == .signedIn, let fresh = try? await api.notificationSummary() else { return }
+        let session = tokens.value
+        guard state == .signedIn, let fresh = try? await api.notificationSummary(), tokens.value == session else { return }
         summary = fresh
         await updateBadge()
     }
@@ -510,10 +518,14 @@ final class AppModel {
         if me == nil {
             Task { await ensureAccount() }
         }
+        let session = tokens.value
         do {
-            home = try await api.home()
+            let fresh = try await api.home()
+            guard tokens.value == session else { return }
+            home = fresh
             homeError = nil
         } catch {
+            guard tokens.value == session else { return }
             homeError = message(for: error)
         }
     }
@@ -524,7 +536,8 @@ final class AppModel {
             folders = []
             return
         }
-        if let fresh = try? await api.folders() {
+        let session = tokens.value
+        if let fresh = try? await api.folders(), tokens.value == session {
             folders = fresh
         }
     }

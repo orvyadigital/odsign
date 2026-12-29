@@ -276,9 +276,14 @@ watch(
     () => [props.front, props.back],
     ([f, b]) => {
         // Fotos tiradas no celular: a página do computador recebe o resultado pela consulta periódica.
-        if (f && !sides.front) sides.front = f;
-        if (b && !sides.back) sides.back = b;
-        if (step.value !== 'handoff') return;
+        const sent: Record<Side, Captured | null> = { front: f, back: b };
+        const fresh = (['front', 'back'] as Side[]).filter((s) => sent[s] && sent[s].captured_at !== sides[s]?.captured_at);
+        for (const s of fresh) {
+            if (sides[s]?.preview) URL.revokeObjectURL(sides[s]!.preview!);
+            sides[s] = sent[s];
+        }
+        // Só uma foto nova encerra o Continuar no celular: a de antes, que a pessoa quer refazer, volta em toda consulta.
+        if (step.value !== 'handoff' || !fresh.length) return;
         if (sides.front && sides.back) step.value = 'done';
         // Só a frente veio do celular: voltando para a câmera deste computador, a vez é do verso.
         else if (sides.front) side.value = 'back';

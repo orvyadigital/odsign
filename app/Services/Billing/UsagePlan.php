@@ -44,7 +44,7 @@ class UsagePlan
             ! $this->billing->offered(UsageBilling::USAGE, $account) || ! self::plan() => 'O Pague pelo uso não está disponível para a sua conta.',
             $account->blocked() => 'A conta não está ativa.',
             UsageBilling::onUsage($account) && ! $account->awaitingPlan() => 'Sua conta já está no Pague pelo uso.',
-            is_array($account->setting(UsageBilling::NEXT)) => 'O Pague pelo uso já está marcado para começar no fim do período pago.',
+            self::scheduled($account) => 'O Pague pelo uso já está marcado para começar no fim do período pago.',
             $account->payments()->where('status', 'overdue')->owed()->exists() => 'Há uma cobrança vencida. Pague antes de mudar de plano.',
             $sub && ($sub->courtesy || $sub->status === 'courtesy') => 'Sua conta tem um plano de cortesia. Para mudar, fale com o suporte.',
             default => null,
@@ -126,6 +126,17 @@ class UsagePlan
     public static function after(?Account $account, Subscription $sub): ?Plan
     {
         return (int) ($account?->setting(UsageBilling::NEXT)['subscription_id'] ?? 0) === (int) $sub->id ? self::plan() : null;
+    }
+
+    /**
+     * O Pague pelo uso está marcado para o fim do plano em vigor. A marca de uma assinatura que já saiu por outro caminho (plano
+     * maior pago, estorno, troca pela equipe) não vale: por ela, o uso nunca começaria.
+     */
+    public static function scheduled(Account $account): bool
+    {
+        $sub = is_array($account->setting(UsageBilling::NEXT)) ? $account->subscription()->first() : null;
+
+        return $sub !== null && self::after($account, $sub) !== null;
     }
 
     /** O cancelamento foi desfeito: o plano continua, e o uso não começa mais. */

@@ -484,8 +484,12 @@ class PlanCancellation
             if (! $sub || ! $sub->canceledButActive() || ! $sub->ends_at || $sub->ends_at->toDateString() >= Dates::today()) {
                 return null;
             }
-            $sub->update(['status' => 'canceled']);
             $account = Account::query()->find($sub->account_id);
+            // Fechada pela equipe: a marca de "aguardando plano" a abriria. O plano termina na noite seguinte à reativação.
+            if ($account?->blocked()) {
+                return null;
+            }
+            $sub->update(['status' => 'canceled']);
             if (! $account || (int) $account->plan_id !== (int) $sub->plan_id) {
                 return [$sub, $account, null, false];
             }

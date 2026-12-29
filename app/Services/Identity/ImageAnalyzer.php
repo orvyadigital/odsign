@@ -91,7 +91,8 @@ final class ImageAnalyzer
      */
     public function luma(GdImage $img, int $width = self::WIDTH): array
     {
-        $h = max(3, (int) round(imagesy($img) * $width / max(1, imagesx($img))));
+        // Imagem muito estreita não cresce sem fim: a altura para em 4 larguras, bem além de qualquer foto de documento.
+        $h = max(3, min(4 * $width, (int) round(imagesy($img) * $width / max(1, imagesx($img)))));
         $small = imagecreatetruecolor($width, $h);
         imagecopyresampled($small, $img, 0, 0, 0, 0, $width, $h, imagesx($img), imagesy($img));
 

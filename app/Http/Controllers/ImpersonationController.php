@@ -83,7 +83,8 @@ class ImpersonationController extends Controller
         $started = self::startedAt($request);
         $session->forget(self::SESSION);
         if (! $id || ! ($admin = User::find($id)) || ! self::allowed($request, $admin, $started)) {
-            Auth::guard('web')->logout();
+            // Só esta sessão: o logout() comum desfaria o "Manter conectado" do cliente, e a saída ficaria no log em nome dele.
+            ActivityLog::withoutRecording(fn () => Auth::guard('web')->logoutCurrentDevice());
             $session->invalidate();
             $session->regenerateToken();
 

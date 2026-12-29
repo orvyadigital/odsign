@@ -66,7 +66,7 @@ class SavedCards
     public function needed(Account $account): ?string
     {
         return match (true) {
-            UsageBilling::onUsage($account) && ! $account->awaitingPlan(), is_array($account->setting(UsageBilling::NEXT)) => 'O Pague pelo uso precisa de um cartão. Para trocar, cadastre outro no lugar.',
+            UsageBilling::onUsage($account) && ! $account->awaitingPlan(), UsagePlan::scheduled($account) => 'O Pague pelo uso precisa de um cartão. Para trocar, cadastre outro no lugar.',
             (bool) ($account->setting(UsageBilling::OVERAGE_MARK)['on'] ?? false) => 'Desligue o excedente antes de remover o cartão.',
             UsageInvoice::where('account_id', $account->id)->where('status', 'open')->exists() => 'Há uma fatura em aberto. Pague antes de remover o cartão.',
             default => null,

@@ -71,9 +71,12 @@ class ConversationWindows
         return $this->enabled() ? WhatsappWindow::where('last_at', '>', now()->subHours(self::HOURS))->count() : 0;
     }
 
-    /** Hash do número no formato do WhatsApp (o celular brasileiro sem o 9, como a Meta devolve o wa_id). */
+    /**
+     * Hash do número no formato do WhatsApp (o celular brasileiro sem o 9, como a Meta devolve o wa_id), com o número da plataforma em uso: a
+     * conversa aberta com um não vale para outro.
+     */
     protected function key(string $phone): string
     {
-        return hash_hmac('sha256', 'whatsapp-window:'.Phone::whatsapp($phone), (string) config('app.key'));
+        return hash_hmac('sha256', 'whatsapp-window:'.config('services.whatsapp.phone_number_id').':'.Phone::whatsapp($phone), (string) config('app.key'));
     }
 }

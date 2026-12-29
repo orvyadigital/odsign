@@ -8,6 +8,7 @@ use App\Models\Envelope;
 use App\Models\Payment;
 use App\Models\User;
 use App\Support\Dates;
+use App\Support\NameSearch;
 use App\Support\Phone;
 use App\Support\SuperadminModules;
 use App\Support\TaxId;
@@ -112,10 +113,10 @@ class SearchController extends Controller
         $digits = (string) preg_replace('/\D+/', '', $s);
         $q ??= Account::query();
 
-        return $q->where(fn ($w) => $w->whereLike('name', $like)->orWhereLike('email', $like)
+        return $q->where(fn ($w) => $w->where(fn ($n) => NameSearch::apply($n, $s))->orWhereLike('email', $like)
             ->when(strlen($doc) >= 3 && $digits !== '', fn ($w) => $w->orWhereLike('document_digits', '%'.$doc.'%'))
-            ->when($people, fn ($w) => $w->orWhereHas('users', fn ($u) => $u->whereLike('email', $like)->orWhereLike('name', $like)
-                ->when(strlen($digits) >= 4, fn ($u) => $u->orWhereLike('phone', '%'.$digits.'%')))));
+            ->when($people, fn ($w) => $w->orWhereHas('users', fn ($u) => $u->where(fn ($p) => $p->whereLike('email', $like)->orWhere(fn ($n) => NameSearch::apply($n, $s))
+                ->when(strlen($digits) >= 4, fn ($p) => $p->orWhereLike('phone', '%'.$digits.'%'))))));
     }
 
     /** Pessoas por nome, e-mail ou celular (só os dígitos, com ao menos 4). */
@@ -125,7 +126,7 @@ class SearchController extends Controller
         $digits = (string) preg_replace('/\D+/', '', $s);
         $q ??= User::query();
 
-        return $q->where(fn ($w) => $w->whereLike('name', $like)->orWhereLike('email', $like)
+        return $q->where(fn ($w) => $w->where(fn ($n) => NameSearch::apply($n, $s))->orWhereLike('email', $like)
             ->when(strlen($digits) >= 4, fn ($w) => $w->orWhereLike('phone', '%'.$digits.'%')));
     }
 

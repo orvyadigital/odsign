@@ -6,6 +6,7 @@ use App\Services\Auth\TwoFactor;
 use App\Support\SuperadminModules;
 use App\Support\Tenant;
 use Closure;
+use Illuminate\Contracts\Session\Session;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
@@ -37,6 +38,15 @@ class EnsureSuperadmin
             || ($idle > 0 && time() - (int) $request->session()->get(self::SEEN, 0) > $idle * 60);
     }
 
+    /** A pessoa entrou há mais horas do que a área aceita? É o que encerra também a CLI, que tem o próprio tempo sem uso. */
+    public static function over(Session $session): bool
+    {
+        $hours = (int) config('auth.superadmin_session.hours', 0);
+        $since = (int) $session->get(self::SINCE, 0);
+
+        return $hours > 0 && $since > 0 && time() - $since > $hours * 3600;
+    }
+
     public function handle(Request $request, Closure $next, string ...$modules): Response
     {
         $user = $request->user();
@@ -55,7 +65,10 @@ class EnsureSuperadmin
 
             return redirect()->route('login')->with('status', $message);
         }
-        $request->session()->put(self::SEEN, time());
+        // A atualização automática do Painel não é uso da área: sem isto, a sessão nunca ficaria parada com ele aberto.
+        if (! $request->routeIs('superadmin.resources')) {
+            $request->session()->put(self::SEEN, time());
+        }
         // Verificação em duas etapas obrigatória, pelo app autenticador ou pelo WhatsApp: sem ela, a área não abre e a pessoa vai ativar em Segurança.
         if (TwoFactor::missing($user)) {
             if ($request->expectsJson() && ! $request->header('X-Inertia')) {

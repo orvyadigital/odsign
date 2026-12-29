@@ -15,6 +15,9 @@ use Illuminate\Support\Facades\RateLimiter;
  */
 class MessageCeiling
 {
+    /** Código gravado na mensagem que o teto segurou, para o aviso a quem enviou não falar em cota do plano. */
+    public const CODE = 'ceiling';
+
     protected const SECONDS = 86400;
 
     /** Conta a mensagem. Devolve o que dizer quando ela não pode sair; null: pode. */

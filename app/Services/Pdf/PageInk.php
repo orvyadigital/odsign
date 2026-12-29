@@ -38,7 +38,31 @@ class PageInk
     /** As páginas já foram desenhadas também sem o texto e sem as imagens (cover)? */
     protected bool $layers = false;
 
-    protected function __construct(protected string $dir, protected string $pdf, protected int $seconds) {}
+    /** Pixels de todas as páginas de um documento, na leitura (cerca de 8 mil páginas A4): acima disso, ele não é desenhado. */
+    protected const MAX_PIXELS = 1_000_000_000;
+
+    /** Hora limite de todos os desenhos deste documento. */
+    protected float $until;
+
+    protected function __construct(protected string $dir, protected string $pdf, int $seconds)
+    {
+        $this->until = microtime(true) + $seconds;
+    }
+
+    /**
+     * As páginas somadas cabem na leitura? Uma página enorme encheria o disco do servidor.
+     *
+     * @param  iterable<array{w: float|int, h: float|int}>|null  $sizes  medidas em pontos
+     */
+    public static function fits(?iterable $sizes): bool
+    {
+        $pixels = 0.0;
+        foreach ($sizes ?? [] as $size) {
+            $pixels += (float) $size['w'] * (float) $size['h'] * (self::DPI / 72) ** 2;
+        }
+
+        return $pixels <= self::MAX_PIXELS;
+    }
 
     /** Caminho do Ghostscript, ou null quando o servidor não tem. */
     public static function ghostscript(): ?string
@@ -46,7 +70,7 @@ class PageInk
         return Hosting::canSpawn() ? Hosting::binary(config('services.ghostscript.binary'), 'gs') : null;
     }
 
-    /** @param  int  $seconds  o que não for desenhado neste tempo fica sem leitura */
+    /** @param  int  $seconds  o que não for desenhado neste tempo, somados os desenhos de cover(), fica sem leitura */
     public static function open(string $pdf, int $seconds = 120): ?self
     {
         $gs = self::ghostscript();
@@ -64,9 +88,12 @@ class PageInk
     /** @param  list<string>  $options */
     protected function draw(string $gs, string $name, array $options = []): void
     {
+        if (($left = $this->until - microtime(true)) < 1) {
+            return;
+        }
         // DOINTERPOLATE: a imagem de um documento digitalizado é reduzida pela média, e um fio fino não some.
         $process = new Process([$gs, '-q', '-dSAFER', '-dBATCH', '-dNOPAUSE', '-dUseCropBox', '-dPrinted=false', '-dDOINTERPOLATE', '-sDEVICE=pgmraw', '-r'.self::DPI,
-            '-dTextAlphaBits=4', '-dGraphicsAlphaBits=4', ...$options, "-sOutputFile={$this->dir}/{$name}", $this->pdf], null, ['TMPDIR' => $this->dir], null, $this->seconds); // o que ele guarda no meio do caminho some com a pasta
+            '-dTextAlphaBits=4', '-dGraphicsAlphaBits=4', ...$options, "-sOutputFile={$this->dir}/{$name}", $this->pdf], null, ['TMPDIR' => $this->dir], null, $left); // o que ele guarda no meio do caminho some com a pasta
         try {
             $process->run();
         } catch (\Throwable) {

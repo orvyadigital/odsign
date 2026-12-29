@@ -382,9 +382,11 @@ struct ResendCodeButton: View {
         timer?.invalidate()
         left = value
         guard value > 0 else { return }
+        // Pela hora em que acaba: com o app fora da tela, o relógio para, e a pessoa volta dele com o código.
+        let end = Date().addingTimeInterval(TimeInterval(value))
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { timer in
             Task { @MainActor in
-                left = max(0, left - 1)
+                left = max(0, Int(end.timeIntervalSinceNow.rounded(.up)))
                 if left == 0 { timer.invalidate() }
             }
         }

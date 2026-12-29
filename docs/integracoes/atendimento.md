@@ -88,6 +88,9 @@ fotos e códigos, que ela troca ou vê no app. O estorno do arrependimento e a e
   comum no app, é nele que as ferramentas agem, e o código de outra conta é recusado. O "acessar como" não tem o chat.
 - **Usuário bloqueado** (27/12/2026): quem um administrador bloqueou não usa nenhuma ferramenta, nem com o login ou o código de antes, nem
   confirma uma prévia pendente; só o `odsign_resumo_da_conta` responde, com quem são os administradores.
+- **Conta suspensa pela equipe** (29/12/2026): só `odsign_resumo_da_conta`, `odsign_cobrancas` e `odsign_segunda_via` respondem; nada muda na
+  conta pelo chat.
+- **Convites de usuário** (29/12/2026): o mesmo teto por conta e por dia do site (`limits.user_invites`), com o mesmo contador.
 - **Prévia e confirmação**: o que mexe em dinheiro, avisa alguém ou não tem volta devolve só a prévia, e `odsign_confirmar`
   executa exatamente os dados que a pessoa viu, em até 30 minutos, na mesma conversa. A confirmação só vale com uma mensagem nova
   da pessoa (`X-Libredesk-Message-UUID`): o assistente não consegue confirmar sozinho, mesmo que alguém peça para ele não perguntar.

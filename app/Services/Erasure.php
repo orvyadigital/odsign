@@ -22,6 +22,7 @@ use App\Models\User;
 use App\Services\Billing\UsageBilling;
 use App\Services\Storage\DocumentStorage;
 use App\Services\Storage\StorageError;
+use App\Support\RowLock;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
@@ -55,7 +56,16 @@ class Erasure
         if (! $envelope->is_template && $envelope->isInProgress()) {
             throw ValidationException::withMessages(['envelope' => 'Anule o envelope antes de excluí-lo.']);
         }
-        DB::transaction(function () use ($envelope) {
+        $gone = DB::transaction(function () use ($envelope) {
+            // A situação de agora: num lote grande, outro pedido pode já ter enviado ou excluído este envelope.
+            $now = RowLock::on(Envelope::withoutGlobalScopes()->whereKey($envelope->id))->first();
+            if (! $now) {
+                return false;
+            }
+            if (! $now->is_template && $now->isInProgress()) {
+                throw ValidationException::withMessages(['envelope' => 'Anule o envelope antes de excluí-lo.']);
+            }
+            $envelope->setRawAttributes($now->getAttributes(), true);
             if (! $envelope->is_template && $envelope->sent_at) {
                 DeletedEnvelopeSend::create(['account_id' => $envelope->account_id, 'sent_at' => $envelope->sent_at]);
             }
@@ -66,8 +76,12 @@ class Erasure
             $envelope->delete();
             $this->assertGone($envelope);
             app(EnvelopeSets::class)->forgetEmpty($set);
+
+            return true;
         });
-        $this->deleteFiles("envelopes/{$envelope->account_id}/{$envelope->id}");
+        if ($gone) {
+            $this->deleteFiles("envelopes/{$envelope->account_id}/{$envelope->id}");
+        }
     }
 
     /**

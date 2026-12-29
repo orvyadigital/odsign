@@ -180,7 +180,7 @@ struct UsageBanner: View {
                     .fixedSize(horizontal: false, vertical: true)
                 LinearMeter(value: usage.used > 0 ? max(0.02, usage.ratio) : 0, color: tone == .accent ? Theme.primary : colors.color, label: "Envelopes usados neste mês")
                 if usage.isFull {
-                    Text("Limite do mês atingido. Fale com o administrador da conta.")
+                    Text("Limite do mês atingido. Os envios voltam no dia 1º.")
                         .font(.caption.weight(.medium))
                         .foregroundStyle(colors.ink)
                 }

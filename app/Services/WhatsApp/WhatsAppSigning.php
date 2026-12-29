@@ -162,10 +162,11 @@ class WhatsAppSigning
 
             return;
         }
-        $ceiling = $this->whatsapp->hasQuota($e->account) ? MessageCeiling::take('whatsapp', (string) $r->phone, $e->account) : 'Limite mensal de mensagens por WhatsApp do plano atingido.';
+        $quota = $this->whatsapp->hasQuota($e->account);
+        $ceiling = $quota ? MessageCeiling::take('whatsapp', (string) $r->phone, $e->account) : 'Limite mensal de mensagens por WhatsApp do plano atingido.';
         if ($ceiling) {
             WhatsappMessage::create(['action' => 'signing_whatsapp', 'to' => (string) $r->phone, 'account_id' => $e->account_id, 'recipient_id' => $r->id, 'envelope_id' => $e->id, 'user_id' => $e->sender_id,
-                'status' => 'skipped', 'error' => $ceiling]);
+                'status' => 'skipped', 'error_code' => $quota ? MessageCeiling::CODE : null, 'error' => $ceiling]);
 
             return;
         }
@@ -184,6 +185,9 @@ class WhatsAppSigning
         }
         $message->update(['whatsapp_signing_id' => $signing->id]);
         $error = $this->whatsapp->deliver($message, $components, $retry);
+        if ($error && ! $error->unconfirmed) {
+            $signing->forgetMedia();
+        }
         // Sem confirmação, o pedido pode ter chegado: o convite com o link seria o segundo.
         $error && ! $error->unconfirmed ? $this->fallback($e, $r, $token, $notice) : $notices->left($message, $notice);
     }
@@ -413,6 +417,8 @@ class WhatsAppSigning
 
             return;
         }
+        // A versão que este pedido confere agora (closed): uma correção que chegue depois, como durante a foto, barra a assinatura.
+        $seen = app(SigningService::class)->version($r);
         if ($problem = $this->closed($e, $r, $signing)) {
             $this->say($e, $r, $problem, $reply['wamid'], $signing);
 
@@ -423,7 +429,7 @@ class WhatsAppSigning
             $reply['kind'] === 'button' && $message->action === 'signing_whatsapp' && $reply['value'] === WhatsAppActions::SIGNING_REPLIES['decline'] => $this->clickedDecline($e, $r, $signing, $reply),
             $reply['kind'] === 'reason' && $message->action === 'signing_whatsapp_reply' && isset(self::DECLINE_REASONS[$reply['value']]) => $this->declined($e, $r, $signing, $reply),
             // Tocou em Assinar mais de uma vez: qualquer uma das confirmações iguais na conversa vale.
-            $reply['kind'] === 'flow' && $message->action === 'signing_whatsapp_flow' && self::opened($signing, $reply) => $this->confirmed($e, $r, $signing, $reply),
+            $reply['kind'] === 'flow' && $message->action === 'signing_whatsapp_flow' && self::opened($signing, $reply) => $this->confirmed($e, $r, $signing, $reply, $seen),
             // Confirmação aberta antes de uma correção: sem resposta, a pessoa acharia que assinou.
             $reply['kind'] === 'flow' => $this->say($e, $r, 'Esta confirmação não vale mais. Para assinar, toque em Assinar na mensagem com o documento.', $reply['wamid'], $signing),
             default => null,
@@ -553,7 +559,7 @@ class WhatsAppSigning
     }
 
     /** Resposta do Flow de confirmação: confere o aceite e o CPF, e conclui como a página (SigningService::finish). */
-    protected function confirmed(Envelope $e, Recipient $r, SigningRecord $signing, array $reply): void
+    protected function confirmed(Envelope $e, Recipient $r, SigningRecord $signing, array $reply, string $seen): void
     {
         $v = (array) $reply['value'];
         $cpf = TaxId::normalize((string) ($v['cpf'] ?? ''));
@@ -589,9 +595,7 @@ class WhatsAppSigning
         }
         $signing->update(['confirmed_at' => $at, 'confirm_wamid' => $reply['wamid']]);
         try {
-            $service = app(SigningService::class);
-            // A versão que este pedido acabou de conferir (closed): uma correção que chegue agora barra a assinatura.
-            $service->finish($r, origin: ['channel' => 'whatsapp', 'user_agent' => 'WhatsApp (Cloud API da Meta) · mensagem '.$reply['wamid']], seen: $service->version($r));
+            app(SigningService::class)->finish($r, origin: ['channel' => 'whatsapp', 'user_agent' => 'WhatsApp (Cloud API da Meta) · mensagem '.$reply['wamid']], seen: $seen);
         } catch (ValidationException $ex) {
             $signing->update(['confirmed_at' => null, 'confirm_wamid' => null]);
             $this->say($e, $r, collect($ex->errors())->flatten()->first() ?: 'Não foi possível concluir a assinatura.', $reply['wamid'], $signing);

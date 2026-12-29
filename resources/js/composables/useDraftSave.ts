@@ -67,6 +67,8 @@ export function useDraftSave<F>(o: {
     let base = first?.version ?? '';
     /** Parado: a tela vai mandar tudo (Enviar, Guardar e fechar, Excluir) ou não pode mais guardar. */
     let held = !first || old;
+    /** Parado só enquanto um arquivo sobe: quem sai da tela no meio ainda guarda o que digitou. */
+    let uploading = false;
     let gone = false;
     let running: Promise<unknown> | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -123,6 +125,7 @@ export function useDraftSave<F>(o: {
         state.value = 'failed';
         if ([403, 404, 409].includes(status)) {
             held = true;
+            uploading = false;
             conflict.value = status === 404 ? 'Este rascunho não está mais aqui' : message;
             write(null);
         } else if (status === 401 || status === 419) {
@@ -131,7 +134,7 @@ export function useDraftSave<F>(o: {
     }
     /** O que falta guardar fica na aba, para a tela que abrir de novo, e o servidor recebe o pedido antes de a tela sair. */
     function leave() {
-        if (held || (print(o.body(true)) === stored.value && !running)) return;
+        if ((held && !uploading) || (print(o.body(true)) === stored.value && !running)) return;
         write({ envelope: o.envelope, user: o.user, tab, seq: seq + 1, base, form: o.form() });
         last = save(true);
     }
@@ -178,14 +181,16 @@ export function useDraftSave<F>(o: {
         conflict,
         fresh,
         /** Espera o pedido a caminho e para: a tela vai mandar tudo. O que identifica a aba vai junto. */
-        async hold(): Promise<Record<string, unknown>> {
+        async hold(upload = false): Promise<Record<string, unknown>> {
             if (!first) return {};
+            uploading = upload && !held;
             held = true;
             clearTimeout(timer);
             await running;
             return conflict.value ? {} : { tab, seq: ++seq, base };
         },
         release() {
+            uploading = false;
             if (!first || conflict.value) return;
             held = false;
             schedule();

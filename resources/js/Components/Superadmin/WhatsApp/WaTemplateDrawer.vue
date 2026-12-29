@@ -71,18 +71,17 @@ watch(open, (v) => {
     form.clearErrors();
 });
 
-// Trocar a categoria num modelo novo: o texto sugerido do botão acompanha.
-watch(
-    () => form.category,
-    (c) => {
-        if (props.mode === 'edit' || !open.value) return;
-        if (c === 'AUTHENTICATION' && form.button_text === SIGN_BUTTON) form.button_text = CODE_BUTTON;
-        if (c === 'UTILITY' && ['', CODE_BUTTON].includes(form.button_text)) form.button_text = SIGN_BUTTON;
-        if (c === 'MARKETING' && [SIGN_BUTTON, CODE_BUTTON].includes(form.button_text)) form.button_text = '';
-        if (c === 'MARKETING' && form.footer === FOOTER) form.footer = MARKETING_FOOTER;
-        if (c === 'UTILITY' && form.footer === MARKETING_FOOTER) form.footer = FOOTER;
-    },
-);
+/** A pessoa trocou a categoria num modelo novo: o texto sugerido do botão acompanha. */
+function setCategory(c: WaCategory) {
+    if (c === form.category) return;
+    form.category = c;
+    if (props.mode === 'edit') return;
+    if (c === 'AUTHENTICATION' && form.button_text === SIGN_BUTTON) form.button_text = CODE_BUTTON;
+    if (c === 'UTILITY' && ['', CODE_BUTTON].includes(form.button_text)) form.button_text = SIGN_BUTTON;
+    if (c === 'MARKETING' && [SIGN_BUTTON, CODE_BUTTON].includes(form.button_text)) form.button_text = '';
+    if (c === 'MARKETING' && form.footer === FOOTER) form.footer = MARKETING_FOOTER;
+    if (c === 'UTILITY' && form.footer === MARKETING_FOOTER) form.footer = FOOTER;
+}
 
 const editing = computed(() => props.mode === 'edit');
 /** Erro devolvido pela Meta (fora dos campos do formulário). */
@@ -171,7 +170,7 @@ function categoryKey(e: KeyboardEvent, i: number) {
     e.preventDefault();
     const j = (next + n) % n;
     const group = (e.currentTarget as HTMLElement | null)?.parentElement;
-    form.category = categories[j].value;
+    setCategory(categories[j].value);
     nextTick(() => (group?.children[j] as HTMLElement | undefined)?.focus());
 }
 </script>
@@ -195,7 +194,7 @@ function categoryKey(e: KeyboardEvent, i: number) {
                         :tabindex="form.category === c.value ? 0 : -1"
                         :disabled="editing"
                         class="ods-choice-card"
-                        @click="form.category = c.value"
+                        @click="setCategory(c.value)"
                         @keydown="categoryKey($event, i)"
                     >
                         <span class="ods-choice-card-icon" aria-hidden="true"><component :is="c.icon" :size="24" /></span>

@@ -16,6 +16,7 @@ use App\Support\Tenant;
 use App\Support\Trail;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -98,7 +99,13 @@ class VerifyController extends Controller
                 }
             }
             if ($match !== 'contract' && str_contains($bytes, '/ByteRange')) {
-                $v = app(PadesVerifier::class)->verify($bytes);
+                try {
+                    $v = app(PadesVerifier::class)->verify($bytes);
+                } catch (\Throwable $x) {
+                    // Assinatura malformada num arquivo qualquer enviado aqui: a página diz que ela não pôde ser lida, sem cair.
+                    Log::info('Selo de um arquivo enviado à verificação não pôde ser lido', ['reason' => $x->getMessage()]);
+                    $v = ['valid' => false, 'integrity' => false, 'covers_whole_file' => false, 'chain' => false, 'development' => false, 'signed_at' => null, 'errors' => ['Conteúdo da assinatura ilegível.'], 'signer' => null];
+                }
                 $live['seal'] = [
                     'ok' => $v['valid'], 'integrity' => $v['integrity'], 'covers_whole_file' => $v['covers_whole_file'], 'chain' => $v['chain'],
                     'development' => $v['development'], 'signed_at' => $v['signed_at'], 'errors' => $v['errors'],

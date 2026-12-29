@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\OauthClient;
 use App\Models\WebhookDelivery;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 
 /**
  * Aplicativos OAuth em Superadmin › Integrações (permissão de Integrações): a lista, com as conexões ativas e a
@@ -38,9 +39,10 @@ class OAuthClientController extends Controller
             })->all();
     }
 
-    public function toggle(OauthClient $oauthClient): RedirectResponse
+    public function toggle(Request $request, OauthClient $oauthClient): RedirectResponse
     {
-        $oauthClient->update(['active' => ! $oauthClient->active]);
+        // O estado que a tela pediu: numa página aberta há tempo, o botão nunca faz o contrário do que diz.
+        $oauthClient->update(['active' => $request->boolean('active', ! $oauthClient->active)]);
 
         return back()->with('success', $oauthClient->active
             ? "Aplicativo {$oauthClient->name} ativado."

@@ -515,6 +515,8 @@ public final class APIClient: Sendable {
         var components = URLComponents(url: baseURL.appendingPathComponent("api/app/\(path)"), resolvingAgainstBaseURL: false) ?? URLComponents()
         if !query.isEmpty {
             components.queryItems = query
+            // O servidor lê o + do endereço como espaço: a pesquisa por ana+teste@… não acharia ninguém.
+            components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         }
         var request = URLRequest(url: components.url ?? baseURL)
         request.httpMethod = method

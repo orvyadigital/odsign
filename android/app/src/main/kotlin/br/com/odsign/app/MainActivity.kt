@@ -55,7 +55,9 @@ class MainActivity : FragmentActivity() {
                 if (app.pushPermissionRequest > 0) askNotificationPermission()
             }
         }
-        if (savedInstanceState == null) handle(intent)
+        // Reaberto pelos apps recentes, o Android repete o link ou o arquivo que já foi tratado.
+        val fromRecents = ((intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+        if (savedInstanceState == null && !fromRecents) handle(intent)
     }
 
     override fun onNewIntent(intent: Intent) {

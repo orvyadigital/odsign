@@ -388,15 +388,17 @@ class SigningService
             throw ValidationException::withMessages(['signature' => 'Desenhe sua assinatura no quadro com o dedo, o mouse ou uma caneta.']);
         }
         $base = "envelopes/{$r->envelope->account_id}/{$r->envelope_id}/signatures/{$r->id}-".Str::random(8);
+        // As duas imagens são conferidas antes de guardar a primeira: a recusa de uma não deixa a outra sem dono.
         $sig = $this->decodePng($signaturePng);
-        $this->storage->put("{$base}-signature.png", $sig);
-        $initialsPath = null;
-        if ($initialsPng) {
-            $this->storage->put("{$base}-initials.png", $this->decodePng($initialsPng));
-            $initialsPath = "{$base}-initials.png";
-        }
+        $drawnInitials = $initialsPng ? $this->decodePng($initialsPng) : null;
+        $initialsPath = $drawnInitials === null ? null : "{$base}-initials.png";
         try {
-            $this->whileSigning($r, function () use ($r, $fullName, $type, $base, $initialsPath, $sig) {
+            $this->storage->put("{$base}-signature.png", $sig);
+            if ($initialsPath) {
+                $this->storage->put($initialsPath, $drawnInitials);
+            }
+            $old = $this->whileSigning($r, function () use ($r, $fullName, $type, $base, $initialsPath, $sig) {
+                $old = array_filter([$r->signature_path, $r->initials_path]);
                 $r->update([
                     'name' => $r->name ?: $fullName,
                     'signature_type' => in_array($type, ['style', 'draw', 'upload'], true) ? $type : 'draw',
@@ -405,13 +407,19 @@ class SigningService
                     'signature_hash' => strtoupper(substr(hash('sha256', $r->id.'|'.$sig.'|'.now()->timestamp), 0, 12)),
                 ]);
                 $r->fields()->whereIn('type', ['signature', 'initials'])->update(['value' => 'signed', 'filled_at' => now()]);
+
+                return $old;
             });
         } catch (\Throwable $ex) {
             foreach (array_filter(["{$base}-signature.png", $initialsPath]) as $path) {
-                $this->storage->delete($path);
+                rescue(fn () => $this->storage->delete($path));
             }
 
             throw $ex;
+        }
+        // O desenho anterior, trocado por este.
+        foreach ($old as $path) {
+            rescue(fn () => $this->storage->delete($path));
         }
     }
 
@@ -475,8 +483,8 @@ class SigningService
         if ($rubricate && ! $initials) {
             throw ValidationException::withMessages(['initials' => 'Confirme a rubrica das páginas para assinar.']);
         }
-        // Com forma de autenticação, o servidor também exige o aceite: a caixa da página não é a única barreira.
-        if (($rubricate || $r->authMethods()) && ! $r->consent_at) {
+        // O servidor também exige o aceite de quem assina: a caixa da página não é a única barreira.
+        if (($rubricate || $r->signs() || $r->authMethods()) && ! $r->consent_at) {
             throw ValidationException::withMessages(['consent' => 'Aceite o termo de uso de assinatura eletrônica antes de assinar.']);
         }
         $this->authenticate($r, $code, $origin, $confirmed);
@@ -490,13 +498,13 @@ class SigningService
             if (in_array(Recipient::whereKey($r->id)->value('status'), ['signed', 'completed'], true)) {
                 return false;
             }
-            if ($this->state($r) !== 'sign') {
+            // De novo com o envelope travado, relendo a pessoa: uma correção inteira cabe entre a conferência acima e esta linha, e ela
+            // pode ter mudado de ordem ou saído.
+            $current = Recipient::find($r->id);
+            if (! $current || $this->state($current) !== 'sign') {
                 throw ValidationException::withMessages(['envelope' => 'Este documento não está mais disponível para assinatura. Abra o link de novo para ver a situação dele.']);
             }
-            // De novo com o envelope travado: uma correção inteira cabe entre a conferência acima e esta linha.
-            if ($current = Recipient::find($r->id)) {
-                $this->assertShown($current, $seen);
-            }
+            $this->assertShown($current, $seen);
             // Uma leitura só do relógio: se o segundo virasse entre a rubrica e a assinatura, a trilha daria à rubrica uma hora à parte.
             $now = now();
             if ($rubricate) {
@@ -605,7 +613,7 @@ class SigningService
             }
         }
         // De todos: o que voltou de uma correção perdeu o aceite que tinha.
-        if ($lead->authMethods() && $signing->contains(fn (Recipient $r) => ! $r->consent_at)) {
+        if (($lead->signs() || $lead->authMethods()) && $signing->contains(fn (Recipient $r) => ! $r->consent_at)) {
             throw ValidationException::withMessages(['consent' => 'Aceite o termo de uso de assinatura eletrônica antes de assinar.']);
         }
         $others = $signing->slice(1)->values();
@@ -831,10 +839,11 @@ class SigningService
                 }
                 $codes = $this->tokenCodes($r);
                 $via = $codes->sentVia('signing', $r);
+                $asked = (bool) $codes->pending('signing', $r);
                 try {
                     $codes->verify('signing', $r, $digits);
                 } catch (RuntimeException $ex) {
-                    $this->audit->log($r->envelope, "{$via}_code_failed", "Código de assinatura incorreto ou expirado informado por {$r->name}", $r);
+                    $asked && $this->audit->log($r->envelope, "{$via}_code_failed", "Código de assinatura incorreto ou expirado informado por {$r->name}", $r);
 
                     throw ValidationException::withMessages(['code' => $ex->getMessage()]);
                 }

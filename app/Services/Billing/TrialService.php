@@ -203,8 +203,12 @@ class TrialService
             if (! $sub || $sub->status !== 'trial') {
                 return null;
             }
-            $sub->update(['status' => 'canceled']);
             $account = Account::query()->find($sub->account_id);
+            // Fechada pela equipe: a marca de "aguardando plano" a abriria. O teste termina na noite seguinte à reativação.
+            if ($account?->blocked()) {
+                return null;
+            }
+            $sub->update(['status' => 'canceled']);
             if (! $account || (int) $account->plan_id !== (int) $sub->plan_id) {
                 return [$sub, $account, null, false];
             }

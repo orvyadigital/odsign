@@ -386,7 +386,7 @@ class SmsService
                 return SmsMessage::create($this->base($action, $to, $context) + ['status' => 'skipped', 'error' => 'Limite mensal de SMS do plano atingido.']);
             }
             if ($ceiling = MessageCeiling::take('sms', $to, $account)) {
-                return SmsMessage::create($this->base($action, $to, $context) + ['status' => 'skipped', 'error' => $ceiling]);
+                return SmsMessage::create($this->base($action, $to, $context) + ['status' => 'skipped', 'provider_status' => MessageCeiling::CODE, 'error' => $ceiling]);
             }
             [$message, $text] = $this->prepare($action, $to, $values, $context, (bool) $def['quota']);
             SendSmsMessage::dispatch($message->id, $text, $notice);

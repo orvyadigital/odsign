@@ -169,6 +169,11 @@ fun TemplatePage(app: AppModel, id: String) {
     val c = Ods.colors
     val channels = Channel.entries.filter { app.me?.capabilities?.isAvailable(it) ?: (it == Channel.EMAIL) }
     fun blank() = RoleInput(channel = app.me?.capabilities?.defaultChannel ?: Channel.EMAIL)
+    // A forma de envio guardada no modelo pode não valer mais: sem a troca, ela ficaria escolhida sem aparecer.
+    fun available(channel: Channel): Channel {
+        val capabilities = app.me?.capabilities ?: return channel
+        return if (capabilities.isAvailable(channel)) channel else capabilities.defaultChannel
+    }
     LaunchedEffect(id, attempt) {
         error = null
         try {
@@ -176,7 +181,7 @@ fun TemplatePage(app: AppModel, id: String) {
             template = detail
             roles.clear()
             roles += detail.recipients.map { r ->
-                RoleInput(r, r.name.orEmpty(), r.email.orEmpty(), PhoneNumber.editable(r.phone), Channel.from(r.channel) ?: Channel.EMAIL)
+                RoleInput(r, r.name.orEmpty(), r.email.orEmpty(), PhoneNumber.editable(r.phone), available(Channel.from(r.channel) ?: Channel.EMAIL))
             }.ifEmpty { listOf(blank()) }
         } catch (failure: Exception) {
             error = app.message(failure)

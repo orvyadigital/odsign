@@ -242,6 +242,10 @@ class SupportTools
         if ($user->status !== 'active' && $name !== 'odsign_resumo_da_conta') {
             throw new SupportToolDenied('O acesso desta pessoa está bloqueado por um administrador da conta, e só ele o libera, em Configurações, na lista de usuários. Consulte odsign_resumo_da_conta para dizer quem são os administradores.');
         }
+        // Conta suspensa pela equipe fica fechada também aqui: só dá para ver a situação e as cobranças.
+        if ($user->account?->blocked() && ! in_array($name, ['odsign_resumo_da_conta', 'odsign_cobrancas', 'odsign_segunda_via'], true)) {
+            throw new SupportToolDenied('A conta está suspensa pela equipe do ODSign, e nada muda nela pelo chat. Consulte odsign_resumo_da_conta e ofereça passar para a equipe.');
+        }
         if (in_array($name, self::ENVELOPE_TOOLS, true)) {
             if (! SupportAtende::envelopesAllowed()) {
                 throw new SupportToolDenied('A consulta de envelopes pelo chat ainda não está disponível. Oriente a pessoa a ver o envelope no app ('.route('envelopes.index').') ou passe para a equipe.');

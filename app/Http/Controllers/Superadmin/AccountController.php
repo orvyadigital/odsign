@@ -30,6 +30,7 @@ use App\Support\Phone;
 use App\Support\ShortLink;
 use App\Support\SignupOrigin;
 use App\Support\TaxId;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
@@ -215,6 +216,18 @@ class AccountController extends Controller
             'days' => ['required', 'integer', 'min:1', 'max:90'],
             'reason' => ['required', 'string', 'max:200'],
         ], [], ['days' => 'dias', 'reason' => 'motivo']);
+
+        return DB::transaction(function () use ($account, $data) {
+            // Um pagamento ou a rotina do fim do teste pode estar mudando a mesma conta agora: o que vale é o que está gravado.
+            Account::lockForBilling($account->id);
+
+            return $this->extended($account->refresh(), $data);
+        });
+    }
+
+    /** @param  array{type: string, days: int|string, reason: string}  $data */
+    protected function extended(Account $account, array $data): RedirectResponse
+    {
         $today = Carbon::parse(Dates::today());
         $from = fn (?Carbon $end) => ($end && $end->toDateString() >= $today->toDateString() ? $end->copy() : $today->copy()->subDay())->addDays((int) $data['days'])->toDateString();
 
@@ -287,7 +300,7 @@ class AccountController extends Controller
             $data['document'] = filled($data['document'] ?? null) ? TaxId::format($data['document']) : null;
             $account = Account::create(collect($data)->only(['name', 'document', 'email', 'plan_id', 'custom_limits'])->all() + ['status' => 'active']);
             if (! empty($data['admin_email'])) {
-                User::create(['account_id' => $account->id, 'name' => $data['admin_name'] ?: $data['admin_email'], 'email' => $data['admin_email'], 'phone' => Phone::normalize($data['admin_phone'] ?? null), 'password' => $data['admin_password'], 'role' => 'admin', 'status' => 'active', 'email_verified_at' => now()]);
+                User::create(['account_id' => $account->id, 'name' => $data['admin_name'] ?: $data['admin_email'], 'email' => $data['admin_email'], 'phone' => Phone::normalize($data['admin_phone'] ?? null), 'password' => $data['admin_password'], 'role' => 'admin', 'status' => 'active']);
             }
         });
 

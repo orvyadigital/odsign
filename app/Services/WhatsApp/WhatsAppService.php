@@ -444,7 +444,7 @@ class WhatsAppService
                 return WhatsappMessage::create($this->base($action, $to, $context) + ['provider' => $qr ? 'qr' : 'cloud', 'status' => 'skipped', 'error' => 'Limite mensal de mensagens por WhatsApp do plano atingido.']);
             }
             if ($ceiling = MessageCeiling::take('whatsapp', $to, $account)) {
-                return WhatsappMessage::create($this->base($action, $to, $context) + ['provider' => $qr ? 'qr' : 'cloud', 'status' => 'skipped', 'error' => $ceiling]);
+                return WhatsappMessage::create($this->base($action, $to, $context) + ['provider' => $qr ? 'qr' : 'cloud', 'status' => 'skipped', 'error_code' => MessageCeiling::CODE, 'error' => $ceiling]);
             }
             // QR Code: a mensagem comum no próximo horário livre (intervalo aleatório entre avisos, QrSender::nextSlot).
             if ($qr) {
@@ -608,7 +608,7 @@ class WhatsAppService
                 'whatsapp_template_id' => $t->id,
                 'mapping' => TemplateSchema::autoMapping($t, $def['variables']),
                 'active' => true,
-                'options' => $a->options ?? ($key === 'phone_verification' ? ['required' => true] : null),
+                'options' => $a->options,
             ])->save();
             $out['linked'][$key] = $t->name;
         }
@@ -1221,7 +1221,7 @@ class WhatsAppService
             // Cada parte sozinha: o webhook responde 200 de qualquer jeito e a Meta não reenvia, então a falha de uma não pode
             // levar o toque em Assinar nem o Não quero receber.
             foreach ([
-                'conversa aberta' => fn () => $current ? $this->windows($value['messages']) : null,
+                'conversa aberta' => fn () => $current && $this->ownNumber($value) ? $this->windows($value['messages']) : null,
                 'novidades' => fn () => app(WhatsAppMarketing::class)->incoming($value['messages']),
                 'assinatura' => fn () => app(WhatsAppSigning::class)->incoming($value),
             ] as $part => $handle) {
@@ -1232,6 +1232,14 @@ class WhatsAppService
                 }
             }
         }
+    }
+
+    /** A mensagem chegou ao número em uso: a conta pode ter outros, e a conversa aberta com um não vale para outro. */
+    protected function ownNumber(array $value): bool
+    {
+        $id = $value['metadata']['phone_number_id'] ?? null;
+
+        return ! is_scalar($id) || (string) $id === (string) ($this->credentials()['phone_number_id'] ?? '');
     }
 
     /**
@@ -1307,6 +1315,10 @@ class WhatsAppService
                 }
                 if ($message->action === WhatsAppMarketing::ACTION && isset($data['failed_at'])) {
                     app(WhatsAppMarketing::class)->failed($message);
+                }
+                // Mídia que a Meta não conseguiu usar: sem isto, cada Reenviar repetiria a mesma.
+                if ($message->action === 'signing_whatsapp' && isset($data['failed_at']) && in_array($data['error_code'] ?? null, ['131052', '131053'], true)) {
+                    $message->signing?->forgetMedia();
                 }
                 // Assinatura pelo WhatsApp: "lida" entra na trilha (Documento visualizado no WhatsApp), sem valer para assinar.
                 if ($message->action === 'signing_whatsapp' && isset($data['read_at'])) {

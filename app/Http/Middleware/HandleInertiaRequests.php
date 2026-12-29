@@ -18,6 +18,7 @@ use App\Support\Branding;
 use App\Support\PlanLocks;
 use App\Support\SiteLinks;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -69,10 +70,11 @@ class HandleInertiaRequests extends Middleware
             // Ajuda, fora do Superadmin: a central e o chat do atendimento no Libredesk (o chat também fora do "acessar como",
             // que não pode falar pela pessoa) ou, com a central desligada, o Fale conosco do site.
             'help' => fn () => $user && ! $request->routeIs('superadmin.*') ? ['url' => HelpCenter::url(), 'contact' => HelpCenter::url() ? null : SiteLinks::contact(), 'chat' => $impersonatorId ? null : SupportChat::for($user)] : null,
-            'flash' => [
-                'success' => fn () => $request->session()->get('success'),
-                'error' => fn () => $request->session()->get('error'),
-            ],
+            // Sempre, também na recarga parcial: sem isso, a tela guardava o aviso anterior e o mostrava de novo a cada recarga.
+            'flash' => Inertia::always(fn () => [
+                'success' => $request->session()->get('success'),
+                'error' => $request->session()->get('error'),
+            ]),
         ];
     }
 

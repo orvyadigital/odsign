@@ -147,6 +147,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectUsersTo(fn () => route('home'));
     })
     ->withSchedule(function (Schedule $schedule): void {
+        // withoutOverlapping com validade, em minutos: a rotina interrompida no meio (o contêiner reiniciado) deixa a trava para trás, e
+        // a de fábrica, de 24 horas, seguraria a cobrança e os avisos por um dia.
         // Sinal de vida do agendador (Superadmin › Painel e scripts/security-monitor.sh).
         $schedule->call(fn () => Cache::forever(SystemInfo::SCHEDULER_SEEN, now()->getTimestamp()))->everyMinute()->name('system:scheduler');
         // O que só cresce e não serve mais: cache vencido, falhas antigas da fila, links de senha vencidos e temporários.
@@ -154,22 +156,22 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('envelopes:process-schedules')->hourly();
         $schedule->command('billing:suspend-overdue')->dailyAt('03:00');
         // Plano menor marcado pela conta: começa à meia-noite de Brasília do dia do vencimento.
-        $schedule->command('billing:plan-changes')->dailyAt('03:00')->withoutOverlapping();
+        $schedule->command('billing:plan-changes')->dailyAt('03:00')->withoutOverlapping(180);
         // Pague pelo uso e excedente: o mês fecha às 0h05 de Brasília do dia 1º (todo dia, para o que tiver ficado); a cobrança sai às
         // 9h, e a rotina também confere as que ficaram sem resposta e faz as novas tentativas.
-        $schedule->command('billing:usage-close')->dailyAt('03:05')->withoutOverlapping();
-        $schedule->command('billing:usage-charge')->everyTenMinutes()->withoutOverlapping();
+        $schedule->command('billing:usage-close')->dailyAt('03:05')->withoutOverlapping(180);
+        $schedule->command('billing:usage-charge')->everyTenMinutes()->withoutOverlapping(60);
         // Links curtos: o mês de cada final personalizado do Pague pelo uso, logo depois da virada, e a conferência dos destinos no Google.
-        $schedule->command('links:renew')->dailyAt('03:10')->withoutOverlapping();
-        $schedule->command('links:check')->hourlyAt(40)->withoutOverlapping();
+        $schedule->command('links:renew')->dailyAt('03:10')->withoutOverlapping(180);
+        $schedule->command('links:check')->hourlyAt(40)->withoutOverlapping(60);
         // Pedidos de plano sem resposta do Asaas ou não pagos (7 dias depois do vencimento, saem aqui e lá).
-        $schedule->command('billing:pending-orders')->hourlyAt(25)->withoutOverlapping();
+        $schedule->command('billing:pending-orders')->hourlyAt(25)->withoutOverlapping(60);
         // Situação dos modelos e números do WhatsApp também sem webhook (o webhook atualiza na hora).
         $schedule->command('whatsapp:sync')->hourly();
         // WhatsApp por QR Code: situação da sessão e limites do número também sem o webhook.
-        $schedule->command('whatsapp:qr-check')->everyFiveMinutes()->withoutOverlapping();
+        $schedule->command('whatsapp:qr-check')->everyFiveMinutes()->withoutOverlapping(60);
         // Marketing pelo WhatsApp: o próximo lote das campanhas e automações, só com ele ligado e das 8h às 20h de Brasília.
-        $schedule->command('whatsapp:marketing')->everyMinute()->withoutOverlapping();
+        $schedule->command('whatsapp:marketing')->everyMinute()->withoutOverlapping(60);
         // Conversa aberta na Cloud API: o número (em hash) e a hora da última mensagem somem 24 h depois.
         $schedule->command('model:prune', ['--model' => [WhatsappWindow::class]])->hourly();
         // Lembretes de cobrança por SMS às 09:00 de Brasília (12:00 UTC); de hora em hora, saldo dos provedores de SMS
@@ -178,8 +180,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // Teste grátis, dias grátis do plano gratuito e planos cancelados pelo cliente: terminam à meia-noite de Brasília
         // (03:00 UTC), no fim do último dia; às 9h saem os avisos, o de encerramento e o de 3 dias antes.
         foreach (['billing:trials', 'billing:free-plans', 'billing:canceled-plans'] as $command) {
-            $schedule->command($command, ['--end-only'])->dailyAt('03:00')->withoutOverlapping();
-            $schedule->command($command)->dailyAt('12:00')->withoutOverlapping();
+            $schedule->command($command, ['--end-only'])->dailyAt('03:00')->withoutOverlapping(180);
+            $schedule->command($command)->dailyAt('12:00')->withoutOverlapping(180);
         }
         $schedule->command('sms:sync')->hourly();
         $schedule->command('signup:prune')->dailyAt('04:00');
@@ -194,12 +196,12 @@ return Application::configure(basePath: dirname(__DIR__))
             EmailCode::class, SmsCode::class, WhatsappCode::class, WebhookDelivery::class, SmsMessage::class, WhatsappMessage::class, ActivityLog::class, ErasedPayment::class, ErasedDocument::class, FreeLinkUse::class, WhatsappSubscriber::class,
         ]])->dailyAt('04:10');
         // Fotos do documento pessoal e selfies de quem não assinou, 30 dias depois do fim do envelope, em lotes por noite.
-        $schedule->command('identity:prune')->dailyAt('04:20')->withoutOverlapping();
+        $schedule->command('identity:prune')->dailyAt('04:20')->withoutOverlapping(180);
         // Sino: convites pelo celular que não chegaram e certificado do selo vencendo; de madrugada, a limpeza (90 dias).
-        $schedule->command('notifications:sweep')->everyFiveMinutes()->withoutOverlapping();
+        $schedule->command('notifications:sweep')->everyFiveMinutes()->withoutOverlapping(60);
         $schedule->command('notifications:prune')->dailyAt('04:30');
         // Provas pendentes (carimbo do tempo e selo) sem tentativa recente voltam para a fila.
-        $schedule->command('proofs:sweep')->everyTenMinutes()->withoutOverlapping();
+        $schedule->command('proofs:sweep')->everyTenMinutes()->withoutOverlapping(60);
 
         // Hospedagem compartilhada (HOSTING=shared, docs/hostinger.md): sem workers permanentes nem agentes do systemd,
         // o cron da hospedagem chama este agendador a cada minuto e ele roda as filas (cada execução por até

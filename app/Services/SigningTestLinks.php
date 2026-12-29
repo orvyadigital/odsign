@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Identity\IdDocumentService;
 use App\Services\Pdf\PdfFont;
 use App\Services\Storage\DocumentStorage;
+use App\Support\RowLock;
 use App\Support\Tenant;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -72,7 +73,7 @@ class SigningTestLinks
     {
         abort_unless((bool) $r->envelope?->test_link, 404);
         $e = DB::transaction(function () use ($r) {
-            $e = Envelope::withoutGlobalScopes()->whereKey($r->envelope_id)->lockForUpdate()->firstOrFail();
+            $e = RowLock::on(Envelope::withoutGlobalScopes()->whereKey($r->envelope_id))->firstOrFail();
             // A conclusão roda logo depois da resposta e lê as fotos: recomeçar no meio a deixaria sem elas.
             if ($e->isInProgress() && $r->fresh()->isDone()) {
                 throw ValidationException::withMessages(['restart' => 'O documento assinado está sendo gerado. Tente de novo em instantes.']);

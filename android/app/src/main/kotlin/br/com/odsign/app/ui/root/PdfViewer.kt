@@ -57,6 +57,7 @@ import br.com.odsign.app.ui.shell.FocusBar
 import br.com.odsign.app.ui.theme.Ods
 import br.com.odsign.core.domain.PagePreview
 import br.com.odsign.core.domain.Tone
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -74,7 +75,15 @@ interface DocumentPages {
 
 /** O PdfRenderer abre uma página por vez: um desenho espera o outro. */
 class PdfPagesFile(file: File) : DocumentPages {
-    private val renderer = PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY))
+    private val renderer = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).let { descriptor ->
+        try {
+            PdfRenderer(descriptor)
+        } catch (error: Exception) {
+            // O PdfRenderer só fecha o arquivo que conseguiu abrir.
+            descriptor.close()
+            throw error
+        }
+    }
     private var closed = false
     override val count = renderer.pageCount
 
@@ -122,7 +131,14 @@ fun PdfViewer(document: PreviewDocument, onClose: () -> Unit, open: (File) -> Do
     }
 
     LaunchedEffect(document.file) {
-        val opened = withContext(Dispatchers.IO) { runCatching { open(document.file) }.getOrNull() }
+        var opened: DocumentPages? = null
+        try {
+            withContext(Dispatchers.IO) { opened = runCatching { open(document.file) }.getOrNull() }
+        } catch (cancelled: CancellationException) {
+            // A prévia fechou enquanto o arquivo abria.
+            opened?.close()
+            throw cancelled
+        }
         if (opened == null) failed = true else pages = opened
     }
     DisposableEffect(document.file) {

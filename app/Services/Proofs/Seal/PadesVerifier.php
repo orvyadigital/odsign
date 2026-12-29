@@ -15,6 +15,9 @@ class PadesVerifier
     /** Certificados do CMS considerados para montar a cadeia (folha à parte). */
     public const MAX_POOL = 16;
 
+    /** Tamanho máximo do CMS no arquivo, em hexadecimal (1 MB). */
+    protected const MAX_CMS = 2 * 1024 * 1024;
+
     /** Bytes gravados por vez ao conferir a integridade. */
     protected const CHUNK = 4 * 1024 * 1024;
 
@@ -57,7 +60,8 @@ class PadesVerifier
             : null;
 
         $cmsHex = substr($pdf, $b1 + 1, $b2 - $b1 - 2);
-        $cmsBin = ctype_xdigit($cmsHex) ? (string) hex2bin($cmsHex) : '';
+        // Uma assinatura de verdade tem dezenas de KB: a maior que 1 MB não é lida.
+        $cmsBin = strlen($cmsHex) <= self::MAX_CMS && ctype_xdigit($cmsHex) ? (string) hex2bin($cmsHex) : '';
         try {
             $cms = Der::read($cmsBin)['raw'];
         } catch (\Throwable) {
