@@ -60,7 +60,7 @@ assinatura,eletrônica,digital,documento,contrato,PDF,assinar,trilha,WhatsApp,ce
 
 ## Novidades desta versão (4.000)
 
-Versão 1.8.1 (build 250, de 29/12/2026):
+Versão 1.8.1 (build 250, enviada para a revisão em 29/12/2026):
 
 • Histórico do envelope: puxe para atualizar ou toque em Tentar de novo quando a rede falhar
 • Código de verificação: a contagem para reenviar continua certa quando você volta para o app

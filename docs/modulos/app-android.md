@@ -235,7 +235,8 @@ assinatura de apps da Play e o da chave de upload, e o Google Cloud tem um clien
   o papel de quem assina), enviada aos testes internos e, no mesmo dia (24/12/2026), à Produção, em análise. A versão 9 (1.6.0)
   soma a entrada pelo celular e ficou nos testes internos; a versão 10 (1.6.0), com os
   blocos sem borda, foi à Produção em 24/12/2026, no lugar da 8, e está no Google Play desde 25/12/2026. A versão 11 (1.7.0), com os
-  Links curtos, um PDF assinado para cada documento e a Inter, passou pelos testes internos e foi à Produção em 28/12/2026, em análise. Rode `interno` antes de `promover`, que leva a mais nova dos testes internos.
+  Links curtos, um PDF assinado para cada documento e a Inter, passou pelos testes internos e foi à Produção em 28/12/2026. A versão 12 (1.7.1), com as
+  correções da revisão geral, seguiu o mesmo caminho em 29/12/2026, em análise. Rode `interno` antes de `promover`, que leva a mais nova dos testes internos.
 
 ## Resumo das regras
 

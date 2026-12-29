@@ -153,11 +153,10 @@ no site, nas lojas e nos textos legais: o roteiro do servidor (fora do repositó
 
 ### Apps do celular
 
-20. **Apps nas lojas** (28/12/2026), com os Links curtos, um PDF assinado para cada documento e, no Android, a Inter. **Android 1.7.0 (versão 11):**
-    na Produção do Google Play, em análise; antes, a 1.6.0. **iPhone 1.8.0 (build 249):** na fila da revisão da Apple, com as capturas da 1.7.0,
-    que está na App Store. Aprovadas, saem sozinhas para os clientes. **Depois da aprovação:** citar na central de ajuda os Links curtos nos apps,
-    a partir dessas versões. Falta testar o Preencher com IA com um documento
-    real em produção. O Codemagic está parado, com a chave e o certificado revogados (`modulos/app-ios.md`, `modulos/app-android.md`).
+20. **Apps nas lojas** (29/12/2026), com as correções da revisão geral. **Android 1.7.1 (versão 12):** na Produção do Google Play, enviada à
+    análise. **iPhone 1.8.1 (build 250):** na fila da revisão da Apple, com as capturas da 1.8.0, que está na App Store. Aprovadas, saem sozinhas
+    para os clientes. Falta citar na central de ajuda os Links curtos nos apps (iPhone 1.8.0 e Android 1.7.0) e testar o Preencher com IA com um
+    documento real em produção. O Codemagic está parado, com a chave e o certificado revogados (`modulos/app-ios.md`, `modulos/app-android.md`).
 21. **Lojas:** levar ao App Store Connect e ao Play Console o que já está em `ios/metadata` e `android/metadata`: os passos da
     revisão, as declarações de dados (com o CPF ou CNPJ dos contatos) e, no iPhone, a URL de suporte, que passa da central de ajuda
     para o Fale conosco.

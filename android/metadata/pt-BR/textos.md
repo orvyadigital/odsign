@@ -52,7 +52,7 @@ Já usa o ODSign? Entre com a sua conta. Se ainda não usa, crie a sua conta no 
 
 ## Notas da versão (500)
 
-Versão 1.7.1 (versão 12, de 29/12/2026):
+Versão 1.7.1 (versão 12, enviada em 29/12/2026):
 
 • Ao anular um envelope, salvar um contato ou trocar o destino de um link, o motivo do erro aparece na própria janela
 • A forma de envio que não está mais disponível é trocada sozinha ao usar um modelo ou um destinatário recente
