@@ -209,6 +209,11 @@ no fim da primeira tabela e mude a regra no `CLAUDE.md` e no documento do assunt
 | 30/12/2026 | Os convites, avisos e códigos do WhatsApp saem do (45) 3224-5101, pelo método Manual, no lugar do (45) 3189-0029; é o mesmo número em que a equipe atende | Decisão do dono; `docs/integracoes/whatsapp.md` |
 | 30/12/2026 | Plano e cobrança em três abas (Plano e consumo, Cobranças e Planos); o consumo num cartão só, com o valor por recurso; os preços por envelope na janela Ver valores; e **Cancelar plano**, contornado, também no Pague pelo uso | Pedido do dono; `docs/modulos/contratacao-online.md` |
 | 30/12/2026 | Política de privacidade 2.18.11, em vigor no dia e sem aviso aos administradores: os convites e os códigos do WhatsApp saem do número do atendimento, e as respostas chegam à equipe | Decisão do dono; `docs/legal/textos-2.18.11.md` |
+| 30/12/2026 | O assistente do chat do ODSign para de responder a robôs e a quem sonda o app ou a IA, pelos sinais do aparelho e da rede ou pelas perguntas, e deixa uma nota interna; a equipe desfaz atribuindo a conversa de volta a ele | Decisão do dono; `docs/integracoes/atendimento.md` |
+| 30/12/2026 | O chat pede nome, e-mail e telefone ao visitante antes de começar; quem está logado no app segue sem formulário | Decisão do dono; `docs/integracoes/atendimento.md` |
+| 30/12/2026 | Versão nova dos textos legais não pede mais aviso aos administradores, por e-mail nem no app; os avisos de preço, de funcionalidade, de incidente e de suboperador continuam | Decisão do dono; `docs/legal/textos-2.18.12.md` |
+| 30/12/2026 | Política e Termos 2.18.12, em vigor no dia: o formulário do chat, a identificação de robôs, o fim do aviso de versão nova e o prazo de 30 dias depois da vigência para cancelar com reembolso | Decisão do dono; `docs/legal/textos-2.18.12.md` |
+| 30/12/2026 | Política 2.18.13, em vigor no dia e com a revisão de advogado: a seção 3.3 diz que o chat aparece no site e no aplicativo | Decisão do dono; `docs/legal/textos-2.18.13.md` |
 
 ## Decisões substituídas
 

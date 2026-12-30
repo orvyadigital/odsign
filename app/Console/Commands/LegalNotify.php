@@ -13,8 +13,8 @@ use App\Support\LegalInfo;
 use Illuminate\Console\Command;
 
 /**
- * Aviso de mudança da Política de privacidade e do Acordo de tratamento de dados aos administradores (Política, seção
- * 16; docs/legal): o e-mail e o sino (`account.legal_changed`), uma vez por pessoa e por versão. Roda sozinho na
+ * Aviso de mudança da Política de privacidade e do Acordo de tratamento de dados aos administradores (docs/legal;
+ * não é mais obrigatório desde 30/12/2026): o e-mail e o sino (`account.legal_changed`), uma vez por pessoa e por versão. Roda sozinho na
  * migração da versão publicada (2026_12_11_140000_go_live_ai_whatsapp_signing) e pode ser repetido sem duplicar o sino;
  * o e-mail só sai de novo com --resend. A conta de demonstração da Apple fica de fora.
  */
@@ -24,7 +24,7 @@ class LegalNotify extends Command
 
     protected $description = 'Avisa os administradores da versão nova da Política de privacidade e do Acordo de tratamento de dados';
 
-    /** Texto da versão atual (LegalInfo::VERSION). Os da 2.18.7 à 2.18.11 não foram enviados (docs/legal/textos-2.18.11.md). */
+    /** Texto da 2.18.11, não enviado. Desde a 2.18.12, a versão nova não pede aviso (docs/legal/textos-2.18.12.md): refazer antes de usar. */
     public const SUMMARY = 'A Política de privacidade agora diz que os convites e os códigos pelo WhatsApp saem do mesmo número em que a nossa equipe atende, e que as respostas chegam a ela. Também diz que o assistente do chat pode consultar e mudar a conta, a pedido do administrador.';
 
     public const LINES = [

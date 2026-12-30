@@ -57,8 +57,7 @@ decidiu em 23/12/2026.
 
 ### Esperando o dono
 
-1. **Textos legais em vigor: 2.18.11, de 30/12/2026** (`legal/textos-2.18.11.md`), sem aviso aos administradores. Falta só a revisão de um
-   advogado.
+1. **Textos legais em vigor: 2.18.13, de 30/12/2026** (`legal/textos-2.18.13.md`). A Política passou pela revisão de advogado em 30/12/2026.
 2. **Textos legais atrás do que já está ligado.** A proposta está em `legal/textos-2.19.md`, com cada trecho atual, o novo e o motivo.
    A Política e o Acordo 2.18 não citam: o WhatsApp por QR Code (número comum,
    sem os termos de tratamento de dados da plataforma comercial da Meta); o registro do número em hash e da hora da última
@@ -145,7 +144,7 @@ no site, nas lojas e nos textos legais: o roteiro do servidor (fora do repositó
     **Número** (30/12/2026): os convites e o atendimento usam o mesmo, o (45) 3224-5101, e a Política 2.18.11 já diz isso.
     **Marketing** (26/12/2026, `modulos/whatsapp-marketing.md`, Ordem para começar a enviar): ligado, com a Política 2.18.7
     em vigor, sem aviso aos administradores (`legal/textos-2.18.7.md`), e com os convites na tela desligados. Faltam a nova versão do
-    `odsign_plano_uso` com o botão Não quero receber, aprovada pela Meta na conta do (45) 3224-5101, que envia desde 30/12/2026, o artigo da central sobre Meu perfil e a revisão do advogado.
+    `odsign_plano_uso` com o botão Não quero receber, aprovada pela Meta na conta do (45) 3224-5101, que envia desde 30/12/2026 e o artigo da central sobre Meu perfil.
 16. **IA:** rodar `php artisan ai:test-recipients` com documentos reais, se ainda não foi feito (`integracoes/anthropic.md`).
 17. **Integração sem código:** apagar a linha `codex_personal_10`, sobra das Revisões de IA encerradas em 01/12/2026.
 18. **Servidor de aplicação:** plano para o PHP-FPM no lugar do servidor embutido (`instalacao.md`), sempre sem o JIT.

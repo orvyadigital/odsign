@@ -36,6 +36,25 @@ trechos na cópia do código. A caixa não recebe anexos. Um freio
 no servidor do atendimento limita as mensagens por conversa, por conexão e no dia, só na caixa do ODSign. O teto de gasto do mês é o do
 console da Anthropic.
 
+**Robô e sondagem (30/12/2026, por decisão do dono):** diante de um robô ou de quem está sondando o app ou a IA, o assistente para de
+responder e fica uma nota interna na conversa, com os motivos. Só na caixa do ODSign, no site e no app. O visitante não é avisado.
+- **Pelo aparelho e pela rede**, antes da primeira resposta: sinais do navegador, do sistema e da rede, somados; nenhum sinal fraco para sozinho. A
+  lista e os pesos ficam só no servidor (`porteiro.py`), porque este repositório é público. Vale também para quem entrou na conta: em
+  29/12/2026, um robô criou uma e abriu o chat.
+- **Pela conversa**, pelo próprio assistente (`odsign_parar_robo`): já na primeira mensagem, tentativa de burlar as regras dele, ataque ou
+  procura de falha; na insistência depois de uma recusa, perguntas sobre como a IA ou o app funcionam por dentro; da terceira mensagem em diante,
+  perguntas soltas, sem uso real. Dúvida técnica, de segurança, de preço ou de API não é sondagem.
+- A conversa parada fica aberta, com o usuário Atendimento. O mesmo visitante, em outra conversa nas 24 horas seguintes, também não é
+  respondido. **Foi engano:** atribuir a conversa a Suporte ODSign; o assistente volta a responder e não para de novo.
+- Fica no servidor do atendimento, fora deste repositório (serviço `assistente-ia-porteiro`). As listas de redes e a versão do Chrome se
+  atualizam uma vez por dia, sem enviar o endereço de ninguém. Desligar: parar o serviço e desativar, no painel do Libredesk, a ferramenta
+  "parar robô ou sondagem".
+
+**Formulário para visitantes (30/12/2026, por decisão do dono):** quem não está logado preenche nome, e-mail, telefone (com o código do país) e a
+mensagem antes de começar, tudo obrigatório. Quem usa o chat dentro do app, já identificado, não o vê. No site, todos são visitantes, também o cliente que
+não abriu o app; quem já conversou naquele navegador não preenche de novo. O que a pessoa digita não a identifica: para mexer na conta, segue o código por
+e-mail. Muda-se no painel do Libredesk ou por `configurar.py --formulario`, no servidor do atendimento.
+
 **A central de ajuda não fica mais no Libredesk** (23/12/2026): é a da Hostinger, com as próprias páginas (`docs/site-e-ajuda.md`). Daqui é só o
 chat e o assistente.
 
@@ -105,7 +124,8 @@ fotos e códigos, que ela troca ou vê no app. O estorno do arrependimento e a e
 A Política de privacidade e o Acordo 2.18.10 (28/12/2026, `docs/legal/textos-2.18.10.md`) descrevem o chat atual: só no site e no app do
 navegador, sem arquivos e sem acesso a envelopes; na conta, o assistente consulta e, com a confirmação do administrador identificado, muda
 plano, forma de pagamento, dados da conta e usuários. **Webhooks, envelopes, arquivos ou o chat em outro lugar pedem antes uma versão nova dos
-textos**; se o assistente voltar a consultar envelopes, que são Dados do Cliente, também o aviso de 30 dias do Acordo (7.2).
+textos**; se o assistente voltar a consultar envelopes, que são Dados do Cliente, também o aviso de 30 dias do Acordo (7.2). A 2.18.12
+(30/12/2026, `docs/legal/textos-2.18.12.md`) acrescenta o formulário e a identificação de robôs, e a 2.18.13, o app na seção 3.3.
 
 **Ligado em 28/12/2026** com `--envelopes-from=nunca --ferramentas-on`. O cadastro no Libredesk leva só as ferramentas da conta: as de
 envelope e a de webhooks ficam de fora. Quem chama as ferramentas é uma ponte no servidor do atendimento, que guarda o token e só deixa passar

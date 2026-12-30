@@ -12,6 +12,8 @@ documento na foto e **esperam de novo o ok do dono**. Sai da
 **Arquivos no app**, no mesmo dia: `app/Support/LegalInfo.php` (`VERSION` e `EFFECTIVE`) e `app/Console/Commands/LegalNotify.php`
 (o aviso aos administradores, parte D).
 
+**Desde 30/12/2026, o aviso aos administradores não é mais necessário** (decisão do dono): a parte D e o aviso de 30 dias da ordem abaixo deixam de ser etapa.
+
 **Como ler:** cada item traz a seção, o texto atual do site, o texto novo e o motivo. "Depende de decisão" quer dizer que há mais de
 um texto possível, e só um deles entra. Os links dentro dos trechos ficam como estão.
 

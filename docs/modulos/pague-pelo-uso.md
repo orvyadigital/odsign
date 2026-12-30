@@ -126,7 +126,7 @@ Feito em 23/12/2026: migration, cache de rotas, telas, filas, as duas funcionali
 central de ajuda e o Corporate fora de venda (sem nenhuma conta nele). O plano de começar por poucas contas foi trocado por essa decisão
 do dono. Faltam, cada um com o ok dele:
 
-1. **Textos:** Termos e Política 2.20 publicados, com o aviso aos administradores. Até lá, os textos no ar contradizem o recurso.
+1. **Textos:** Termos e Política 2.20 publicados. Até lá, os textos no ar contradizem o recurso.
 2. **Pagamento real:** numa conta da casa, com um cartão de verdade, enviar o bastante para passar de R$ 5,00 e usar **Cobrar já o uso**.
    Conferir a cobrança no Asaas, a fatura paga e o aviso.
 3. **O primeiro dia 1º** (01/01/2027): fechamento às 0h05 e cobrança às 9h, conferindo as faturas com os envios de cada conta.
