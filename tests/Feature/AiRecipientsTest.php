@@ -229,6 +229,7 @@ class AiRecipientsTest extends TestCase
             ['name' => 'Iara Melo', 'tax_id' => null, 'phone' => '(11) 98888-7777'] + $witness,
             ['name' => 'Caio Reis', 'tax_id' => null, 'roles' => ['surety', 'witness']] + $witness,
         ];
+        $this->answer['mentioned'][] = ['name' => 'Testemunha 2', 'reason' => 'Linha em branco'];
         $env = $this->draftWithDocument(User::factory()->create());
 
         $ai = $this->postJson(route('envelopes.ai.start', $env))->assertOk()->json('ai');
@@ -249,11 +250,27 @@ class AiRecipientsTest extends TestCase
 
         $ai = $this->actingAs($user)->postJson(route('envelopes.ai.start', $this->draftWithDocument($user)))->assertOk()->json('ai');
         $this->assertSame(['Maria da Silva'], array_column($ai['recipients'], 'name'));
-        $this->assertSame([['name' => 'Padaria Trigo Bom Ltda.', 'reason' => 'Assina por quem a representa: Maria da Silva']], $ai['mentioned']);
+        $this->assertSame([['name' => 'Padaria Trigo Bom Ltda.', 'reason' => 'Quem assina é o representante: Maria da Silva']], $ai['mentioned']);
 
         $this->answer['signers'][1]['represents'] = null;
         $ai = $this->postJson(route('envelopes.ai.start', $this->draftWithDocument($user)))->assertOk()->json('ai');
         $this->assertSame(['Padaria Trigo Bom Ltda.', 'Maria da Silva'], array_column($ai['recipients'], 'name'));
+    }
+
+    /** Parte com procurador (30/12/2026): assina só ele; na procuração, quem a dá assina, e os dois ficam. */
+    public function test_a_party_with_an_attorney_does_not_come_together_with_them_except_in_a_power_of_attorney(): void
+    {
+        $this->enableAi();
+        $this->answer['signers'][1] = ['roles' => ['attorney', 'lessor'], 'represents' => 'Maria da Silva (locadora)'] + $this->answer['signers'][1];
+        $user = User::factory()->create();
+
+        $ai = $this->actingAs($user)->postJson(route('envelopes.ai.start', $this->draftWithDocument($user)))->assertOk()->json('ai');
+        $this->assertSame(['João Souza', 'Paula Lima'], array_column($ai['recipients'], 'name'));
+        $this->assertSame(['Maria da Silva', 'Dr. Carlos Lima'], array_column($ai['mentioned'], 'name'));
+
+        $this->answer['document_type'] = 'Procuração particular';
+        $ai = $this->postJson(route('envelopes.ai.start', $this->draftWithDocument($user)))->assertOk()->json('ai');
+        $this->assertSame(['Maria da Silva', 'João Souza', 'Paula Lima'], array_column($ai['recipients'], 'name'));
     }
 
     public function test_tax_id_with_a_wrong_check_digit_is_dropped_and_flagged(): void

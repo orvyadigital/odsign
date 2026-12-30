@@ -202,9 +202,9 @@ TXT;
         $valid = collect(Recipient::SIGN_AS)->filter(fn ($o) => $o['kind'] === 'sign')->keys()->all();
         $recipients = [];
         $signers = array_values(array_filter(is_array($data['signers'] ?? null) ? $data['signers'] : [], is_array(...)));
-        [$signers, $companies] = self::withoutRepresentedCompanies($signers);
+        [$signers, $represented] = self::withoutRepresented($signers, self::clean($data['document_type'] ?? null, 120));
         [$signers, $witnesses] = self::withoutBlankWitnesses($signers);
-        $moved = [...$companies, ...$witnesses];
+        $moved = [...$represented, ...$witnesses];
         foreach (array_slice($signers, 0, self::MAX_SIGNERS) as $s) {
             $check = array_values(array_intersect(self::FIELDS, (array) ($s['low_confidence'] ?? [])));
             $name = self::clean($s['name'] ?? null, 150);
@@ -275,7 +275,7 @@ TXT;
         $known = array_map(fn ($m) => Contact::nameKey($m['name']), $moved);
         $mentioned = collect($moved)
             ->merge(collect(is_array($data['mentioned'] ?? null) ? $data['mentioned'] : [])->reject(fn ($m) => is_array($m) && in_array(Contact::nameKey(self::clean($m['name'] ?? null, 150)), $known, true)))
-            ->filter(fn ($m) => is_array($m) && self::clean($m['name'] ?? null, 150) !== null)
+            ->filter(fn ($m) => is_array($m) && self::isName(self::clean($m['name'] ?? null, 150)))
             ->map(fn ($m) => ['name' => self::clean($m['name'], 150), 'reason' => self::clean($m['reason'] ?? null, 200) ?? 'Citado no documento'])
             ->take(self::MAX_MENTIONED)->values()->all();
 
@@ -288,32 +288,41 @@ TXT;
     }
 
     /**
-     * A empresa assina por quem a representa. O modelo às vezes põe as duas na lista (30/12/2026): a empresa (CNPJ) sai quando
-     * outra pessoa da lista diz que a representa, e vai para os citados. Sem ninguém por ela, a empresa fica, para quem envia
-     * trocar pela pessoa certa.
+     * Quem tem representante na lista não entra junto dele (30/12/2026): o modelo às vezes põe os dois. Vale para a empresa (CNPJ)
+     * com qualquer representante e para a pessoa com procurador; ela vai para os citados. Numa procuração, quem a dá assina, e
+     * nada sai. Sem ninguém por ela, a empresa fica, para quem envia trocar pela pessoa certa.
      *
      * @param  list<array<string, mixed>>  $signers
      * @return array{0: list<array<string, mixed>>, 1: list<array{name: string, reason: string}>}
      */
-    protected static function withoutRepresentedCompanies(array $signers): array
+    protected static function withoutRepresented(array $signers, ?string $documentType): array
     {
         $plain = fn (?string $v) => (string) preg_replace('/[^a-z0-9]/', '', Contact::nameKey($v)); // "Ltda." e "Ltda" são a mesma
         $isCompany = fn (array $s) => TaxId::kind(self::clean($s['tax_id'] ?? null, 30)) === 'cnpj';
-        $kept = $companies = [];
+        $isProxy = preg_match('/procuracao|substabelecimento/', Contact::nameKey($documentType)) === 1;
+        $kept = $represented = [];
         foreach ($signers as $i => $s) {
             $name = self::clean($s['name'] ?? null, 150);
             $key = $plain($name);
-            $by = $key === '' || ! $isCompany($s) ? null : collect($signers)->first(fn ($o, $j) => $j !== $i && ! $isCompany($o)
-                && self::clean($o['name'] ?? null, 150) !== null
-                && str_contains($plain(self::clean($o['represents'] ?? null, 300)), $key));
+            $company = $isCompany($s);
+            $by = $key === '' ? null : collect($signers)->first(function ($o, $j) use ($i, $key, $company, $isCompany, $isProxy, $plain) {
+                if ($j === $i || $isCompany($o) || self::clean($o['name'] ?? null, 150) === null) {
+                    return false;
+                }
+                $represents = $plain(self::clean($o['represents'] ?? null, 300));
+
+                return $company
+                    ? str_contains($represents, $key)
+                    : ! $isProxy && in_array('attorney', (array) ($o['roles'] ?? []), true) && str_starts_with($represents, $key);
+            });
             if ($by === null) {
                 $kept[] = $s;
             } else {
-                $companies[] = ['name' => $name, 'reason' => 'Assina por quem a representa: '.self::clean($by['name'], 150)];
+                $represented[] = ['name' => $name, 'reason' => 'Quem assina é o representante: '.self::clean($by['name'], 150)];
             }
         }
 
-        return [$kept, $companies];
+        return [$kept, $represented];
     }
 
     /**
@@ -330,8 +339,7 @@ TXT;
         foreach ($signers as $s) {
             $roles = (array) ($s['roles'] ?? []);
             $name = self::clean($s['name'] ?? null, 150);
-            // "____" e "Testemunha 1" não são nome.
-            $hasName = $name !== null && preg_match('/\pL/u', $name) && ! preg_match('/^testemunhas?[\s\d:ºª._-]*$/iu', $name);
+            $hasName = self::isName($name);
             $hasData = $digits($s['tax_id'] ?? null) >= 8 || $digits($s['phone'] ?? null) >= 8 || str_contains((string) self::clean($s['email'] ?? null, 190), '@');
             if (! in_array('witness', $roles, true) || array_diff($roles, ['witness', 'party', 'other']) !== [] || ($hasName && $hasData)) {
                 $kept[] = $s;
@@ -341,6 +349,12 @@ TXT;
         }
 
         return [$kept, $named];
+    }
+
+    /** "____" e "Testemunha 1", de uma linha em branco, não são nome. */
+    protected static function isName(?string $name): bool
+    {
+        return $name !== null && preg_match('/\pL/u', $name) === 1 && preg_match('/^testemunhas?[\s\d:ºª._-]*$/iu', $name) !== 1;
     }
 
     /** Texto da resposta: sem espaços sobrando, cortado no tamanho (com a reticência dentro dele) e nulo quando vazio. */
