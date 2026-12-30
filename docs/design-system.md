@@ -190,7 +190,7 @@ etapas com o indicador linear (`.ods-auth-progress`), no mesmo cartão.
 | `UiProgress`, `UiSpinner` | indicador linear de 4 px e circular do M3 (trilho no primary-container) |
 | `UiMetricCard`, `StatCard`, `StatGrid` | o indicador do Início do Firebase: rótulo 14/20 500 e o número 26/32 500 em on-surface. Cor só quando pede atenção (`warning`, `danger`), com o ícone ao lado do rótulo; `StatGrid :columns` igual ao número de indicadores |
 | `UiEmptyState` | ícone de 48 em on-surface-variant, título 16/24, texto 14/20 e a ação (como "Nenhum usuário para este projeto ainda") |
-| `UiAvatar`, `UiIconAvatar` | círculos de 32/40 nos contêineres da paleta |
+| `UiAvatar`, `UiIconAvatar` | círculos de 32/40, neutros; cor só quando diz uma situação (`tone`) |
 | `UiStepper` | passos do M3 (círculo de 24 no primary com o número 12/16 500, linha de 1 px) |
 | `UiBulkBar` | barra de seleção (elevação 2, `--surface`, raio 12), centrada na área do conteúdo |
 | `UiPagination` | "1–25 de 120" e os botões de ícone ‹ ›, como as tabelas do Firebase (o `meta` da lista leva `per_page`) |
@@ -390,7 +390,7 @@ objeto arredondado tem o mesmo raio nos quatro cantos (cartão 8, botão e caixa
 
 ## Avatares
 
-Avatares: pessoas usam `UiAvatar` (foto de perfil `avatar_url` ou iniciais); contas usam `UiIconAvatar` com `Building2` e planos com `Package`. Sempre `:color-index` = id da entidade e tamanho `md` em todas as listas (`sm` só fora de listas: menu do cabeçalho, chip). As quatro cores vêm da paleta (contêiner do primary, verde, azul médio e neutro; `.ods-avatar[data-color]`), nunca de tons fora dela.
+Avatares: pessoas usam `UiAvatar` (foto de perfil `avatar_url` ou iniciais); contas usam `UiIconAvatar` com `Building2` e planos com `Package`. Tamanho `md` em todas as listas (`sm` só fora de listas: menu do cabeçalho, chip). **Neutros** desde 30/12/2026, no lugar das quatro cores pelo id: cor num círculo de lista só diz situação (a do envelope no Início, a funcionalidade ligada, o alerta), pelo `tone`. No primary, só o perfil de quem está logado (`branded`).
 
 ## Tipografia
 

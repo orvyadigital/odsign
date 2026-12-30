@@ -150,7 +150,7 @@ function removePhoto() {
                             :disabled="photo.processing"
                             @click="photoInput?.click()"
                         >
-                            <UiAvatar :name="me?.name" :text="me?.initials" :src="me?.avatar_url" :color-index="me?.id" size="xl" />
+                            <UiAvatar :name="me?.name" :text="me?.initials" :src="me?.avatar_url" branded size="xl" />
                             <span class="absolute inset-0 flex items-center justify-center rounded-full bg-nanquim/50 text-white opacity-0 transition-opacity group-hover:opacity-100" :class="{ 'opacity-100': photo.processing }">
                                 <UiSpinner v-if="photo.processing" size="sm" label="Enviando foto" />
                                 <Camera v-else :size="24" aria-hidden="true" />

@@ -51,7 +51,7 @@ function toggle(c: OAuthClientRow) {
          o interruptor, as contas conectadas, os escopos, o client_id e os endereços de retorno para copiar e os eventos. -->
     <li v-if="!clients.length" class="ods-panel flex flex-col gap-4 p-6">
         <div class="flex items-start gap-3">
-            <UiIconAvatar :icon="Plug" tone="accent" />
+            <UiIconAvatar :icon="Plug" />
             <div class="min-w-0 flex-1">
                 <p class="font-medium">Aplicativos OAuth</p>
                 <p class="mt-0.5 text-sm text-on-surface-variant">Sistemas que se conectam às contas pelo botão Conectar com ODSign. Nenhum aplicativo cadastrado.</p>

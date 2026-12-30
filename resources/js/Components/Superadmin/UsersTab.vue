@@ -117,7 +117,7 @@ const sorts = [
                     <!-- A célula do usuário encolhe em qualquer largura: as colunas que aparecem com a tela cabem sem rolar de lado. -->
                     <td class="w-full max-w-0">
                         <div class="flex items-center gap-3">
-                            <UiAvatar :name="u.name" :src="u.avatar_url" :color-index="u.id" size="md" />
+                            <UiAvatar :name="u.name" :src="u.avatar_url" size="md" />
                             <div class="min-w-0">
                                 <Link :href="route('superadmin.users.show', u.id)" class="ods-row-link block truncate font-medium">{{ u.name }}</Link>
                                 <p class="truncate text-xs text-on-surface-variant">{{ u.email }}</p>

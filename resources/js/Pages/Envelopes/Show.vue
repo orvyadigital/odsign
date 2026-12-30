@@ -259,7 +259,7 @@ const recipientState = (r: EnvelopeInfo['recipients'][number]) => {
                             <li v-for="r in e.recipients" :key="r.id" class="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 p-4 sm:px-6 @min-[36rem]/people:flex">
                                 <span class="flex shrink-0 items-center gap-4">
                                     <span v-if="e.signing_order_enabled" class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">{{ r.routing_order }}</span>
-                                    <UiAvatar :name="r.name" :color-index="r.color_index" />
+                                    <UiAvatar :name="r.name" />
                                 </span>
                                 <div class="min-w-0 flex-1 space-y-0.5 text-sm text-on-surface-variant">
                                     <p class="font-medium text-on-surface">{{ r.name }} <UiBadge v-if="['sent', 'delivered'].includes(e.status) && r.routing_order === e.current_routing_order && ['sent', 'delivered'].includes(r.status)" tone="accent">Atual</UiBadge></p>

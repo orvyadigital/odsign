@@ -262,7 +262,7 @@ const FEATURE_OPTS = [
         <ul v-if="plans.length" class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
             <li v-for="p in plans" :key="p.id" class="ods-panel relative flex flex-col gap-4 p-6">
                 <div class="flex items-start gap-3">
-                    <UiIconAvatar :icon="Package" :color-index="p.id" size="md" />
+                    <UiIconAvatar :icon="Package" size="md" />
                     <div class="min-w-0 flex-1">
                         <button type="button" class="block max-w-full truncate text-left font-medium after:absolute after:inset-0 after:rounded-[inherit] enabled:hover:underline" :disabled="p.protected" @click="open(p)">{{ p.name }}</button>
                         <p class="text-xs text-on-surface-variant">{{ p.cycle === 'yearly' ? 'Anual' : 'Mensal' }}</p>

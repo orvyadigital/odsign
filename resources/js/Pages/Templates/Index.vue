@@ -120,7 +120,7 @@ const empty = computed(() => {
                                 </td>
                                 <td class="hidden md:table-cell"><div class="flex flex-wrap gap-1"><UiBadge v-for="r in tpl.roles" :key="r" class="whitespace-nowrap">{{ r }}</UiBadge></div></td>
                                 <td class="hidden xl:table-cell">
-                                    <span v-if="tpl.owner" class="flex items-center gap-3 whitespace-nowrap"><UiAvatar :name="tpl.owner" :src="tpl.owner_avatar_url" :color-index="tpl.owner_id ?? 0" size="md" />{{ tpl.owner }}</span>
+                                    <span v-if="tpl.owner" class="flex items-center gap-3 whitespace-nowrap"><UiAvatar :name="tpl.owner" :src="tpl.owner_avatar_url" size="md" />{{ tpl.owner }}</span>
                                 </td>
                                 <td class="hidden xl:table-cell">{{ tpl.uses }}</td>
                                 <td class="hidden whitespace-nowrap lg:table-cell"><UiDateCell :value="tpl.updated_at" /></td>

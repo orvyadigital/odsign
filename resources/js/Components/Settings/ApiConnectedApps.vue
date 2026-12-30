@@ -60,7 +60,7 @@ const count = computed(() => props.connections.length);
                         <td class="w-full max-w-0">
                             <div class="flex items-center gap-3">
                                 <img v-if="c.app.logo_url" :src="c.app.logo_url" alt="" referrerpolicy="no-referrer" class="size-10 shrink-0 rounded-md object-contain" />
-                                <UiIconAvatar v-else :icon="Plug" :color-index="c.id" size="md" />
+                                <UiIconAvatar v-else :icon="Plug" size="md" />
                                 <div class="min-w-0">
                                     <p v-tooltip.truncated="c.app.name ?? ''" class="truncate font-medium">{{ c.app.name }}</p>
                                     <p class="text-xs text-on-surface-variant">Conectado em {{ formatDateTime(c.connected_at) }}</p>

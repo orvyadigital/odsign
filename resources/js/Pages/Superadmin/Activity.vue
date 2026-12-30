@@ -140,7 +140,7 @@ const fmt = (v: unknown) => (v === null || v === undefined || v === '' ? '—' :
                         <td class="hidden whitespace-nowrap xl:table-cell">{{ relativeTime(l.created_at) }}<span class="block text-xs text-on-surface-variant">{{ formatDate(l.created_at) }}</span></td>
                         <td class="w-full max-w-0 max-xl:pl-6 max-sm:pl-4">
                             <div class="flex items-center gap-3">
-                                <UiAvatar :name="l.user" :src="l.avatar_url" :color-index="l.user_id ?? 0" size="md" />
+                                <UiAvatar :name="l.user" :src="l.avatar_url" size="md" />
                                 <div class="min-w-0">
                                     <p class="truncate font-medium">{{ l.user }}</p>
                                     <p v-if="l.email" class="max-w-[14rem] truncate text-xs text-on-surface-variant">{{ l.email }}</p>
@@ -183,7 +183,7 @@ const fmt = (v: unknown) => (v === null || v === undefined || v === '' ? '—' :
         <UiModal v-model:open="open" title="Detalhes do evento" size="lg">
             <template v-if="detail">
                 <div class="ods-detail-summary mb-5 flex items-center gap-3">
-                    <UiAvatar :name="detail.user" :src="detail.avatar_url" :color-index="detail.user_id ?? 0" />
+                    <UiAvatar :name="detail.user" :src="detail.avatar_url" />
                     <div>
                         <p class="text-sm"><b class="font-medium">{{ detail.user }}</b> {{ actionLabel(detail.action) }} {{ targetWord(detail.target_type, detail.description) }} <b v-if="!hidesTarget(detail.action)" class="font-medium">{{ detail.description }}</b></p>
                         <p class="text-xs text-on-surface-variant">{{ formatDateTime(detail.created_at) }} · {{ relativeTime(detail.created_at) }}</p>

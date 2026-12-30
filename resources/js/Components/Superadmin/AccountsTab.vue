@@ -111,7 +111,7 @@ const sorts = [
                     <!-- A célula da conta encolhe em qualquer largura: as colunas que aparecem com a tela cabem sem rolar de lado. -->
                     <td class="w-full max-w-0">
                         <div class="flex items-center gap-3">
-                            <UiIconAvatar :icon="Building2" :color-index="a.id" size="md" />
+                            <UiIconAvatar :icon="Building2" size="md" />
                             <div class="min-w-0">
                                 <Link :href="route('superadmin.accounts.show', a.id)" class="ods-row-link block truncate font-medium">{{ a.name }}</Link>
                                 <p class="truncate text-xs text-on-surface-variant">{{ a.email ?? 'sem e-mail' }}{{ a.document ? ` · ${a.document}` : '' }}</p>

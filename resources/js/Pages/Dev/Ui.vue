@@ -185,8 +185,8 @@ const cpu = [10, 24, 18, 32, 28, 41, 37].map((v, i) => ({ t: 1_763_600_000 + i *
                 <div class="flex flex-wrap items-center gap-4">
                     <UiBadge>Neutro</UiBadge><UiBadge tone="success">Sucesso</UiBadge><UiBadge tone="danger">Perigo</UiBadge><UiBadge tone="warning">Aviso</UiBadge><UiBadge tone="info">Info</UiBadge><UiBadge tone="accent">Destaque</UiBadge><UiBadge tone="selo">Concluído</UiBadge><UiBadge tone="rascunho">Rascunho</UiBadge>
                     <UiStatus status="completed" label="Concluído" /><UiStatus status="declined" label="Recusado" /><UiStatus status="expired" label="Expirado" /><UiStatus status="voided" label="Anulado" /><UiStatus status="created" label="Rascunho" /><UiStatus status="correct" label="A corrigir" /><UiStatus status="sent" label="Em curso" /><UiStatus status="sent" label="Em curso" :progress="50" :signed-count="1" :total-count="3" :waiting-names="['Maria', 'João']" />
-                    <UiAvatar name="Ana Souza" /><UiAvatar name="João" :color-index="1" />
-                    <UiIconAvatar :icon="Building2" :color-index="2" /><UiIconAvatar :icon="Plug" tone="accent" /><UiIconAvatar :icon="CircleCheck" tone="success" /><UiIconAvatar :icon="TriangleAlert" tone="warning" /><UiIconAvatar :icon="Package" tone="neutral" /><UiIconAvatar :icon="Plug" tone="accent" size="lg" />
+                    <UiAvatar name="Ana Souza" /><UiAvatar name="João" />
+                    <UiIconAvatar :icon="Building2" /><UiIconAvatar :icon="Plug" tone="accent" /><UiIconAvatar :icon="CircleCheck" tone="success" /><UiIconAvatar :icon="TriangleAlert" tone="warning" /><UiIconAvatar :icon="Package" tone="neutral" /><UiIconAvatar :icon="Plug" tone="accent" size="lg" />
                     <UiSpinner size="sm" /><UiSpinner /><UiSpinner size="lg" />
                     <UiCount :value="3" label="aguardando você" /><UiCount :value="1204" tone="neutral" /><UiCount :value="140" :max="99" />
                 </div>
@@ -296,7 +296,7 @@ const cpu = [10, 24, 18, 32, 28, 41, 37].map((v, i) => ({ t: 1_763_600_000 + i *
                             <tr v-for="p in people" :key="p.id" :data-selected="rows.includes(p.id) ? 'true' : undefined">
                                 <td class="w-full max-w-0">
                                     <div class="flex min-w-0 items-center gap-3">
-                                        <UiAvatar :name="p.name" :color-index="p.id" />
+                                        <UiAvatar :name="p.name" />
                                         <div class="min-w-0">
                                             <p class="truncate font-medium">{{ p.name }}</p>
                                             <p class="truncate text-xs text-on-surface-variant">{{ p.email }}</p>

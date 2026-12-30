@@ -153,7 +153,7 @@ const empty = computed(() => {
                             <!-- O nome fica com o espaço que sobra, e as outras colunas têm um limite: um texto comprido ganha reticências, com o resto na dica, e o ⋮ continua à vista. -->
                             <td class="w-full max-w-0">
                                 <div class="flex min-w-0 items-center gap-3">
-                                    <UiAvatar :name="c.name" :color-index="c.id" size="md" />
+                                    <UiAvatar :name="c.name" size="md" />
                                     <div class="min-w-0">
                                         <!-- O nome abre o cadastro para editar. -->
                                         <button v-tooltip.truncated="c.name" type="button" class="ods-row-link block max-w-full truncate text-left" @click="open(c)">{{ c.name }}</button>

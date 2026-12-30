@@ -98,7 +98,7 @@ const menu = (t: WaTemplate) => [
                     <tr v-for="t in rows" :key="t.id">
                         <td class="w-full max-w-0">
                             <button type="button" class="flex w-full items-center gap-3 text-left" @click="viewing = t">
-                                <UiIconAvatar :icon="t.category === 'AUTHENTICATION' ? KeyRound : MessageSquareText" :color-index="t.id" size="md" />
+                                <UiIconAvatar :icon="t.category === 'AUTHENTICATION' ? KeyRound : MessageSquareText" size="md" />
                                 <span class="min-w-0">
                                     <span class="block truncate font-medium hover:underline">{{ t.name }}</span>
                                     <span class="block truncate text-xs text-on-surface-variant">{{ t.language_label }} · {{ t.preview.body }}</span>

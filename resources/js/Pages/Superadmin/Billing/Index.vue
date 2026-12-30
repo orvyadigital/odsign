@@ -196,7 +196,7 @@ function clearFilters() {
                             <!-- A conta encolhe em qualquer largura: com 7 colunas no xl e o menu lateral aberto, a tabela cabe sem rolar. -->
                             <td class="w-full max-w-0">
                                 <div class="flex items-center gap-3">
-                                    <UiIconAvatar :icon="Building2" :color-index="p.account_id" size="md" />
+                                    <UiIconAvatar :icon="Building2" size="md" />
                                     <div class="min-w-0">
                                         <Link v-if="has('superadmin.accounts')" :href="route('superadmin.accounts.show', p.account_id)" class="ods-row-link block truncate font-medium">{{ p.account }}</Link>
                                         <span v-else class="block truncate font-medium">{{ p.account }}</span>
@@ -251,7 +251,7 @@ function clearFilters() {
                     <tr v-for="s in subscriptions.data" :key="s.id">
                         <td class="w-full max-w-0">
                             <div class="flex items-center gap-3">
-                                <UiIconAvatar :icon="Building2" :color-index="s.account_id" size="md" />
+                                <UiIconAvatar :icon="Building2" size="md" />
                                 <div class="min-w-0">
                                     <Link v-if="has('superadmin.accounts')" :href="route('superadmin.accounts.show', s.account_id)" class="ods-row-link block truncate font-medium">{{ s.account }}</Link>
                                     <span v-else class="block truncate font-medium">{{ s.account }}</span>

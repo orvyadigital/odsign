@@ -90,7 +90,7 @@ defineExpose({ openCreate });
                         <tr v-for="t in tokens" :key="t.id">
                             <td class="w-full max-w-0">
                                 <div class="flex items-center gap-3">
-                                    <UiIconAvatar :icon="KeyRound" :color-index="t.id" size="md" />
+                                    <UiIconAvatar :icon="KeyRound" size="md" />
                                     <div class="min-w-0">
                                         <p v-tooltip.truncated="t.name" class="truncate font-medium">{{ t.name }}</p>
                                         <!-- Celular: datas abaixo do nome (as colunas ficam escondidas). -->

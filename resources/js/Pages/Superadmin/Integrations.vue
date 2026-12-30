@@ -249,7 +249,7 @@ onBeforeUnmount(() => clearInterval(tsaPoll));
             <ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 <li v-for="x in groups.flatMap((g) => g.items)" :key="x.type" class="ods-panel relative flex flex-col gap-4 p-6">
                     <div class="flex items-start gap-3">
-                        <UiIconAvatar :icon="x.icon" tone="accent" />
+                        <UiIconAvatar :icon="x.icon" />
                         <div class="min-w-0 flex-1">
                             <button type="button" class="text-left font-medium after:absolute after:inset-0 after:rounded-[inherit] hover:underline" @click="configure(x.type)">{{ x.name }}</button>
                             <p class="mt-0.5 line-clamp-2 text-sm text-on-surface-variant">{{ x.description }}</p>

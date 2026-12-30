@@ -82,7 +82,7 @@ onBeforeUnmount(() => clearTimeout(typing));
                             </td>
                             <td class="hidden whitespace-nowrap md:table-cell"><BatchStatus :batch="b" /></td>
                             <td class="hidden max-w-44 lg:table-cell xl:max-w-56">
-                                <span v-if="b.user" class="flex items-center gap-3"><UiAvatar :name="b.user" :src="b.user_avatar_url" :color-index="b.user_id ?? 0" size="md" /><span v-tooltip.truncated="b.user" class="truncate">{{ b.user }}</span></span>
+                                <span v-if="b.user" class="flex items-center gap-3"><UiAvatar :name="b.user" :src="b.user_avatar_url" size="md" /><span v-tooltip.truncated="b.user" class="truncate">{{ b.user }}</span></span>
                             </td>
                             <td class="hidden whitespace-nowrap md:table-cell">{{ b.sent }} de {{ b.total }}<span v-if="b.failed" class="block text-xs text-danger-600">{{ b.failed }} com erro</span></td>
                             <td class="hidden whitespace-nowrap md:table-cell"><UiDateCell :value="b.created_at" /></td>

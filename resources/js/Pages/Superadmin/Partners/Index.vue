@@ -136,7 +136,7 @@ const menu = (p: Partner) => [
                     <tr v-for="p in partners" :key="p.id">
                         <td class="w-full max-w-0">
                             <div class="flex items-center gap-3">
-                                <UiAvatar :name="p.name" :color-index="p.id" size="md" />
+                                <UiAvatar :name="p.name" size="md" />
                                 <div class="min-w-0">
                                     <p class="flex min-w-0 items-center gap-2">
                                         <button type="button" class="ods-row-link truncate text-left font-medium" @click="edit(p)">{{ p.name }}</button>

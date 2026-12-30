@@ -1,17 +1,16 @@
 <script setup lang="ts">
 import type { Component } from 'vue';
-import { avatarColor, TONE_SOFT, type Tone } from '@/lib/tones';
+import { TONE_SOFT, type Tone } from '@/lib/tones';
 
 /**
- * Círculo com ícone. Duas formas:
- *  - entidade que não é pessoa (conta = Building2, plano = Package...): `:color-index` = id da entidade, nas cores e
- *    tamanhos do UiAvatar (md em todas as listas, sm fora delas);
- *  - ícone de destaque ou de situação (integração, canal, "Tudo em dia"): `tone` (accent = contêiner do primary;
- *    neutral, success, danger, warning, info = fundo -100 com o ícone -600), no lugar do círculo escrito à mão.
+ * Círculo com ícone, no lugar do escrito à mão:
+ *  - neutro, sem `tone`: o de toda lista (conta = Building2, plano = Package...), md nas listas e sm fora delas;
+ *  - com `tone`, só quando a cor diz uma situação (ligada, "Tudo em dia", alerta) ou no destaque fora de lista (canal,
+ *    cabeçalho): accent = contêiner do primary; success, danger, warning, info = fundo -100 com o ícone -600.
  * Tamanhos e ícone: xs 20/16 · sm 32/18 · md 40/20 · lg 56/28 (cabeçalho de página e de detalhe).
  * Decorativo (aria-hidden): o nome vem do texto ao lado.
  */
-withDefaults(defineProps<{ icon: Component; colorIndex?: number; tone?: Tone; size?: 'xs' | 'sm' | 'md' | 'lg' }>(), { size: 'md' });
+withDefaults(defineProps<{ icon: Component; tone?: Tone; size?: 'xs' | 'sm' | 'md' | 'lg' }>(), { size: 'md' });
 const ICON = { xs: 16, sm: 18, md: 20, lg: 28 } as const;
 </script>
 
@@ -19,7 +18,6 @@ const ICON = { xs: 16, sm: 18, md: 20, lg: 28 } as const;
     <span
         class="ods-avatar"
         :class="[`ods-avatar--${size}`, tone && TONE_SOFT[tone]]"
-        :data-color="tone ? undefined : avatarColor(colorIndex)"
         aria-hidden="true"
         ><component :is="icon" :size="ICON[size]"
     /></span>

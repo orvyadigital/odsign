@@ -214,7 +214,7 @@ const menu = (c: Coupon) => [
                     <tr v-for="c in coupons" :key="c.id">
                         <td class="w-full max-w-0">
                             <button type="button" class="flex w-full min-w-0 items-center gap-3 text-left" @click="open(c)">
-                                <UiIconAvatar :icon="BadgePercent" :color-index="c.id" size="md" />
+                                <UiIconAvatar :icon="BadgePercent" size="md" />
                                 <span class="min-w-0">
                                     <span class="block font-medium break-all hover:underline">{{ c.code }}</span>
                                     <span v-if="c.description" v-tooltip.truncated="c.description" class="block truncate text-xs text-on-surface-variant md:max-w-[16rem]">{{ c.description }}</span>

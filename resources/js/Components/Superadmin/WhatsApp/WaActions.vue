@@ -98,7 +98,7 @@ const suggestions = computed(() => props.actions.filter((a) => a.suggested && a.
                     <tr v-for="a in g.items" :key="a.key">
                         <td class="w-full max-w-0">
                             <button type="button" class="flex w-full items-center gap-3 text-left" @click="emit('configure', a)">
-                                <UiIconAvatar :icon="a.category === 'AUTHENTICATION' ? KeyRound : MessageSquareText" tone="accent" />
+                                <UiIconAvatar :icon="a.category === 'AUTHENTICATION' ? KeyRound : MessageSquareText" />
                                 <span class="min-w-0">
                                     <span class="block font-medium hover:underline">{{ a.label }}</span>
                                     <span class="hidden max-w-md text-xs text-on-surface-variant sm:block">{{ a.description }}</span>

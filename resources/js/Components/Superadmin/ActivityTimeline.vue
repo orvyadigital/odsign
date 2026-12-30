@@ -17,7 +17,7 @@ defineProps<{ items: ActivityItem[]; empty?: string }>();
     <ol v-if="items.length" class="relative space-y-4 border-l border-outline-variant pl-5">
         <li v-for="l in items" :key="l.id" class="relative flex items-start gap-3">
             <span class="absolute top-4 -left-[25px] h-2.5 w-2.5 rounded-full ring-4 ring-surface" :class="TONE_DOT[actionTone(l.action)]" aria-hidden="true" />
-            <UiAvatar :name="l.user" :src="l.avatar_url" :color-index="l.user_id ?? 0" size="md" />
+            <UiAvatar :name="l.user" :src="l.avatar_url" size="md" />
             <div class="min-w-0 flex-1">
                 <ActivitySentence :user="l.user" :action="l.action" :target-type="l.target_type" :description="l.description" :impersonated="l.impersonated" />
                 <p v-if="l.changes && l.action === 'updated'" class="mt-0.5 truncate font-mono text-xs text-on-surface-variant" v-tooltip.truncated="Object.keys(l.changes).join(', ')">{{ Object.keys(l.changes).join(', ') }}</p>

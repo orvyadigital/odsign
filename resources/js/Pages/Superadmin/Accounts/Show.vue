@@ -144,7 +144,7 @@ const logUrl = computed(() => route('superadmin.activity', { account: props.acco
     <SuperadminLayout title="Contas e usuários" :back="{ href: route('superadmin.accounts.index'), label: 'Contas e usuários' }">
         <!-- Cabeçalho da conta: situação com o motivo, os números que importam e as ações num menu só. -->
         <DetailHeader :title="account.name">
-            <template #avatar><UiIconAvatar :icon="Building2" :color-index="account.id" size="lg" /></template>
+            <template #avatar><UiIconAvatar :icon="Building2" size="lg" /></template>
             <template #badges>
                 <UiBadge :tone="account.situation.tone">{{ account.situation.label }}</UiBadge>
                 <UiBadge v-if="account.plan" tone="info">{{ account.plan }}</UiBadge>
@@ -212,7 +212,7 @@ const logUrl = computed(() => route('superadmin.activity', { account: props.acco
                     <template v-if="users.length" #actions><UiButton variant="ghost" @click="tab = 'users'">Ver todos</UiButton></template>
                     <ul v-if="users.length" class="space-y-3">
                         <li v-for="u in users.slice(0, 5)" :key="u.id" class="flex items-center gap-3">
-                            <UiAvatar :name="u.name" :src="u.avatar_url" :color-index="u.id" size="md" />
+                            <UiAvatar :name="u.name" :src="u.avatar_url" size="md" />
                             <div class="min-w-0 flex-1">
                                 <p class="flex min-w-0 items-center gap-1.5 text-sm">
                                     <Link v-if="can.users && (!u.is_superadmin || can.team)" :href="route('superadmin.users.show', u.id)" class="ods-row-link truncate font-medium">{{ u.name }}</Link><span v-else class="truncate font-medium">{{ u.name }}</span>
@@ -243,7 +243,7 @@ const logUrl = computed(() => route('superadmin.activity', { account: props.acco
                         <tr v-for="u in users" :key="u.id">
                             <td class="w-full max-w-0">
                                 <div class="flex items-center gap-3">
-                                    <UiAvatar :name="u.name" :src="u.avatar_url" :color-index="u.id" size="md" />
+                                    <UiAvatar :name="u.name" :src="u.avatar_url" size="md" />
                                     <div class="min-w-0">
                                         <p class="flex min-w-0 items-center gap-1.5">
                                             <Link v-if="can.users && (!u.is_superadmin || can.team)" :href="route('superadmin.users.show', u.id)" class="ods-row-link truncate font-medium">{{ u.name }}</Link><span v-else class="truncate font-medium">{{ u.name }}</span>

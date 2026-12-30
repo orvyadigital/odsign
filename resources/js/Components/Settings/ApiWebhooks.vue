@@ -98,7 +98,7 @@ const links = computed(() =>
             </UiCard>
             <UiCard v-for="w in webhooks" :key="w.id" :padded="false">
                 <div class="flex flex-wrap items-start gap-3 px-4 py-4 sm:px-6">
-                    <UiIconAvatar :icon="Webhook" :color-index="w.id" size="md" />
+                    <UiIconAvatar :icon="Webhook" size="md" />
                     <div class="min-w-[12rem] flex-1">
                         <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
                             <span class="break-all">{{ w.url }}</span>

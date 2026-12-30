@@ -184,7 +184,7 @@ function actions(u: U) {
                     <tr v-for="u in users.data" :key="u.id">
                         <td class="w-full max-w-0">
                             <div class="flex items-center gap-3">
-                                <UiAvatar :name="u.name" :src="u.avatar_url" :color-index="u.id" size="md" />
+                                <UiAvatar :name="u.name" :src="u.avatar_url" size="md" />
                                 <div class="min-w-0">
                                     <p class="truncate">{{ u.name }}<span v-if="u.id === meId" class="text-on-surface-variant"> (você)</span></p>
                                     <p class="truncate text-xs text-on-surface-variant">

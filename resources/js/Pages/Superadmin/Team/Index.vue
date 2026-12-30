@@ -136,7 +136,7 @@ onMounted(() => {
                     <tr v-for="m in members" :key="m.id">
                         <td class="w-full max-w-0 md:w-auto md:max-w-none">
                             <div class="flex items-center gap-3">
-                                <UiAvatar :name="m.name" :src="m.avatar_url" :color-index="m.id" size="md" />
+                                <UiAvatar :name="m.name" :src="m.avatar_url" size="md" />
                                 <div class="min-w-0">
                                     <p class="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5"><span class="truncate font-medium">{{ m.name }}</span><UiBadge v-if="m.me" tone="info">Você</UiBadge><UiBadge v-if="m.status !== 'active'" tone="danger">Bloqueado</UiBadge></p>
                                     <p class="truncate text-xs text-on-surface-variant">{{ m.email }}</p>
@@ -192,7 +192,7 @@ onMounted(() => {
                     <UiTabs v-model="addMode" label="Quem adicionar" :tabs="[{ key: 'promote', label: 'Usuário existente' }, { key: 'create', label: 'Novo acesso' }]" class="mb-5" />
                     <div v-if="addMode === 'promote'">
                         <div v-if="picked" class="ods-choice-card flex items-center gap-4" aria-pressed="true">
-                            <UiAvatar :name="picked.name" :src="picked.avatar_url" :color-index="picked.id" size="md" />
+                            <UiAvatar :name="picked.name" :src="picked.avatar_url" size="md" />
                             <div class="min-w-0 flex-1"><p class="ods-choice-card-title truncate">{{ picked.name }}</p><p class="ods-list-detail truncate">{{ picked.email }} · {{ picked.account ?? 'sem conta' }}</p></div>
                             <UiButton variant="ghost" size="sm" :aria-label="`Trocar ${picked.name} por outro usuário`" @click="picked = null">Trocar</UiButton>
                         </div>
@@ -203,7 +203,7 @@ onMounted(() => {
                             <ul v-else-if="results?.length" class="ods-panel mt-2 py-2">
                                 <li v-for="c in results" :key="c.id">
                                     <button type="button" class="ods-list-item" @click="picked = c">
-                                        <UiAvatar :name="c.name" :src="c.avatar_url" :color-index="c.id" size="md" />
+                                        <UiAvatar :name="c.name" :src="c.avatar_url" size="md" />
                                         <span class="min-w-0"><span class="block truncate">{{ c.name }}</span><span class="ods-list-detail truncate">{{ c.email }} · {{ c.account ?? 'sem conta' }}</span></span>
                                     </button>
                                 </li>

@@ -195,7 +195,7 @@ const page = (n: number, list: 'campanhas' | 'pessoas' = 'campanhas') =>
                         <tr v-for="c in rows" :key="c.id">
                             <td class="w-full max-w-0">
                                 <span class="flex items-center gap-3">
-                                    <UiIconAvatar :icon="c.kind === 'single' ? Send : Megaphone" :color-index="c.id" size="md" />
+                                    <UiIconAvatar :icon="c.kind === 'single' ? Send : Megaphone" size="md" />
                                     <span class="min-w-0">
                                         <span class="block truncate font-medium">{{ c.name }}</span>
                                         <span class="block truncate text-xs text-on-surface-variant">{{ c.kind_label }} · {{ detail(c) }}</span>
@@ -251,7 +251,7 @@ const page = (n: number, list: 'campanhas' | 'pessoas' = 'campanhas') =>
                         <tr v-for="t in m.templates" :key="t.id">
                             <td class="w-full max-w-0">
                                 <button type="button" class="flex w-full items-center gap-3 text-left" @click="viewing = t">
-                                    <UiIconAvatar :icon="MessageSquareText" :color-index="t.id" size="md" />
+                                    <UiIconAvatar :icon="MessageSquareText" size="md" />
                                     <span class="min-w-0">
                                         <span class="block truncate font-medium hover:underline">{{ t.name }}</span>
                                         <span class="block truncate text-xs text-on-surface-variant">{{ t.preview.body }}</span>

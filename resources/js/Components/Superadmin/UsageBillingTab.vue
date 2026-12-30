@@ -73,7 +73,7 @@ const progress = (i: UsageInvoiceRow) => (i.status === 'open' ? [i.result_label,
                 <tr v-for="a in usage.accounts" :key="a.id">
                     <td class="w-full max-w-0">
                         <div class="flex items-center gap-3">
-                            <UiIconAvatar :icon="Building2" :color-index="a.id" size="md" />
+                            <UiIconAvatar :icon="Building2" size="md" />
                             <div class="min-w-0">
                                 <Link v-if="seesAccounts" :href="route('superadmin.accounts.show', { account: a.id, tab: 'billing' })" class="ods-row-link block truncate font-medium">{{ a.name }}</Link>
                                 <span v-else class="block truncate font-medium">{{ a.name }}</span>
@@ -107,7 +107,7 @@ const progress = (i: UsageInvoiceRow) => (i.status === 'open' ? [i.result_label,
                 <tr v-for="i in usage.invoices" :key="i.id">
                     <td class="w-full max-w-0">
                         <div class="flex items-center gap-3">
-                            <UiIconAvatar :icon="Building2" :color-index="i.account_id" size="md" />
+                            <UiIconAvatar :icon="Building2" size="md" />
                             <div class="min-w-0">
                                 <Link v-if="seesAccounts" :href="route('superadmin.accounts.show', { account: i.account_id, tab: 'billing' })" class="ods-row-link block truncate font-medium">{{ i.account }}</Link>
                                 <span v-else class="block truncate font-medium">{{ i.account }}</span>

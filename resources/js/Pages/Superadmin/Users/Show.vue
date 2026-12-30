@@ -64,7 +64,7 @@ const os = (ua: string) => (/Windows/.test(ua) ? 'Windows' : /Android/.test(ua) 
     <SuperadminLayout title="Contas e usuários" :back="{ href: route('superadmin.users.index'), label: 'Contas e usuários' }">
         <!-- Cabeçalho do usuário: no celular, os botões descem para uma linha própria. -->
         <DetailHeader :title="user.name">
-            <template #avatar><UiAvatar :name="user.name" :src="user.avatar_url" :color-index="user.id" size="lg" /></template>
+            <template #avatar><UiAvatar :name="user.name" :src="user.avatar_url" size="lg" /></template>
             <template #badges>
                 <UiBadge :tone="status.tone">{{ status.label }}</UiBadge>
                 <UiBadge tone="info">{{ roles[user.role] }}</UiBadge>
