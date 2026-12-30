@@ -29,7 +29,6 @@ trait BillsByUsage
         $this->billing('2026-12-10 15:00:00');
         $this->plans['Uso'] = (new Plan)->forceFill(Arr::except($usage, 'id'));
         $this->plans['Uso']->save();
-        $this->asaas->strictDue = true;
     }
 
     protected function offer(User $user, string ...$features): void

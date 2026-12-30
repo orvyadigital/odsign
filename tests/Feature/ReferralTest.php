@@ -245,7 +245,7 @@ class ReferralTest extends TestCase
         $this->webhook('PAYMENT_RECEIVED', $this->order($referred, $this->team, 'sub_beta'), 'RECEIVED');
 
         $put = collect(Http::recorded())->map(fn ($pair) => $pair[0])->first(fn (HttpRequest $r) => $r->method() === 'PUT');
-        $this->assertSame(['value' => 274.08, 'description' => 'Plano Team Anual (1 mês grátis pela indicação)'], $put->data());
+        $this->assertSame(['value' => 274.08, 'description' => 'Plano Team Anual (1 mês grátis pela indicação)', 'billingType' => 'PIX', 'dueDate' => '2026-12-20'], $put->data());
         $this->assertSame(['pending', 274.08], [$next->fresh()->status, (float) $next->fresh()->value]);
         $this->assertSame(24.92, (float) ReferralReward::where('role', 'referrer')->value('amount'));
     }

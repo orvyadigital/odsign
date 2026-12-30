@@ -6,6 +6,7 @@ use App\Models\Payment;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Billing\BillingReminders;
+use App\Support\Dates;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\BillsWithAsaas;
 use Tests\Support\FakeAsaas;
@@ -92,6 +93,37 @@ class PaymentMethodChangeTest extends TestCase
 
         $this->to('boleto')->assertSessionHas('success', 'Pronto: as próximas cobranças saem por boleto.');
         $this->assertSame(['BOLETO', 'BOLETO'], [$fee->fresh()->billing_type, $this->asaas->payments[$fee->asaas_payment_id]['billingType']]);
+
+        // No Asaas ela vence hoje; aqui o atraso continua contando do vencimento de sempre, também depois do aviso dele.
+        $this->assertSame(['PENDING', Dates::today()], [$this->asaas->payments[$fee->asaas_payment_id]['status'], $this->asaas->payments[$fee->asaas_payment_id]['dueDate']]);
+        $this->asaas->event('PAYMENT_UPDATED', $fee->asaas_payment_id);
+        $this->deliver();
+        $this->assertSame(['overdue', '2027-01-22', 'overdue'], [$fee->fresh()->status, $fee->fresh()->due_date->toDateString(), $sub->fresh()->status]);
+
+        // Paga, o próximo vencimento segue o de sempre.
+        $this->asaas->pay($fee->asaas_payment_id);
+        $this->deliver();
+        $this->assertSame(['received', '2027-01-22', 'active', '2027-02-22'], [$fee->fresh()->status, $fee->fresh()->due_date->toDateString(), $sub->fresh()->status, $sub->fresh()->paidUntil()]);
+    }
+
+    public function test_changing_the_method_does_not_bring_back_who_is_paused_for_debt(): void
+    {
+        $sub = $this->subscribed('credit_card');
+        $this->nextDay(45);
+        $account = $this->admin->account;
+        $this->assertTrue($account->fresh()->pausedForDebt());
+
+        $this->to('pix')->assertSessionHas('success');
+        $this->asaas->event('PAYMENT_UPDATED', $this->fee($sub)->asaas_payment_id);
+        $this->deliver();
+        $this->nextDay();
+        $this->assertTrue($account->fresh()->pausedForDebt());
+
+        foreach ($sub->openFees()->where('status', 'overdue')->pluck('asaas_payment_id') as $id) {
+            $this->asaas->pay($id);
+        }
+        $this->deliver();
+        $this->assertSame('active', $account->fresh()->status);
     }
 
     public function test_without_an_answer_nothing_changes(): void

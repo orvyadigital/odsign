@@ -147,6 +147,7 @@ class PlanChange
             }
         }
         $sub->openFees()->where('status', 'pending')->update(['value' => $value, 'description' => $description]);
+        rescue(fn () => app(Referrals::class)->repriced($sub));
     }
 
     /** A mesma trava do cancelamento e do desfazer: uma mudança na assinatura por vez. */

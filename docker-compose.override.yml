@@ -10,6 +10,14 @@ services:
     environment:
       CLAMAV_SOCKET: /run/clamav/clamd.ctl
     volumes:
+      # O código é só para leitura dentro do contêiner: o app grava em storage, nos caches do Laravel e, para o Superadmin › Versões
+      # consultar o GitHub, no .git (nunca nos ganchos nem na configuração dele, que o root do servidor executa).
+      - ./:/var/www/html:ro
+      - ./storage:/var/www/html/storage
+      - ./bootstrap/cache:/var/www/html/bootstrap/cache
+      - ./.git:/var/www/html/.git
+      - ./.git/hooks:/var/www/html/.git/hooks:ro
+      - ./.git/config:/var/www/html/.git/config:ro
       - /run/clamav:/run/clamav:ro
     ports: !override
       - "127.0.0.1:8000:8000"
@@ -101,10 +109,20 @@ services:
     restart: unless-stopped
   queue:
     container_name: odsign-prod-queue
+    # Como no app: o código só para leitura.
+    volumes: &codigo
+      - ./:/var/www/html:ro
+      - ./storage:/var/www/html/storage
+      - ./bootstrap/cache:/var/www/html/bootstrap/cache
+      - ./.git:/var/www/html/.git
+      - ./.git/hooks:/var/www/html/.git/hooks:ro
+      - ./.git/config:/var/www/html/.git/config:ro
   queue-fast:
     container_name: odsign-prod-queue-fast
+    volumes: *codigo
   scheduler:
     container_name: odsign-prod-scheduler
+    volumes: *codigo
   waha:
     container_name: odsign-prod-waha
 volumes:

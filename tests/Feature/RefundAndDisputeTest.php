@@ -65,6 +65,19 @@ class RefundAndDisputeTest extends TestCase
         $this->assertFalse($this->admin->account->fresh()->sendingPaused());
     }
 
+    public function test_the_team_never_brings_the_refunded_plan_back_for_free(): void
+    {
+        $this->admin->account->forceFill(['free_until' => '2026-12-21'])->save();
+        $sub = $this->contract($this->admin, 'Team', 'credit_card');
+        $this->nextDay(3);
+        $this->reverse($this->firstCharge($sub->id), 'REFUNDED', 'PAYMENT_REFUNDED');
+        $account = $this->admin->account;
+
+        $this->actingAs($this->team)->post(route('superadmin.accounts.status', $account), ['status' => 'active'])
+            ->assertSessionHas('success', 'Conta reativada no plano Starter, porque o pagamento do Team foi estornado. Os dias grátis dela acabaram: para ela voltar a enviar, estenda os dias grátis ou dê uma cortesia em Cobranças.');
+        $this->assertSame(['active', 'Starter', 0], [$account->fresh()->status, $account->fresh()->plan->name, $account->fresh()->limit('max_envelopes_month')]);
+    }
+
     public function test_with_free_days_left_the_account_goes_back_to_the_free_plan(): void
     {
         $sub = $this->contract($this->admin, 'Team');

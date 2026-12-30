@@ -141,8 +141,9 @@ class PlanCancellation
                 [$ends, $unpaid] = [self::endsAt($sub), self::unpaid($sub)];
                 $sub->update(['canceled_at' => now(), 'ends_at' => $ends, 'ending_reminded_at' => null] + PlanChange::cleared() + ['next_billing_type' => null]);
                 $this->markCanceled($sub, $deleted);
-                // O mês grátis que ia numa delas volta a esperar a próxima: se o cancelamento for desfeito, é outra cobrança.
+                // O mês grátis que ia numa delas, ou que já estava descontado da anuidade, volta a esperar a próxima: se o cancelamento for desfeito, é outra cobrança.
                 ReferralReward::where('status', 'pending')->whereIn('payment_id', $sub->payments()->select('id'))->update(['payment_id' => null]);
+                app(Referrals::class)->recover($account->id);
 
                 return [$ends, $unpaid];
             });

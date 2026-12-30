@@ -7,6 +7,7 @@ use App\Models\Concerns\HasNumericKey;
 use App\Models\Concerns\LogsActivity;
 use App\Services\Billing\BillingService;
 use App\Services\Billing\PlanLimits;
+use App\Services\Billing\TrialService;
 use App\Services\Billing\UsageBilling;
 use App\Services\WebhookDispatcher;
 use App\Support\Dates;
@@ -265,6 +266,12 @@ class Account extends Model
         return $this->status === 'suspended' && is_array($this->setting(self::AWAITING_PLAN));
     }
 
+    /** Envios parados porque o pagamento do plano foi estornado, sem outra assinatura no lugar (BillingService::endRefunded). */
+    public function refunded(): bool
+    {
+        return $this->awaitingPlan() && ($this->setting(self::AWAITING_PLAN)['reason'] ?? null) === 'refunded' && ! $this->subscription()->exists();
+    }
+
     /** Envios parados por cobrança vencida (BillingService::suspendOverdue); quitada, voltam sozinhos. */
     public function pausedForDebt(): bool
     {
@@ -340,7 +347,9 @@ class Account extends Model
             if ($this->refresh()->status === ($active ? 'active' : 'suspended')) {
                 return;
             }
-            $this->update([
+            // O plano cujo pagamento foi estornado não volta de graça: a conta reabre no gratuito, com os dias grátis que ela ainda tiver.
+            $free = $active && $this->refunded() ? TrialService::freePlan() : null;
+            $this->update(($free ? ['plan_id' => $free->id] : []) + [
                 'status' => $active ? 'active' : 'suspended',
                 'suspended_at' => $active ? null : now(),
                 'settings' => Arr::except($this->settings ?? [], [self::AWAITING_PLAN, BillingService::SUSPENSION_MARK]),

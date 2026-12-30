@@ -57,12 +57,6 @@ class FakeAsaas
     /** Quantas das próximas cobranças no cartão guardado o banco recusa. */
     public int $declines = 0;
 
-    /**
-     * Mudar uma cobrança vencida exige um vencimento novo, como o Asaas faz (visto no sandbox em 23/12/2026). Desligado para as
-     * mensalidades: a troca da forma de pagamento da vencida (PaymentMethodChange) ainda não o manda.
-     */
-    public bool $strictDue = false;
-
     /** @var array<string, string> código do cartão guardado => cliente dele */
     public array $cards = [];
 
@@ -316,10 +310,15 @@ class FakeAsaas
             return Http::response(['deleted' => true, 'id' => $id]);
         }
         if ($method === 'PUT') {
-            if ($this->strictDue && $pay['status'] === 'OVERDUE' && ($d['dueDate'] ?? '') < Dates::today()) {
+            // Os três são obrigatórios na documentação, mesmo quando só um muda.
+            if (! isset($d['billingType'], $d['value'], $d['dueDate'])) {
+                return self::error(400, 'Informe a forma de pagamento, o valor e o vencimento.');
+            }
+            // Mudar uma cobrança vencida exige um vencimento novo (visto no sandbox em 23/12/2026).
+            if ($pay['status'] === 'OVERDUE' && $d['dueDate'] < Dates::today()) {
                 return self::error(400, 'A data mínima de vencimento para novas cobranças é '.Dates::date(Dates::today()).'.');
             }
-            $this->payments[$id] = $d + (isset($d['dueDate']) ? ['status' => 'PENDING'] : []) + $pay;
+            $this->payments[$id] = $d + ['status' => 'PENDING'] + $pay;
         }
 
         return Http::response($this->payments[$id] + ['bankSlipUrl' => 'https://asaas.test/b/'.$id]);

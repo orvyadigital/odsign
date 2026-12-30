@@ -16,6 +16,7 @@ use App\Support\Phone;
 use App\Support\ShortLink;
 use App\Support\SignupOrigin;
 use App\Support\TaxId;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
@@ -215,7 +216,33 @@ class Referrals
         if (self::$applying) {
             return;
         }
+        $this->recover($accountId);
         ReferralReward::where('account_id', $accountId)->where('status', 'pending')->pluck('id')->each(fn ($id) => $this->applyLater((int) $id));
+    }
+
+    /**
+     * O mês descontado de uma anuidade que não chegou a ser cobrada (o plano foi cancelado ou trocado) volta a esperar a próxima
+     * mensalidade. No plano mensal não: lá a mensalidade cancelada é o próprio mês grátis.
+     */
+    public function recover(int $accountId): void
+    {
+        $this->giveBack(Payment::where('account_id', $accountId)->where('status', 'canceled')->where('description', 'like', '%'.self::YEARLY_NOTE));
+    }
+
+    /** O valor da anuidade em aberto mudou (PlanChange), e com ele saiu o desconto: ele é dado de novo, sobre o valor novo. */
+    public function repriced(Subscription $sub): void
+    {
+        if ($sub->plan?->cycle === 'yearly' && $this->giveBack($sub->openFees()->where('status', 'pending')->getQuery())) {
+            $this->retryPending((int) $sub->account_id);
+        }
+    }
+
+    /** @param  Builder<Payment>  $fees */
+    protected function giveBack(Builder $fees): int
+    {
+        return ReferralReward::whereIn('status', ['pending', 'applied'])->whereIn('payment_id', $fees->select('payments.id'))
+            ->whereHas('referral', fn (Builder $q) => $q->where('status', 'qualified'))
+            ->update(['status' => 'pending', 'payment_id' => null, 'amount' => null, 'applied_at' => null]);
     }
 
     /** Pela fila; se nem isso der, a recompensa continua esperando a próxima mensalidade (retryPending). */
@@ -293,7 +320,8 @@ class Referrals
         }
         $changes = ['value' => round((float) $payment->value - $amount, 2), 'description' => trim(($payment->description ?: 'Plano '.$sub->plan?->name).' '.self::YEARLY_NOTE)];
         if ($remote) {
-            $this->asaas->updatePayment($remote, $changes);
+            // A forma, o valor e o vencimento são obrigatórios no Asaas, também quando só o valor muda.
+            $this->asaas->updatePayment($remote, $changes + ['billingType' => $payment->billing_type, 'dueDate' => $payment->due_date->toDateString()]);
         }
 
         return $changes;

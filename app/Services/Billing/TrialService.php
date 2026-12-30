@@ -140,10 +140,16 @@ class TrialService
         if ($previous && (int) $previous->id !== $leaving && $previous->effectivePrice() <= 0) {
             return $previous;
         }
-        $free = Plan::where('active', true)->where('price', '<=', 0)->orderByDesc('is_public')->orderBy('sort_order')->orderBy('id')->get()
-            ->first(fn (Plan $p) => $p->freeLimited());
+        $free = self::freePlan();
 
         return $free && (int) $free->id !== $leaving ? $free : null;
+    }
+
+    /** O plano gratuito de entrada, ou null se não há nenhum em uso. */
+    public static function freePlan(): ?Plan
+    {
+        return Plan::where('active', true)->where('price', '<=', 0)->orderByDesc('is_public')->orderBy('sort_order')->orderBy('id')->get()
+            ->first(fn (Plan $p) => $p->freeLimited());
     }
 
     /**

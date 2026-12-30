@@ -297,7 +297,7 @@ class UsageCharging
     }
 
     /**
-     * A cobrança no cartão não aceita Pix até mudar de forma. Em aberto, basta a forma; vencida, o Asaas exige um vencimento novo, e por
+     * A cobrança no cartão não aceita Pix até mudar de forma. Vencida, o Asaas exige um vencimento novo, e por
      * isso ela muda logo na primeira recusa, no dia do vencimento.
      */
     public function openPix(Payment $payment): bool
@@ -307,7 +307,7 @@ class UsageCharging
         }
         $late = $payment->status === 'overdue' || $payment->due_date->toDateString() < Dates::today();
         try {
-            $this->asaas->updatePayment($payment->asaas_payment_id, ['billingType' => 'UNDEFINED'] + ($late ? ['dueDate' => Dates::today(), 'value' => (float) $payment->value] : []));
+            $this->asaas->updatePayment($payment->asaas_payment_id, ['billingType' => 'UNDEFINED', 'value' => (float) $payment->value, 'dueDate' => $late ? Dates::today() : $payment->due_date->toDateString()]);
         } catch (AsaasRequestException $e) {
             Log::warning('Pix não liberado na fatura do uso', ['payment' => $payment->id, 'reason' => $e->getMessage()]);
 

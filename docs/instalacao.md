@@ -121,7 +121,13 @@ O que muda em relação ao resto deste documento:
   `app.odsign.com.br` e `verificar.odsign.com.br` (a verificação pública, desde 02/12/2026), redireciona o HTTP com 308, põe o HSTS e o limite de 30 MB e encaminha ao WAF em `127.0.0.1:8090`
   com o IP de quem acessa em `X-ODSign-Client` e a porta de origem em `X-ODSign-Client-Port` (desde 03/12/2026, para os
   registros de acesso; o WAF repassa as duas), como o Caddy fazia. O HMR do superadmin vai ao Vite em `127.0.0.1:5173`
-  pelo mesmo cookie `ods_hmr`. Mudou o arquivo: `nginx -t` e `systemctl reload nginx`.
+  pelo mesmo cookie `ods_hmr`. Mudou o arquivo: `nginx -t` e `systemctl reload nginx`. O registro de erros dele só guarda o que é
+  grave (`error_log … crit`, em uso desde 29/12/2026), porque o aviso comum leva o endereço, com o token de quem assina.
+- **Código só para leitura nos contêineres** (29/12/2026, `docker-compose.override.yml`): em `app`, `queue`, `queue-fast` e `scheduler`,
+  o app grava só em `storage`, `bootstrap/cache`, `/tmp` e no `.git` (a tela de versões consulta o GitHub), nunca nos ganchos nem na
+  configuração do git. Comando que grava no projeto roda num contêiner avulso, com a pasta liberada; por exemplo, o contrato da API:
+  `docker compose run --rm --no-deps -v "$PWD/docs:/var/www/html/docs" app php artisan api:spec`. O contêiner avulso roda como root:
+  confira o dono dos arquivos.
 - **CLI do Superadmin** (23/12/2026): o mesmo arquivo do nginx leva `/superadmin/cli/servidor`, e só esse endereço, ao serviço do
   terminal, fora do WAF ([`modulos/cli.md`](modulos/cli.md)).
 - **Limites do envio** (22/12/2026): 25 MB por arquivo (o app confere e diz) e 30 MB no pedido inteiro, iguais no nginx do

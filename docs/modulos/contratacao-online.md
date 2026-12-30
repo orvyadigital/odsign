@@ -98,7 +98,9 @@ para o administrador da conta, no lugar do item do menu lateral.
   (`DELETE /payments/{id}`) e o próximo vencimento passa um mês; anual → a anuidade seguinte sai com o valor de um mês
   descontado (`PUT /payments/{id}`, `AsaasClient::updatePayment`, nunca abaixo de R$ 5,00). Vale só para as cobranças que
   o Asaas diz serem da assinatura: a avulsa, que aqui também fica ligada a ela, nunca sai de graça. A mensalidade escolhida
-  fica gravada na recompensa antes da chamada: sem resposta do Asaas, a nova tentativa termina a mesma. Para o indicado, o mês
+  fica gravada na recompensa antes da chamada: sem resposta do Asaas, a nova tentativa termina a mesma. O desconto de uma anuidade
+  que não chegou a ser cobrada não se perde (29/12/2026): com o plano cancelado, volta a esperar a próxima cobrança
+  (`Referrals::recover`), e com a mudança para um plano menor é dado de novo sobre o valor novo (`Referrals::repriced`). Para o indicado, o mês
   grátis é o seguinte ao primeiro pago (o primeiro já foi pago quando a recompensa nasce). Sem assinatura paga (quem
   indicou está no Starter, em teste ou cortesia), sem mensalidade gerada ou com a integração do Asaas desligada, fica
   `pending` até uma cobrança chegar pelo webhook (`Referrals::retryPending`). O programa desligado na hora do pagamento não

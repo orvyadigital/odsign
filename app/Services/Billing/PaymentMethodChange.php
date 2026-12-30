@@ -6,6 +6,8 @@ use App\Models\Account;
 use App\Models\ActivityLog;
 use App\Models\Payment;
 use App\Models\Subscription;
+use App\Support\Dates;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Cache;
 use RuntimeException;
 
@@ -13,7 +15,8 @@ use RuntimeException;
  * Trocar o cartão ou a forma de pagamento de quem já assina (decisão de 23/12/2026), sem mudar de plano: a mesma assinatura no Asaas,
  * com o mesmo valor e vencimento.
  *
- * - Pix ou boleto: vale na hora, também para a mensalidade em aberto, inclusive a vencida.
+ * - Pix ou boleto: vale na hora, também para a mensalidade em aberto, inclusive a vencida. Nesta, o Asaas exige um vencimento que não
+ *   passou: lá ela vence hoje, e aqui continua com o de sempre (payments.renewed_due_date), porque trocar de forma não perdoa o atraso.
  * - Cartão: a pessoa o informa na página de pagamento do próprio Asaas, ao pagar a próxima mensalidade em aberto; nenhum dado dele
  *   passa por aqui. Até ela pagar, a forma daqui continua a de antes (next_billing_type), com os lembretes de sempre.
  */
@@ -61,11 +64,13 @@ class PaymentMethodChange
             if ($sub->billing_type !== $type || $sub->next_billing_type) {
                 try {
                     // `updatePendingPayments` leva a troca às mensalidades a vencer; a vencida muda uma a uma, antes.
-                    foreach ($sub->openFees()->where('status', 'overdue')->pluck('asaas_payment_id') as $id) {
-                        $this->asaas->updatePayment($id, ['billingType' => $type]);
+                    foreach ($sub->openFees()->where('status', 'overdue')->get() as $late) {
+                        // Gravado antes: o aviso do Asaas pode chegar antes da resposta.
+                        $late->forceFill(['renewed_due_date' => Dates::today()])->saveQuietly();
+                        $this->asaas->updatePayment($late->asaas_payment_id, ['billingType' => $type, 'value' => (float) $late->value, 'dueDate' => Dates::today()]);
                     }
                     $this->asaas->changeSubscription($sub->asaas_subscription_id, ['billingType' => $type, 'updatePendingPayments' => true]);
-                } catch (AsaasRequestException) {
+                } catch (AsaasRequestException|QueryException) {
                     throw new RuntimeException(self::FAILED);
                 }
                 $sub->update($card ? ['next_billing_type' => $sub->billing_type === $type ? null : $type] : ['billing_type' => $type, 'next_billing_type' => null]);

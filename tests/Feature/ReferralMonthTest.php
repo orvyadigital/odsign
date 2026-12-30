@@ -7,6 +7,7 @@ use App\Models\MarketingEvent;
 use App\Models\Payment;
 use App\Models\ReferralReward;
 use App\Models\User;
+use App\Services\Billing\PlanChange;
 use App\Services\Billing\Referrals;
 use App\Services\FeatureManager;
 use Illuminate\Support\Carbon;
@@ -145,5 +146,32 @@ class ReferralMonthTest extends TestCase
         $price = (float) $this->plans['Team Anual']->price;
         $discounted = round($price - round($price / 12, 2), 2);
         $this->assertSame([$discounted, $discounted, 'applied'], [(float) $next->fresh()->value, (float) $this->asaas->payments[$next->asaas_payment_id]['value'], ReferralReward::where('account_id', $this->referrer->account_id)->value('status')]);
+    }
+
+    public function test_the_yearly_month_survives_the_cancellation_and_a_smaller_plan(): void
+    {
+        $sub = $this->contract($this->referrer, 'Business Anual');
+        $this->refer('beta');
+        Carbon::setTestNow('2027-11-20 12:00:00');
+        $this->asaas->day();
+        $this->deliver();
+        $reward = ReferralReward::where('account_id', $this->referrer->account_id)->sole();
+        $next = fn () => $sub->openFees()->orderBy('due_date')->firstOrFail();
+        $less = fn (string $plan) => round(($price = (float) $this->plans[$plan]->price) - round($price / 12, 2), 2);
+        $this->assertSame(['applied', $less('Business Anual')], [$reward->status, (float) $next()->value]);
+
+        // Um plano menor muda o valor da anuidade já gerada: o desconto volta, sobre o valor novo.
+        app(PlanChange::class)->schedule($this->referrer->account->fresh(), $this->plans['Team Anual']);
+        $this->deliver();
+        $this->assertSame(['applied', $less('Team Anual')], [$reward->fresh()->status, (float) $next()->value]);
+        $this->assertSame($less('Team Anual'), (float) $this->asaas->payments[$next()->asaas_payment_id]['value']);
+
+        // Cancelado, o mês não usado volta a esperar; desfeito, sai na anuidade nova.
+        $this->actingAs($this->referrer->fresh())->post(route('settings.plan.cancel-subscription'))->assertSessionHas('success');
+        $this->deliver();
+        $this->assertSame(['pending', null], [$reward->fresh()->status, $reward->fresh()->payment_id]);
+        $this->actingAs($this->referrer->fresh())->post(route('settings.plan.resume'))->assertSessionHas('success');
+        $this->deliver();
+        $this->assertSame(['applied', $less('Business Anual')], [$reward->fresh()->status, (float) $next()->value]);
     }
 }

@@ -21,7 +21,7 @@ class Payment extends Model
 
     protected $fillable = ['account_id', 'subscription_id', 'value', 'due_date', 'status', 'billing_type', 'description', 'invoice_url', 'asaas_payment_id', 'asaas_reference', 'paid_at'];
 
-    protected $casts = ['value' => 'decimal:2', 'due_date' => 'date', 'paid_at' => 'datetime', 'overdue_warned_at' => 'datetime'];
+    protected $casts = ['value' => 'decimal:2', 'due_date' => 'date', 'renewed_due_date' => 'date', 'paid_at' => 'datetime', 'overdue_warned_at' => 'datetime'];
 
     protected static function booted(): void
     {

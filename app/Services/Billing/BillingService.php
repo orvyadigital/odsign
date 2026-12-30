@@ -723,7 +723,7 @@ class BillingService
         if (! $payment->asaas_payment_id || ! $this->asaas->configured()) {
             return null;
         }
-        $key = 'asaas-boleto:'.$payment->asaas_payment_id.':'.$payment->value.':'.$payment->due_date?->toDateString();
+        $key = 'asaas-boleto:'.$payment->asaas_payment_id.':'.$payment->value.':'.($payment->renewed_due_date ?? $payment->due_date)?->toDateString();
         if ($cached = Cache::get($key)) {
             return $cached;
         }
@@ -1198,12 +1198,18 @@ class BillingService
             }
 
             $from = $payment->status;
+            $due = $this->date($data['dueDate'] ?? null);
+            // Vencida que trocou de forma de pagamento: o vencimento novo é só do Asaas, e aqui ela segue vencida desde o dia de sempre.
+            $renewed = $due !== null && $due === $payment->renewed_due_date?->toDateString();
+            if ($renewed && $from === 'overdue' && $target === 'pending') {
+                $target = 'overdue';
+            }
             $to = $target && $this->canTransition($from, $target, $event) ? $target : $from;
             $changes = [];
             if (is_numeric($data['value'] ?? null)) {
                 $changes['value'] = round((float) $data['value'], 2);
             }
-            if ($due = $this->date($data['dueDate'] ?? null)) {
+            if ($due && ! $renewed) {
                 $changes['due_date'] = $due;
             }
             if (self::text($data, 'invoiceUrl') !== '') {
