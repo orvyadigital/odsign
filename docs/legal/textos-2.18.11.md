@@ -1,6 +1,6 @@
 # Política 2.18.11: o WhatsApp dos convites é o do atendimento
 
-**Situação:** escrita em 30/12/2026, a pedido do dono, e à espera da aprovação dele para ir ao ar. Parte da 2.18.10. Muda só a Política de
+**Situação:** aprovada pelo dono e publicada em 30/12/2026, no site e no app, sem aviso aos administradores. Parte da 2.18.10. Muda só a Política de
 privacidade; os Termos e o Acordo ficam iguais, com a versão nova, porque a versão é uma só para os três.
 
 **Por que mudou:** desde 30/12/2026 os convites, avisos e códigos saem do (45) 3224-5101, o número em que a equipe atende. A 2.18.10 diz que são
@@ -44,6 +44,4 @@ números separados e que ninguém lê as respostas aos convites, o que deixou de
 
 > no WhatsApp de atendimento, o que você nos escrever
 
-**Para o dono decidir:** se avisa os administradores (`legal:notify`), porque a equipe passa a receber as respostas de quem assina.
-
-**Ao publicar:** `LegalInfo` do site e do app com 2.18.11 e 30/12/2026, os textos do `LegalNotify` e o `LegalNotifyTest`.
+**Aviso aos administradores:** não foi enviado, por decisão do dono. O texto está pronto no `LegalNotify` (`php artisan legal:notify`).

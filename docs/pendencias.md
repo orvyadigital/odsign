@@ -57,12 +57,12 @@ decidiu em 23/12/2026.
 
 ### Esperando o dono
 
-1. **Textos legais em vigor: 2.18.10, de 28/12/2026** (`legal/textos-2.18.10.md`), sem aviso aos administradores. Falta só a revisão de um
+1. **Textos legais em vigor: 2.18.11, de 30/12/2026** (`legal/textos-2.18.11.md`), sem aviso aos administradores. Falta só a revisão de um
    advogado.
 2. **Textos legais atrás do que já está ligado.** A proposta está em `legal/textos-2.19.md`, com cada trecho atual, o novo e o motivo.
    A Política e o Acordo 2.18 não citam: o WhatsApp por QR Code (número comum,
    sem os termos de tratamento de dados da plataforma comercial da Meta); o registro do número em hash e da hora da última
-   mensagem recebida, por 24 h (conversa aberta, só quando a Cloud API está em uso); nem a foto do documento pessoal que passa
+   mensagem recebida, por 24 h (conversa aberta, só quando a Cloud API está em uso; na Política, resolvido na 2.18.11); nem a foto do documento pessoal que passa
    pela Meta na Assinatura pelo WhatsApp. Os Termos (9.2) citam só a FreeTSA no carimbo do tempo.
 3. **LGPD:** nomear o encarregado por ato formal, com substituto; cláusulas-padrão da ANPD com os fornecedores de fora;
    relatório de impacto (RIPD) do documento pessoal e da selfie. O Indique e ganhe já está na proposta 2.19 (B27).
@@ -142,8 +142,7 @@ no site, nas lojas e nos textos legais: o roteiro do servidor (fora do repositó
     `integracoes/whatsapp.md`, Modelo de cada ação). **Aplicativo próprio**
     (28/12/2026, mesmo documento): falta uma Assinatura pelo WhatsApp de verdade, a Meta aprovar o nome do número e, no Super Admin
     do Orvya, o dono ligar **Receber eventos no Orvya**; depois, tirar o `WHATSAPP_RELAY_URL` e o repasse.
-    **Número** (30/12/2026): a Política de privacidade (seção 3.4) ainda separa o número dos convites do número do atendimento, que agora
-    são o mesmo, o (45) 3224-5101. Pede um texto novo, com a revisão do dono.
+    **Número** (30/12/2026): os convites e o atendimento usam o mesmo, o (45) 3224-5101, e a Política 2.18.11 já diz isso.
     **Marketing** (26/12/2026, `modulos/whatsapp-marketing.md`, Ordem para começar a enviar): ligado, com a Política 2.18.7
     em vigor, sem aviso aos administradores (`legal/textos-2.18.7.md`), e com os convites na tela desligados. Faltam a nova versão do
     `odsign_plano_uso` com o botão Não quero receber, aprovada pela Meta na conta do (45) 3224-5101, que envia desde 30/12/2026, o artigo da central sobre Meu perfil e a revisão do advogado.

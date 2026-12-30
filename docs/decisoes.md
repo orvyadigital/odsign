@@ -208,6 +208,7 @@ no fim da primeira tabela e mude a regra no `CLAUDE.md` e no documento do assunt
 | 30/12/2026 | A conta cujo plano cancelado já terminou, também o Pague pelo uso, reativada pela equipe, volta no plano gratuito, como a do estorno | Decisão do dono; `docs/integracoes/asaas.md` |
 | 30/12/2026 | Os convites, avisos e códigos do WhatsApp saem do (45) 3224-5101, pelo método Manual, no lugar do (45) 3189-0029; é o mesmo número em que a equipe atende | Decisão do dono; `docs/integracoes/whatsapp.md` |
 | 30/12/2026 | Plano e cobrança em três abas (Plano e consumo, Cobranças e Planos); o consumo num cartão só, com o valor por recurso; os preços por envelope na janela Ver valores; e **Cancelar plano**, contornado, também no Pague pelo uso | Pedido do dono; `docs/modulos/contratacao-online.md` |
+| 30/12/2026 | Política de privacidade 2.18.11, em vigor no dia e sem aviso aos administradores: os convites e os códigos do WhatsApp saem do número do atendimento, e as respostas chegam à equipe | Decisão do dono; `docs/legal/textos-2.18.11.md` |
 
 ## Decisões substituídas
 
