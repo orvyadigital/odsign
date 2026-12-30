@@ -216,6 +216,7 @@ no fim da primeira tabela e mude a regra no `CLAUDE.md` e no documento do assunt
 | 30/12/2026 | Política 2.18.13, em vigor no dia e com a revisão de advogado: a seção 3.3 diz que o chat aparece no site e no aplicativo | Decisão do dono; `docs/legal/textos-2.18.13.md` |
 | 30/12/2026 | Repositório privado, e o GitHub Actions e o pull request liberados aos agentes só com o pedido expresso do dono, como os testes; issue e release seguem fora | Decisão do dono; `CLAUDE.md`, `docs/pendencias.md` |
 | 30/12/2026 | Toda mudança nasce na VPS de teste (`dev.odsign.com.br`, com HMR e dados fictícios), e a produção só recebe, com a ordem do dono, o que ele aprovou lá | Decisão do dono; `CLAUDE.md`, `docs/instalacao.md` |
+| 30/12/2026 | Os convites, avisos e códigos do WhatsApp voltam a sair do (45) 3189-0029, pelo método Manual; o (45) 3224-5101 fica só para o atendimento | Decisão do dono; `docs/integracoes/whatsapp.md` |
 
 ## Decisões substituídas
 
