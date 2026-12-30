@@ -4,7 +4,7 @@
 
 Valem para todo agente, subagente e sessão nova, e **acima de qualquer roteiro, documento ou anotação antiga**, inclusive o resto deste arquivo.
 
-1. **Onde trabalhar.** Sempre direto em `/opt/odsign`, na branch `main` local. Não criar worktree nem outra branch, nem abrir sessão ou subagente com worktree próprio. Conferir `git status` antes de começar: mudança que o agente não fez é de outra sessão, então não desfazer, não guardar com `git stash` e não incluir no próprio commit.
+1. **Onde trabalhar** (30/12/2026). Toda mudança nasce na VPS de teste (`ssh vps-teste`), em `/opt/odsign` de lá, na branch `main`, e aparece ao vivo em `dev.odsign.com.br`. Em `/opt/odsign` da produção nada se edita: ela só recebe, com a ordem do dono, o que ele aprovou no teste (**Do teste à produção**, abaixo). Correção direto na produção, só com a ordem expressa dele, e levada ao teste em seguida. Só a produção entra na VPS de teste, nunca o contrário; banco, arquivo de cliente, `.env` e credencial da produção não vão para lá. Não criar worktree nem outra branch, nem abrir sessão ou subagente com worktree próprio. Conferir `git status` antes de começar: mudança que o agente não fez é de outra sessão, então não desfazer, não guardar com `git stash` e não incluir no próprio commit.
 2. **Testes.** Só rodar quando o dono pedir expressamente. Terminou sem testar: avisar em uma linha.
 3. **GitHub.** Só para sincronizar com a `main` local, nos dois sentidos (fetch, pull, checkout, push e outros comandos comuns do git). O GitHub Actions, com os testes que ele roda, só com o pedido expresso do dono (30/12/2026): sem pedido, não disparar, repetir nem acompanhar execução; se algo só puder ser feito por ele, avisar o dono. Pull request, também só com o pedido expresso dele; abrir um dispara os testes do Actions, e isso se avisa antes. Cada pedido vale para aquela vez, não para as seguintes. Não abrir issue nem release.
 4. **Montagem (build).** Neste servidor, pelo roteiro de montagem, nunca pelo GitHub. Uma tarefa pesada por vez. Se faltar memória ou a montagem for bloqueada, parar e avisar, sem procurar outro caminho. Montar não é publicar: o roteiro nunca publica.
@@ -18,7 +18,25 @@ Valem para todo agente, subagente e sessão nova, e **acima de qualquer roteiro,
 
 ### Como fazer aqui
 
-**`/opt/odsign` é a produção ao vivo:** o PHP salvo aqui vale no site em segundos, mesmo sem commit. Mudar em passos que não quebrem a tela, conferir a sintaxe (`php -l`) e nunca remover um dado que as telas no ar ainda usam. As telas dos clientes só mudam ao publicar.
+**`/opt/odsign` da produção é o site ao vivo:** o PHP que entra ali vale em segundos, então trazer do teste já é publicar, e só se faz com a ordem do dono e depois das cópias no S3. Conferir a sintaxe (`php -l`) antes e nunca remover um dado que as telas no ar ainda usam: elas só mudam no fim, ao publicar.
+
+**Do teste à produção** (o remoto `teste` do git é a pasta da VPS de teste; comandos dados na produção):
+
+```bash
+# antes de começar: igualar o teste à produção
+git push teste main:refs/remotes/producao/main
+ssh vps-teste 'cd /opt/odsign && git merge --ff-only producao/main'   # com commit ainda não publicado lá: git rebase producao/main
+# mudar e fazer o commit na VPS de teste; depois, guardar o commit aqui, sem pôr nada no ar
+git fetch teste
+# com a ordem do dono
+git log --oneline main..teste/main                             # é só o que ele aprovou?
+scripts/backup-db.sh banco && scripts/backup-db.sh versao      # antes do merge, que já põe o PHP no ar
+git merge --ff-only teste/main                                 # com migração: php artisan down --retry=60 no contêiner app antes
+scripts/montar.sh --montar && scripts/publicar.sh --valer
+git push origin main
+```
+
+Há no teste algo que o dono não aprovou: não trazer; levar só até o commit aprovado (`git merge --ff-only <commit>`) ou perguntar. Na VPS de teste, os dados são fictícios, os e-mails ficam em `/__emails/`, o HMR vale para todos, e dependência ou migração nova se aplica lá pelo `docker compose exec`. A configuração própria dela fica fora do git (`docs/instalacao.md`).
 
 **Montar** (`scripts/montar.sh`; telas, vendor e imagem do último commit da `main`, em contêiner com limite de memória e processador):
 

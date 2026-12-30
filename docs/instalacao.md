@@ -85,9 +85,19 @@ O superadmin entra com a senha, mas a área dele só abre depois de ativar a ver
 Segurança; só no desenvolvimento, `SUPERADMIN_TWO_FACTOR=false` no `.env` dispensa.
 Troca de versão pelo painel (Superadmin › Painel › Versões): instale o agente de redeploy uma vez, como root, com `scripts/install-deploy-agent.sh` (detalhes em `docs/superadmin.md`).
 A pasta do projeto é montada ao vivo: o código novo atende desde o `git pull`, antes da migração. Com migração nova, a ordem é
-`php artisan down --retry=60`, `git pull`, `scripts/montar.sh --montar` e `scripts/publicar.sh --valer` (telas, `vendor` e migrações, com as
+`php artisan down --retry=60`, `git merge --ff-only teste/main` (o que foi aprovado na VPS de teste; `CLAUDE.md`, Do teste à produção), `scripts/montar.sh --montar` e `scripts/publicar.sh --valer` (telas, `vendor` e migrações, com as
 cópias no S3 antes), e só então a troca pelo painel. Sem isso, quem usa a parte nova recebe erro por alguns minutos (11/12/2026).
 Nome do host e DNS pelo painel (Superadmin › Configurações › Detalhes da VPS): instale o agente de host uma vez, como root, com `scripts/install-host-agent.sh`.
+
+### Ambiente de teste (30/12/2026)
+
+`dev.odsign.com.br` roda numa VPS separada, com o Orvya de teste ao lado, e é onde toda mudança começa. O acesso é só da produção para ela.
+
+- **Configuração fora do git:** `COMPOSE_FILE=docker-compose.yml:/opt/ambiente/odsign.yml` no `.env` de lá, com WAF, Mailpit (`/__emails/`) e Vite; `APP_ENV=local`, senhas próprias e `SUPERADMIN_TWO_FACTOR=false`.
+- **HMR para todos:** `public/hot` aponta para `storage/framework/vite.hot`. Isso só existe no teste: na produção, nunca.
+- **Entrada:** senha no nginx antes do login do app; ela também barra avisos de outros sistemas (Meta, Asaas).
+- **Dados:** só os do `DemoSeeder`, com a senha das contas trocada. Nunca banco, arquivos, `.env` ou credencial da produção.
+- **Dependência ou migração nova:** `docker compose exec app composer install`, `docker compose exec app php artisan migrate` ou `docker compose run --rm --no-deps vite npm ci` seguido de `docker compose restart vite`.
 
 ### Agentes do host e o que os containers podem alterar
 
