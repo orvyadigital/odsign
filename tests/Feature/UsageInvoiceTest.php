@@ -554,6 +554,18 @@ class UsageInvoiceTest extends TestCase
         $this->assertSame(['active', true], [$user->account->fresh()->status, UsageBilling::onUsage($user->account->fresh())]);
     }
 
+    public function test_leaving_with_a_closed_invoice_to_pay_tells_it_apart_from_the_next_one(): void
+    {
+        Mail::fake();
+        $user = $this->onUsage();
+        $this->sends($user, 14);
+        $this->asaas->declines = 3;
+        $this->firstDay();
+        $this->sends($user, 14);
+        app(UsagePlan::class)->leave($user->account->fresh(), $user);
+        Mail::assertQueued(EnvelopeNotification::class, fn ($m) => str_contains($html = $m->render(), 'Falta pagar R$ 17,91 de faturas já fechadas, em Plano e cobrança.') && str_contains($html, 'O que já foi usado depois delas, R$ 17,91 até agora, sai na fatura do dia 1º.'));
+    }
+
     public function test_the_team_never_brings_the_canceled_usage_back(): void
     {
         $user = $this->onUsage();

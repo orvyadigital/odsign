@@ -54,7 +54,7 @@ function detail(r: Reward): string {
                 </p>
                 <div v-if="!paidPlan" class="mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-outline-variant pt-4 text-sm">
                     <span class="text-on-surface-variant">O mês grátis vale na próxima mensalidade de um plano pago.</span>
-                    <UiButton variant="link" :href="route('settings.plan')">Ver planos</UiButton>
+                    <UiButton variant="link" :href="route('settings.plan', { tab: 'planos' })">Ver planos</UiButton>
                 </div>
             </UiCard>
 

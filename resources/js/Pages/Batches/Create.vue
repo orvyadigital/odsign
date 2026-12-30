@@ -174,7 +174,7 @@ function send() {
                 <UiAlert v-for="w in preview.warnings" :key="w" tone="info" class="mt-4">{{ w }}</UiAlert>
                 <UiAlert v-if="preview.invalid" tone="warning" class="mt-4">As linhas com erro ficam de fora. Corrija a planilha e envie de novo, ou siga só com as linhas prontas.</UiAlert>
                 <UiAlert v-if="overLimit" tone="danger" class="mt-4">
-                    Seu plano permite mais {{ remainingNow }} {{ remainingNow === 1 ? 'envelope' : 'envelopes' }} neste mês, e há {{ preview.valid }} {{ preview.valid === 1 ? 'linha pronta' : 'linhas prontas' }}. Envie menos linhas<template v-if="admin"> ou mude de plano em <Link :href="route('settings.plan')" class="font-medium text-accent-600 hover:underline">Plano e cobrança</Link></template><template v-else> ou fale com o administrador da conta</template>.
+                    Seu plano permite mais {{ remainingNow }} {{ remainingNow === 1 ? 'envelope' : 'envelopes' }} neste mês, e há {{ preview.valid }} {{ preview.valid === 1 ? 'linha pronta' : 'linhas prontas' }}. Envie menos linhas<template v-if="admin"> ou mude de plano em <Link :href="route('settings.plan', { tab: 'planos' })" class="font-medium text-accent-600 hover:underline">Plano e cobrança</Link></template><template v-else> ou fale com o administrador da conta</template>.
                 </UiAlert>
                 <UiTableScroll class="ods-list--bleed mt-4">
                     <table class="ods-table">

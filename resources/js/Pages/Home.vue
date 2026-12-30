@@ -169,6 +169,7 @@ const planBanner = computed(() => {
         tone: warn ? 'warning' : 'primary',
         icon: warn ? TriangleAlert : head.icon,
         action: ['overdue', 'suspended'].includes(p.status) ? 'Ver cobrança' : 'Ver planos',
+        tab: ['overdue', 'suspended'].includes(p.status) ? 'cobrancas' : 'planos',
     };
 });
 </script>
@@ -194,7 +195,7 @@ const planBanner = computed(() => {
                         </span>
                     </div>
                 </div>
-                <UiButton variant="primary" class="ods-plan-banner-action" :href="route('settings.plan')">
+                <UiButton variant="primary" class="ods-plan-banner-action" :href="route('settings.plan', { tab: planBanner.tab })">
                     {{ planBanner.action }}
                 </UiButton>
             </section>

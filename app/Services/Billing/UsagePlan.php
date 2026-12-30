@@ -187,7 +187,9 @@ class UsagePlan
 
             return $fallback;
         });
-        app(AccountAlerts::class)->usageCanceled($account->refresh(), $by, $fallback, $this->billing->balance($account)['total']);
+        $account->refresh();
+        $balance = $this->billing->balance($account);
+        app(AccountAlerts::class)->usageCanceled($account, $by, $fallback, $balance['total'], $balance['open']);
 
         return $fallback;
     }

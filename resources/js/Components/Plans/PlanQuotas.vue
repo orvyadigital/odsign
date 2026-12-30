@@ -15,7 +15,7 @@ const unlimited = computed(() => props.quotas.filter((q) => q.unlimited));
 <template>
     <div>
         <ul v-if="limited.length" class="space-y-0.5">
-            <li v-for="q in limited" :key="q.key" class="flex flex-wrap items-baseline gap-x-1.5">
+            <li v-for="q in limited" :key="q.key" class="flex items-baseline gap-x-1.5">
                 <span class="text-lg font-semibold">{{ q.value }}</span><span class="text-sm text-on-surface-variant">{{ q.text }}</span>
             </li>
         </ul>

@@ -24,9 +24,9 @@ const admin = computed(() => page.props.auth.user?.role === 'admin');
     <p v-if="plan && inline" class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-on-surface-variant">
         <Lock :size="18" class="shrink-0 text-on-surface-variant" />
         <span class="min-w-0"><slot :plan="plan">{{ label }} faz parte do plano {{ plan }}.</slot></span>
-        <UiButton v-if="admin" variant="link" external :href="route('settings.plan')" target="_blank" rel="noopener">Ver planos<span class="sr-only"> (abre em outra aba)</span></UiButton>
+        <UiButton v-if="admin" variant="link" external :href="route('settings.plan', { tab: 'planos' })" target="_blank" rel="noopener">Ver planos<span class="sr-only"> (abre em outra aba)</span></UiButton>
     </p>
-    <UiButton v-else-if="plan && admin" variant="secondary" :href="route('settings.plan')">
+    <UiButton v-else-if="plan && admin" variant="secondary" :href="route('settings.plan', { tab: 'planos' })">
         <Lock :size="18" class="shrink-0" /><span class="break-words">{{ label }} · Plano {{ plan }}</span>
     </UiButton>
     <span v-else-if="plan" class="inline-flex items-center gap-2 text-sm text-on-surface-variant">

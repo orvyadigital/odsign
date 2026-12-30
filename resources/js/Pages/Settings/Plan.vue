@@ -1,12 +1,16 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Head, router, usePage } from '@inertiajs/vue3';
-import { Barcode, Check, Clock, CreditCard, ExternalLink, Link2, Package, QrCode, Send, Sms, Users, WhatsApp } from '@/icons';
+import { Barcode, Check, Clock, CreditCard, ExternalLink, Package, QrCode } from '@/icons';
 import SettingsLayout from '@/Layouts/SettingsLayout.vue';
 import PlanCompare from '@/Components/Plans/PlanCompare.vue';
+import PlanConsumption from '@/Components/Plans/PlanConsumption.vue';
 import PlanIncluded from '@/Components/Plans/PlanIncluded.vue';
 import PlanQuotas from '@/Components/Plans/PlanQuotas.vue';
-import UsageSection from '@/Components/Plans/UsageSection.vue';
+import UsageDialog from '@/Components/Plans/UsageDialog.vue';
+import UsageInvoices from '@/Components/Plans/UsageInvoices.vue';
+import UsageNotices from '@/Components/Plans/UsageNotices.vue';
+import UsagePrices from '@/Components/Plans/UsagePrices.vue';
 import type { UsageBilling } from '@/Components/Plans/usage';
 import { unlimitedPhrase, type PlanComparison, type PlanIncluded as Included, type PlanQuota, type PlanUnlimited } from '@/Components/Plans/plans';
 import UiAlert from '@/Components/ui/UiAlert.vue';
@@ -18,12 +22,20 @@ import UiCollapseHeading from '@/Components/ui/UiCollapseHeading.vue';
 import UiDetail from '@/Components/ui/UiDetail.vue';
 import UiSegmented from '@/Components/ui/UiSegmented.vue';
 import UiModal from '@/Components/ui/UiModal.vue';
-import UiProgress from '@/Components/ui/UiProgress.vue';
+import UiPageTabs from '@/Components/ui/UiPageTabs.vue';
+import UiSwitch from '@/Components/ui/UiSwitch.vue';
 import UiTableScroll from '@/Components/ui/UiTableScroll.vue';
 import UiTooltip from '@/Components/ui/UiTooltip.vue';
+import { useTabUrl } from '@/composables/useTabUrl';
 import { formatDate, money } from '@/lib/format';
 import { scrollToElement } from '@/lib/scroll';
-import { billingTone, usageTone } from '@/lib/tones';
+import { billingTone } from '@/lib/tones';
+
+/**
+ * Configurações › Plano e cobrança, em três abas (30/12/2026): Plano e consumo (o plano atual, o uso do mês e o excedente),
+ * Cobranças (as mensalidades, as faturas do uso e o cartão) e Planos (os que estão à venda e o Pague pelo uso). A aba fica no
+ * endereço (`?tab=cobrancas`, `?tab=planos`); os avisos que pedem uma ação ficam acima delas, à vista em qualquer uma.
+ */
 
 interface Offer {
     key: string;
@@ -158,7 +170,6 @@ const changePlan = () => changeTo.value && router.post(route('settings.plan.chan
 const keepPlan = () => router.post(route('settings.plan.keep'), {}, busyChanging);
 const isScheduled = (o: Offer) => !!props.scheduled && planFor(o)?.id === props.scheduled.plan_id;
 
-
 // Trocar a forma de pagamento: Pix e boleto valem na hora; o cartão se informa na página do Asaas, ao pagar a próxima cobrança.
 const METHODS: { value: PayMethod; label: string; icon: typeof CreditCard }[] = [
     { value: 'credit_card', label: 'Cartão de crédito', icon: CreditCard },
@@ -183,7 +194,6 @@ function cancelPending() {
 
 // Cancelar o plano: confirmação com o que acontece (a cobrança recorrente para na hora e o plano segue até o vencimento pago).
 // No "acessar como", o botão não aparece (cancelar é decisão do próprio cliente; o servidor também recusa).
-const impersonating = computed(() => !!usePage().props.auth.impersonating);
 const cancelOpen = ref(false);
 const canceling = ref(false);
 function cancelPlan() {
@@ -225,29 +235,39 @@ function showIncluded() {
     scrollToElement(document.getElementById('incluido-planos'), 'start');
 }
 
-// Uso do mês nos cartões de destaque: limite nulo = ilimitado e 0 = não incluído (sem barra nem "de"); a barra e a cor do
-// usageTone só quando há limite (70% aviso, 90% perigo).
-const num = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
-const usageCards = computed(() =>
-    [
-        { key: 'envelopes', label: 'Envelopes neste mês', icon: Send, ...props.usage.envelopes },
-        { key: 'users', label: 'Usuários da conta', icon: Users, ...props.usage.users },
-        { key: 'whatsapp', label: 'WhatsApp neste mês', icon: WhatsApp, ...props.usage.whatsapp },
-        { key: 'sms', label: 'SMS neste mês', icon: Sms, ...props.usage.sms },
-        ...(props.links
-            ? [
-                  { key: 'links', label: 'Links curtos neste mês', icon: Link2, ...props.links.links },
-                  { key: 'endings', label: 'Finais personalizados', icon: Link2, ...props.links.custom },
-              ]
-            : []),
-    ].map(({ key, label, icon, used, limit }) => {
-        // Os finais personalizados são por vez, e não por mês: usar todos é o normal, sem barra nem alerta.
-        const pct = limit && key !== 'endings' ? Math.min(100, Math.round((used / limit) * 100)) : 0;
-        return { key, label, icon, used, limit, pct, note: limit === null ? 'ilimitado' : limit === 0 ? (key === 'envelopes' && sendingPaused.value ? 'envios parados' : 'não incluído') : key === 'endings' ? 'por vez' : `${pct}% usado` };
-    }),
-);
-/** "Mudar de plano" / "Ver planos": desce até os planos. */
-const showPlans = () => scrollToElement(document.getElementById('planos-titulo'), 'start');
+// Pague pelo uso: ativar, o cartão e o excedente numa janela; os valores e o cancelamento, cada um na sua.
+const impersonating = computed(() => !!usePage().props.auth.impersonating);
+const usageMode = ref<'usage' | 'overage' | 'card' | null>(props.usageBilling?.open && !impersonating.value ? 'usage' : null);
+const pricesOpen = ref(false);
+const leaveOpen = ref(false);
+const usageBusy = ref(false);
+const trackUsage = { preserveScroll: true, onStart: () => (usageBusy.value = true), onFinish: () => (usageBusy.value = false) };
+/** O que vem na próxima fatura: o mês em curso e o que ficou abaixo do mínimo. As já fechadas seguem a pagar na aba Cobranças. */
+const nextInvoice = computed(() => (props.usageBilling ? props.usageBilling.balance.current + props.usageBilling.balance.carried : 0));
+const leaveUsage = () => router.post(route('settings.plan.usage.leave'), {}, { ...trackUsage, onSuccess: () => (leaveOpen.value = false) });
+/** Ligar pede a confirmação do preço; desligar vale na hora. */
+const overage = computed({
+    get: () => !!props.usageBilling?.overage?.on,
+    set: (on) => (on ? (usageMode.value = 'overage') : router.post(route('settings.plan.overage'), { on: false }, trackUsage)),
+});
+const usageOffered = computed(() => !!props.usageBilling && props.usageBilling.offered && !props.usageBilling.on && !props.usageBilling.starts_on);
+
+// Abas. Quem vem com um plano escolhido, ou com os envios parados, começa em Planos; com uma fatura do uso a pagar, em Cobranças.
+const usageBills = computed(() => !!props.usageBilling && (props.usageBilling.on || !!props.usageBilling.card || props.usageBilling.invoices.length > 0));
+const billsPending = computed(() => props.payments.some((p) => p.status === 'overdue') || !!props.usageBilling?.invoices.some((i) => i.payable || i.status === 'overdue'));
+const tabs = computed(() => [
+    { key: 'consumo', label: 'Plano e consumo' },
+    ...(props.payments.length || usageBills.value ? [{ key: 'cobrancas', label: 'Cobranças', tone: billsPending.value ? ('danger' as const) : null, toneLabel: 'há cobrança a pagar' }] : []),
+    { key: 'planos', label: 'Planos' },
+]);
+const firstTab = () => {
+    if (props.selected || props.usageBilling?.open || props.change?.open || paused.value || props.awaitingPlan) return 'planos';
+    return props.usageBilling?.invoices.some((i) => i.payable) ? 'cobrancas' : 'consumo';
+};
+const tab = useTabUrl(firstTab(), tabs.value.map((t) => t.key));
+// Ativado o Pague pelo uso, a pessoa vê o consumo; a aba que deixou de existir (o cartão removido, sem faturas) volta à primeira.
+watch(() => props.usageBilling?.on, (on) => on && (tab.value = 'consumo'));
+watch(tabs, (list) => !list.some((t) => t.key === tab.value) && (tab.value = 'consumo'));
 
 // Mensalidade vencida: até quando pagar (a data que já passou vira "agora"; os envios estão para parar).
 const payBy = computed(() => {
@@ -270,7 +290,7 @@ const subscriptionTone = computed(() => billingTone(props.subscription?.status))
 <template>
     <Head title="Plano e cobrança" />
     <SettingsLayout title="Plano e cobrança">
-        <div class="grid grid-cols-1 gap-6">
+        <div class="mb-6 grid grid-cols-1 gap-6 empty:hidden">
             <UiAlert v-if="overdue" tone="danger" :title="overdue.count === 1 ? 'Cobrança vencida' : `${overdue.count.toLocaleString('pt-BR')} cobranças vencidas`">
                 {{ overdue.count === 1 ? 'A cobrança' : 'A mais antiga' }} de <b>{{ money(overdue.value) }}</b> venceu em {{ formatDate(overdue.due_date) }}.
                 <template v-if="overdue.paused">O envio de envelopes está parado e volta assim que {{ overdue.count === 1 ? 'ela for paga' : 'todas forem pagas' }}. Os documentos continuam disponíveis.</template>
@@ -334,37 +354,46 @@ const subscriptionTone = computed(() => billingTone(props.subscription?.status))
                                 ? `O plano ${awaitingPlan.plan ?? ''} foi cancelado e o período pago terminou.`
                                 : `Os dias grátis do plano ${awaitingPlan.plan ?? 'gratuito'} terminaram.`
                     }}
-                    Para voltar a enviar envelopes, contrate um dos planos pagos abaixo. Tudo o que você já enviou continua disponível, e quem recebeu um envelope ainda pode
+                    Para voltar a enviar envelopes, contrate um plano pago. Tudo o que você já enviou continua disponível, e quem recebeu um envelope ainda pode
                     assinar.
                 </p>
+                <template v-if="tab !== 'planos'" #action><UiButton variant="ghost" @click="tab = 'planos'">Ver planos</UiButton></template>
             </UiAlert>
             <UiAlert v-else-if="paused" tone="warning" :title="trialEnded ? 'Seu teste grátis terminou' : 'Seus dias grátis terminaram'">
                 <p>
-                    Para voltar a enviar envelopes, contrate um dos planos pagos abaixo. Tudo o que você já enviou continua disponível, e quem recebeu um envelope ainda pode
+                    Para voltar a enviar envelopes, contrate um plano pago. Tudo o que você já enviou continua disponível, e quem recebeu um envelope ainda pode
                     assinar.
                 </p>
+                <template v-if="tab !== 'planos'" #action><UiButton variant="ghost" @click="tab = 'planos'">Ver planos</UiButton></template>
             </UiAlert>
             <UiAlert v-else-if="freePeriod && (freePeriod.days_left ?? 99) <= 7" tone="info" title="Seus dias grátis estão acabando">
                 <p>
                     O plano {{ plan?.name }} é grátis até <b>{{ formatDate(freePeriod.until) }}</b><template v-if="freePeriod.days_left === 1"> (hoje é o último dia)</template> e
                     não é renovado. Contrate um plano para continuar: sem ele, o envio de envelopes para no dia seguinte.
                 </p>
+                <template v-if="tab !== 'planos'" #action><UiButton variant="ghost" @click="tab = 'planos'">Ver planos</UiButton></template>
             </UiAlert>
 
             <UiAlert v-if="referralWelcome" tone="accent" title="Você chegou por uma indicação">
                 <p>Ao fazer o primeiro pagamento de um plano pago, você e quem indicou ganham 1 mês grátis, na mensalidade seguinte.</p>
             </UiAlert>
 
-            <!-- Seu plano (12/12/2026): um cartão só, com o plano, a situação da assinatura e as ações no topo e o uso do mês nos
-                 cartões de destaque (.ods-feature-card), com a barra só quando há limite. -->
+        </div>
+
+        <UiPageTabs v-model="tab" :tabs="tabs" label="Seções de Plano e cobrança" />
+
+        <section v-show="tab === 'consumo'" aria-label="Plano e consumo" class="grid grid-cols-1 gap-6">
+            <UsageNotices v-if="usageBilling" :usage="usageBilling" :plan-name="plan?.name ?? null" :readonly="impersonating" />
+
             <UiCard title="Seu plano">
                 <template #actions>
-                    <UiButton v-if="cancellation && !impersonating" variant="ghost" @click="cancelOpen = true">Cancelar plano</UiButton>
-                    <UiButton variant="secondary" @click="showPlans">{{ paidNow ? 'Mudar de plano' : 'Ver planos' }}</UiButton>
+                    <UiButton v-if="usageBilling?.on && !impersonating" variant="secondary" @click="leaveOpen = true">Cancelar plano</UiButton>
+                    <UiButton v-else-if="cancellation && !impersonating" variant="secondary" @click="cancelOpen = true">Cancelar plano</UiButton>
+                    <UiButton variant="secondary" @click="tab = 'planos'">{{ paidNow ? 'Mudar de plano' : 'Ver planos' }}</UiButton>
                 </template>
                 <div class="flex flex-wrap items-center gap-x-10 gap-y-4">
                     <!-- O plano atual: um bloco branco, com o ícone e os textos em cinza e o nome grande no primary (24/12/2026). -->
-                    <div class="ods-plan-tile">
+                    <div class="ods-plan-tile max-sm:w-full">
                         <span class="ods-plan-tile-icon" aria-hidden="true"><Package :size="24" /></span>
                         <div class="min-w-0">
                             <p class="ods-plan-tile-label">Plano atual</p>
@@ -399,23 +428,21 @@ const subscriptionTone = computed(() => billingTone(props.subscription?.status))
                     <p v-else-if="trialEnded" class="text-sm text-on-surface-variant">Teste grátis encerrado: envio de envelopes pausado até assinar.</p>
                 </div>
 
-                <h3 class="mt-6 mb-3 text-sm font-medium text-on-surface-variant">Uso</h3>
-                <ul class="grid grid-cols-1 gap-3 sm:grid-cols-2" :class="usageCards.length > 4 ? 'xl:grid-cols-3' : 'xl:grid-cols-4'">
-                    <li v-for="u in usageCards" :key="u.key" class="ods-feature-card">
-                        <span class="ods-feature-card-icon" aria-hidden="true"><component :is="u.icon" :size="24" /></span>
-                        <div class="ods-feature-card-body">
-                            <p class="ods-feature-card-value">{{ num(u.used) }}<span v-if="u.limit" class="text-base font-medium text-on-surface-variant"> de {{ num(u.limit) }}</span></p>
-                            <p class="ods-feature-card-text">{{ u.label }} · <span :class="{ 'font-medium text-danger-600': u.pct >= 90 }">{{ u.note }}</span></p>
-                            <UiProgress v-if="u.limit && u.key !== 'endings'" class="mt-2" :value="u.pct" :tone="usageTone(u.pct)" />
-                        </div>
-                    </li>
-                </ul>
             </UiCard>
 
-            <UsageSection v-if="usageBilling" :usage="usageBilling" :plan-name="plan?.name ?? null" :document="payer.document" :phone="payer.phone" :readonly="impersonating" />
+            <PlanConsumption :usage="usage" :links="links" :billing="usageBilling" :paused="sendingPaused" :today="today" @prices="pricesOpen = true" />
 
-            <!-- Cobranças logo abaixo do plano atual: as recentes e as que esperam pagamento à vista, o resto em "Ver todas". -->
-            <UiCard v-if="payments.length" title="Cobranças" :padded="false">
+            <UiCard v-if="usageBilling?.overage && !usageBilling.on" title="Excedente">
+                <UiSwitch v-model="overage" :disabled="impersonating || usageBusy || (!usageBilling.overage.on && !!usageBilling.overage.blocker)" label="Continuar enviando depois do limite do plano" :description="`Cada envelope além do limite custa ${money(usageBilling.price.overage)}, numa fatura separada da mensalidade.`" />
+                <p v-if="usageBilling.overage.blocker && !usageBilling.overage.on" class="mt-4 text-sm text-on-surface-variant">{{ usageBilling.overage.blocker }}</p>
+            </UiCard>
+        </section>
+
+        <section v-show="tab === 'cobrancas'" aria-label="Cobranças" class="grid grid-cols-1 gap-6">
+            <UsageInvoices v-if="usageBilling && usageBills" :usage="usageBilling" :readonly="impersonating" @card="usageMode = 'card'" />
+
+            <!-- As mensalidades: as recentes e as que esperam pagamento à vista, o resto em "Ver todas". -->
+            <UiCard v-if="payments.length" :title="usageBills ? 'Mensalidades' : 'Cobranças'" :padded="false">
                 <UiTableScroll label="Cobranças">
                     <table class="ods-table">
                         <thead>
@@ -454,11 +481,25 @@ const subscriptionTone = computed(() => billingTone(props.subscription?.status))
                     <UiButton variant="ghost" :aria-expanded="allPayments" @click="allPayments = !allPayments">{{ allPayments ? 'Mostrar menos' : `Ver todas as ${payments.length.toLocaleString('pt-BR')} cobranças` }}</UiButton>
                 </template>
             </UiCard>
+        </section>
+
+        <section v-show="tab === 'planos'" aria-label="Planos" class="grid grid-cols-1 gap-6">
+            <UiCard v-if="usageBilling && usageOffered" title="Pague pelo uso">
+                <template #actions>
+                    <UiButton variant="secondary" @click="pricesOpen = true">Ver valores</UiButton>
+                    <UiButton v-if="!usageBilling.blocker && !impersonating" variant="primary" @click="usageMode = 'usage'">Ativar</UiButton>
+                </template>
+                <div class="space-y-2 text-sm">
+                    <p class="text-base font-medium">Sem mensalidade. Você usa no mês e paga depois, no cartão.</p>
+                    <p class="text-on-surface-variant">Todos os recursos, usuários e WhatsApp sem limite, e a fatura só do que você usar.</p>
+                    <p v-if="usageBilling.blocker" class="text-on-surface-variant">{{ usageBilling.blocker }}</p>
+                </div>
+            </UiCard>
 
             <section aria-labelledby="planos-titulo">
                 <div class="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
                     <div class="min-w-[12rem] flex-1">
-                        <h2 id="planos-titulo" class="scroll-mt-24 text-xl font-semibold">Planos</h2>
+                        <h2 id="planos-titulo" class="text-xl font-semibold">Escolha um plano</h2>
                         <p class="text-sm text-on-surface-variant">
                             <b v-if="allUnlimited" class="font-semibold text-accent-600">{{ allUnlimited }} em todos os planos. </b>Preços em reais. A renovação é automática no fim de cada ciclo.
                         </p>
@@ -580,7 +621,37 @@ const subscriptionTone = computed(() => billingTone(props.subscription?.status))
                     </UiCard>
                 </div>
             </section>
-        </div>
+        </section>
+
+        <template v-if="usageBilling">
+            <UsageDialog :mode="usageMode" :usage="usageBilling" :plan-name="plan?.name ?? null" :document="payer.document" :phone="payer.phone" @close="usageMode = null" />
+
+            <UiModal v-model:open="pricesOpen" title="Valores do Pague pelo uso" size="md">
+                <div class="space-y-4 text-sm">
+                    <UsagePrices :usage="usageBilling" />
+                    <p class="text-on-surface-variant">Cada faixa vale só para os envelopes dela. Usuários, WhatsApp e SMS estão incluídos.</p>
+                </div>
+                <template #footer>
+                    <UiButton variant="ghost" @click="pricesOpen = false">Fechar</UiButton>
+                </template>
+            </UiModal>
+
+            <UiModal v-model:open="leaveOpen" title="Cancelar o plano Pague pelo uso?" size="md">
+                <div class="space-y-3 text-sm">
+                    <p v-if="usageBilling.balance.open">Falta pagar <b>{{ money(usageBilling.balance.open) }}</b> de faturas já fechadas, na aba Cobranças.</p>
+                    <p v-if="nextInvoice">O que você já usou<template v-if="usageBilling.balance.open"> depois delas</template>, <b>{{ money(nextInvoice) }}</b> até agora, vem na fatura de {{ formatDate(usageBilling.closes_on) }}.</p>
+                    <p v-if="!usageBilling.balance.total">Não há nada a pagar.</p>
+                    <p class="text-on-surface-variant">
+                        {{ usageBilling.fallback ? `A conta vai agora para o plano ${usageBilling.fallback}, com os envelopes grátis que restarem neste mês.` : 'O envio de envelopes para agora, até você contratar um plano ou voltar ao Pague pelo uso. Seus envelopes, documentos e modelos continuam disponíveis.' }}
+                    </p>
+                    <p v-if="usageBilling.links_after">{{ usageBilling.links_after }}</p>
+                </div>
+                <template #footer>
+                    <UiButton variant="ghost" :disabled="usageBusy" @click="leaveOpen = false">Manter o plano</UiButton>
+                    <UiButton variant="danger" :loading="usageBusy" @click="leaveUsage">Cancelar plano</UiButton>
+                </template>
+            </UiModal>
+        </template>
 
         <UiModal v-model:open="cancelOpen" :title="`Cancelar o plano ${plan?.name ?? ''}?`" size="md">
             <div v-if="cancellation" class="space-y-3 text-sm">

@@ -341,7 +341,7 @@ async function poll() {
             if (gone) left = null;
             else if (res.order?.state === 'paid') order.value = res.order;
         } else if (gone) {
-            if (!props.onSale) return router.visit(route('settings.plan'));
+            if (!props.onSale) return router.visit(route('settings.plan', { tab: 'planos' }));
             order.value = null;
             void fail('O pagamento não foi concluído e nada foi cobrado. Tente de novo ou escolha outra forma de pagamento.');
             return;

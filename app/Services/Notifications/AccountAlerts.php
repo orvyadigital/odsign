@@ -228,14 +228,17 @@ class AccountAlerts
     }
 
     /** Pague pelo uso cancelado (UsagePlan::leave): sino para os outros administradores e e-mail para todos, como comprovante. */
-    public function usageCanceled(Account $account, User $by, ?Plan $fallback, float $balance): void
+    public function usageCanceled(Account $account, User $by, ?Plan $fallback, float $balance, float $open = 0): void
     {
-        NotificationCenter::safely(function () use ($account, $by, $fallback, $balance) {
+        NotificationCenter::safely(function () use ($account, $by, $fallback, $balance, $open) {
+            // As faturas já fechadas ($open) seguem a pagar; só o resto vai para a do dia 1º.
+            $next = round($balance - $open, 2);
             $admins = $this->admins($account);
             $this->center->send($admins->reject(fn (User $u) => (int) $u->id === (int) $by->id), 'billing.plan_canceled', ['plan' => 'Pague pelo uso', 'usage' => true, 'by' => $by->name], 'account', $account->id, 'usage-canceled:'.$account->id.':'.now()->getTimestamp(), once: true);
             $this->mail($admins, 'billing.plan_canceled', 'Pague pelo uso cancelado', 'O Pague pelo uso foi cancelado', [
                 'icon' => 'cancelado',
-                'lead' => $by->name.' cancelou o Pague pelo uso da conta '.$account->name.'. '.($balance > 0 ? 'O que já foi usado, '.self::money($balance).' até agora, sai na fatura do dia 1º. ' : 'Não há nada a pagar. ')
+                'lead' => $by->name.' cancelou o Pague pelo uso da conta '.$account->name.'. '.($open > 0 ? 'Falta pagar '.self::money($open).' de faturas já fechadas, em Plano e cobrança. ' : '')
+                    .($next > 0 ? 'O que já foi usado'.($open > 0 ? ' depois delas' : '').', '.self::money($next).' até agora, sai na fatura do dia 1º. ' : '').($balance > 0 ? '' : 'Não há nada a pagar. ')
                     .($fallback ? 'A conta está agora no plano '.$fallback->name.'.' : 'O envio de envelopes está parado até você contratar um plano. Seus envelopes, documentos e modelos continuam disponíveis.')
                     .(($links = app(ShortUrls::class)->customsAfter($account, $fallback)) ? ' '.$links : ''),
             ]);

@@ -15,7 +15,7 @@ export function useFeature() {
     const lockedMap = computed(() => (page.props.locked ?? {}) as Record<string, string>);
     const locked = (key: string): string | null => (features.value[key] === false ? (lockedMap.value[key] ?? null) : null);
     function openLocked(key: string, label: string) {
-        if (page.props.auth.user?.role === 'admin') router.visit(route('settings.plan'));
+        if (page.props.auth.user?.role === 'admin') router.visit(route('settings.plan', { tab: 'planos' }));
         else toast(`${label} fazem parte do plano ${locked(key) ?? ''}. Fale com o administrador da conta.`, 'info');
     }
     return {

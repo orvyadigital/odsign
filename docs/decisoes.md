@@ -207,6 +207,7 @@ no fim da primeira tabela e mude a regra no `CLAUDE.md` e no documento do assunt
 | 29/12/2026 | Trocar a forma de pagamento da mensalidade vencida não zera o atraso; o mês grátis da indicação não se perde na anuidade cancelada ou trocada; a conta reativada pela equipe depois de um estorno volta no plano gratuito; o código do projeto fica só para leitura nos contêineres da produção | Decisão do dono, depois da revisão geral; `docs/integracoes/asaas.md`, `docs/modulos/contratacao-online.md`, `docs/instalacao.md` |
 | 30/12/2026 | A conta cujo plano cancelado já terminou, também o Pague pelo uso, reativada pela equipe, volta no plano gratuito, como a do estorno | Decisão do dono; `docs/integracoes/asaas.md` |
 | 30/12/2026 | Os convites, avisos e códigos do WhatsApp saem do (45) 3224-5101, pelo método Manual, no lugar do (45) 3189-0029; é o mesmo número em que a equipe atende | Decisão do dono; `docs/integracoes/whatsapp.md` |
+| 30/12/2026 | Plano e cobrança em três abas (Plano e consumo, Cobranças e Planos); o consumo num cartão só, com o valor por recurso; os preços por envelope na janela Ver valores; e **Cancelar plano**, contornado, também no Pague pelo uso | Pedido do dono; `docs/modulos/contratacao-online.md` |
 
 ## Decisões substituídas
 

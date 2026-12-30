@@ -2,13 +2,14 @@
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import CardFields from '@/Components/Plans/CardFields.vue';
+import UsagePrices from '@/Components/Plans/UsagePrices.vue';
 import UiAlert from '@/Components/ui/UiAlert.vue';
 import UiButton from '@/Components/ui/UiButton.vue';
 import UiCheckbox from '@/Components/ui/UiCheckbox.vue';
 import UiModal from '@/Components/ui/UiModal.vue';
 import { formatDate, money } from '@/lib/format';
 import { focusInvalid, scrollToElement } from '@/lib/scroll';
-import { envelopes, tierRows, type UsageBilling } from './usage';
+import { envelopes, type UsageBilling } from './usage';
 
 /**
  * Ativar o Pague pelo uso, ligar o excedente ou trocar o cartão, numa janela só: o que se paga e quando, o cartão (se ainda não há um) e
@@ -71,26 +72,7 @@ async function submit() {
                     Sem mensalidade: você envia quanto precisar e paga só o que usou. <b>Nada é cobrado agora.</b>
                     <template v-if="usage.would_start"> Começa em <b>{{ formatDate(usage.would_start) }}</b>, no fim do período já pago do {{ planName }}, que não é mais renovado.</template>
                 </p>
-                <dl class="ods-detail-summary space-y-2">
-                    <div v-if="usage.free_until" class="flex items-baseline justify-between gap-4">
-                        <dt>{{ envelopes(usage.price.free_envelopes) }} por mês, no primeiro ano</dt>
-                        <dd class="font-medium">Grátis</dd>
-                    </div>
-                    <div v-for="t in tierRows(usage.price.tiers)" :key="t.key" class="flex items-baseline justify-between gap-4">
-                        <dt>{{ t.label }}</dt>
-                        <dd class="font-medium tabular-nums">{{ t.price }}</dd>
-                    </div>
-                    <template v-if="usage.price.link !== null">
-                        <div class="flex items-baseline justify-between gap-4 border-t border-outline-variant pt-2">
-                            <dt>Link curto criado</dt>
-                            <dd class="font-medium tabular-nums">{{ money(usage.price.link) }}</dd>
-                        </div>
-                        <div class="flex items-baseline justify-between gap-4">
-                            <dt>Link curto com final personalizado, por mês</dt>
-                            <dd class="font-medium tabular-nums">{{ money(usage.price.custom_link) }}</dd>
-                        </div>
-                    </template>
-                </dl>
+                <UsagePrices :usage="usage" />
                 <ul class="list-disc space-y-1 pl-5 text-on-surface-variant">
                     <li>Cada faixa vale só para os envelopes dela.</li>
                     <li>A fatura fecha no dia 1º e é cobrada no cartão no mesmo dia. Abaixo de {{ money(usage.price.minimum) }}, passa para o mês seguinte.</li>

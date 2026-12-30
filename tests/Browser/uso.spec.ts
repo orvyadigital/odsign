@@ -19,7 +19,11 @@ async function open(page: Page, data: Record<string, unknown>, url = '/configura
 test('ativar: a janela diz o preço, o limite e quando cobra, e só vale com a autorização', async ({ visit }) => {
     for (const device of [PHONE, DESKTOP]) {
         const page = await visit(device);
-        await open(page, { usage: { card: true } });
+        await open(page, { usage: { card: true } }, '/configuracoes/plano?tab=planos');
+        await page.getByRole('button', { name: 'Ver valores' }).click();
+        const prices = page.getByRole('dialog', { name: 'Valores do Pague pelo uso' });
+        await expect(prices).toContainText('1º ao 10º');
+        await prices.getByRole('button', { name: 'Fechar' }).last().click();
         await page.getByRole('button', { name: 'Ativar', exact: true }).click();
         const dialog = page.getByRole('dialog', { name: 'Ativar o Pague pelo uso' });
         await expect(dialog).toContainText('Nada é cobrado agora.');
@@ -30,14 +34,16 @@ test('ativar: a janela diz o preço, o limite e quando cobra, e só vale com a a
         await dialog.getByRole('checkbox').check();
         await dialog.getByRole('button', { name: 'Ativar' }).click();
         await expect(dialog).toBeHidden();
-        await expect(page.getByText('Neste mês, até agora')).toBeVisible();
+        // Ativado, a página volta ao consumo, com o cancelamento ao lado do plano.
+        await expect(page.getByText('Total até agora')).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Cancelar plano' })).toBeVisible();
         expect(await sideways(page)).toBe(0);
     }
 });
 
 test('sem cartão: o formulário aponta o erro no campo e o cartão recusado diz o motivo', async ({ visit }) => {
     const page = await visit(PHONE);
-    await open(page, { usage: {} });
+    await open(page, { usage: {} }, '/configuracoes/plano?tab=planos');
     await page.getByRole('button', { name: 'Ativar', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Ativar o Pague pelo uso' });
     await dialog.getByRole('checkbox').check();
@@ -72,6 +78,12 @@ test('fatura recusada: a faixa do Início leva a ela, e o Pix aparece na janela'
         await dialog.getByRole('button', { name: 'Pagar com Pix' }).click();
         await expect(dialog.getByLabel('Código Pix copia e cola')).toHaveValue('00020126PIX');
         expect(await sideways(page)).toBe(0);
+        // Cancelar separa a fatura já fechada do que ainda vem na próxima.
+        await page.goto('/configuracoes/plano?tab=consumo');
+        await page.getByRole('button', { name: 'Cancelar plano' }).click();
+        const leave = page.getByRole('dialog', { name: 'Cancelar o plano Pague pelo uso?' });
+        await expect(leave).toContainText('Falta pagar R$ 17,91 de faturas já fechadas');
+        await expect(leave).toContainText('depois delas, R$ 5,97 até agora');
     }
 });
 

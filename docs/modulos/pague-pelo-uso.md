@@ -68,7 +68,7 @@ Tudo sai com a exclusão da conta.
 | Starter, teste ou envios parados | uso | vale na hora; os enviados no Starter no mês contam nos 5 grátis |
 | plano com mensalidade | uso | a renovação para e o uso começa no dia seguinte ao último já pago; até lá se desfaz |
 | uso | plano com mensalidade | ao pagar; o que já está na fatura não gasta a cota do plano novo |
-| uso | cancelado | a fatura sai no dia 1º; volta ao Starter se ainda tiver dias grátis, senão só os envios param e, reativada pela equipe, a conta volta no Starter, nunca no uso |
+| uso | cancelado | o que já foi usado sai na fatura do dia 1º, e a já fechada segue a pagar em Cobranças (a janela e o e-mail dizem os dois valores à parte); volta ao Starter se ainda tiver dias grátis, senão só os envios param e, reativada pela equipe, a conta volta no Starter, nunca no uso |
 
 Os finais personalizados que passam do que o plano novo inclui ficam pausados, e a pessoa lê isso antes de confirmar. Quem entra no uso já com
 finais só os paga a partir do dia 1º seguinte.
@@ -78,7 +78,8 @@ dispensa fica em Atividades (`usage_forgiven`).
 
 ## O que o cliente vê (`UsageScreens`, `UsageController`)
 
-- **Plano e cobrança:** ativar, cancelar, ligar o excedente, cartão e faturas (`Components/Plans/Usage*.vue`). Ativar pede a autorização da
+- **Plano e cobrança** (em abas desde 30/12/2026; `Components/Plans/Usage*.vue` e `PlanConsumption.vue`): em Planos, **Ver valores** e **Ativar**; em
+  Plano e consumo, o valor do mês por recurso, o excedente e **Cancelar plano**; em Cobranças, o cartão e as faturas. Ativar pede a autorização da
   cobrança e o preço que a pessoa viu: se mudou, nada é ativado. O CPF ou CNPJ que falta na conta vem do titular do cartão.
 - **Fatura recusada:** Pix, nova tentativa ou outro cartão, na mesma janela. Antes das 9h do dia 1º, ela ainda não pode ser paga.
 - **Início, ao lado do envio:** os envelopes do mês e quanto custam até agora, já sem os grátis; nos planos com limite, "1 de 20 neste mês"

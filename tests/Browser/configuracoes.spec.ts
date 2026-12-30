@@ -34,14 +34,15 @@ test('cobrança vencida: o prazo e o Pagar agora ficam no alto da tela, e todas 
     await expect(alert.getByRole('link', { name: 'Pagar agora' })).toBeInViewport({ ratio: 1 });
     await expect(page.getByText('Venceu em', { exact: true })).toBeAttached();
 
+    await page.getByRole('navigation', { name: 'Seções de Plano e cobrança' }).getByRole('button', { name: /^Cobranças/ }).click();
     await page.getByRole('button', { name: 'Ver todas as 30 cobranças' }).click();
-    await expect(page.locator('table').first().locator('tbody tr')).toHaveCount(30);
+    await expect(page.getByRole('table').first().locator('tbody tr')).toHaveCount(30);
 
     // O trilho da barra de uso aparece no cartão, no claro e no escuro.
     for (const theme of ['light', 'dark']) {
         await page.evaluate((t) => localStorage.setItem('odsign.aparencia', t), theme);
         await open(page, '/configuracoes/plano');
-        const [track, card] = await page.locator('.ods-feature-card .ods-progress').first().evaluate((bar) => [bar, bar.closest('.ods-feature-card')!].map((e) => getComputedStyle(e).backgroundColor));
+        const [track, card] = await page.locator('.ods-panel .ods-progress').first().evaluate((bar) => [bar, bar.closest('.ods-panel')!].map((e) => getComputedStyle(e).backgroundColor));
         expect(track, theme).not.toBe(card);
     }
 });
@@ -49,7 +50,7 @@ test('cobrança vencida: o prazo e o Pagar agora ficam no alto da tela, e todas 
 test('mudar para um plano menor e trocar a forma de pagamento: a janela diz o que acontece antes de confirmar', async ({ visit }) => {
     for (const device of [SHORT, DESKTOP]) {
         const page = await visit(device);
-        await enter(page, { plan: 'Corporate', subscription: { billing_type: 'CREDIT_CARD', asaas_subscription_id: 'sub_e2e' }, payments: [{ days: -10 }, { days: 20, status: 'pending' }] }, '/configuracoes/plano');
+        await enter(page, { plan: 'Corporate', subscription: { billing_type: 'CREDIT_CARD', asaas_subscription_id: 'sub_e2e' }, payments: [{ days: -10 }, { days: 20, status: 'pending' }] }, '/configuracoes/plano?tab=planos');
         const card = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Team', exact: true }) });
         await card.getByRole('button', { name: 'Mudar para este plano' }).click();
         const change = page.getByRole('dialog', { name: 'Mudar para o plano Team?' });
@@ -290,7 +291,7 @@ test('os títulos descem um nível por vez, e a tabela que rola se alcança pelo
         expect(levels.filter((level, i) => level > (levels[i - 1] ?? 0) + 1), `${url}: ${levels}`).toEqual([]);
     }
 
-    await open(page, '/configuracoes/plano');
+    await open(page, '/configuracoes/plano?tab=planos');
     await page.getByRole('button', { name: /^Compare os planos/ }).click();
     const table = page.getByRole('region', { name: 'Comparativo dos planos' });
     await table.focus();

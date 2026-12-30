@@ -87,7 +87,7 @@ final class ErrorPage
         try {
             $outsidePlan = $e instanceof PlanLocked && $e->outsidePlan;
 
-            return Inertia::render('Error', ['status' => $status, 'message' => $message, 'outsidePlan' => $outsidePlan, 'plansUrl' => $outsidePlan && $request->user()?->isAdmin() ? route('settings.plan') : null])
+            return Inertia::render('Error', ['status' => $status, 'message' => $message, 'outsidePlan' => $outsidePlan, 'plansUrl' => $outsidePlan && $request->user()?->isAdmin() ? route('settings.plan', ['tab' => 'planos']) : null])
                 ->toResponse($request)
                 ->setStatusCode($status);
         } catch (Throwable) {

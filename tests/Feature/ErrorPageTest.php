@@ -70,7 +70,7 @@ class ErrorPageTest extends TestCase
         $sender = User::factory()->role('sender')->create(['account_id' => $admin->account_id]);
 
         $this->actingAs($admin)->get(route('reports.index'))->assertForbidden()->assertInertia(fn (Assert $p) => $p->component('Error')
-            ->where('message', 'Relatórios fazem parte do plano Team. Veja em Configurações › Plano e cobrança.')->where('outsidePlan', true)->where('plansUrl', route('settings.plan')));
+            ->where('message', 'Relatórios fazem parte do plano Team. Veja em Configurações › Plano e cobrança.')->where('outsidePlan', true)->where('plansUrl', route('settings.plan', ['tab' => 'planos'])));
         // Quem não administra a conta não abre Plano e cobrança.
         $this->actingAs($sender)->get(route('reports.index'))->assertForbidden()->assertInertia(fn (Assert $p) => $p
             ->where('message', 'Relatórios fazem parte do plano Team. Fale com o administrador da conta.')->where('outsidePlan', true)->where('plansUrl', null));

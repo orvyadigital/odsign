@@ -18,6 +18,7 @@ const view = computed(() => {
             chip: b.days === 1 ? 'falta 1 dia' : `faltam ${b.days} dias`,
             text: `${usedText(b.usage.envelopes, b.usage.extras)} até agora, ${money(b.usage.amount)}. ${small ? `Abaixo de ${money(b.minimum)}, o valor passa para o mês seguinte.` : b.card ? `A cobrança sai no cartão ${b.card} no mesmo dia.` : 'Cadastre um cartão para pagar.'}`,
             action: 'Ver o uso',
+            tab: 'consumo',
         };
     }
     if (b.kind === 'cheaper')
@@ -28,6 +29,7 @@ const view = computed(() => {
             chip: null,
             text: `Com ${envelopes(b.envelopes)}, você paga ${money(b.cost)}; no ${b.plan}, seriam ${money(b.price)} por mês.`,
             action: 'Ver planos',
+            tab: 'planos',
         };
     const declined = b.kind === 'declined';
     return {
@@ -37,6 +39,7 @@ const view = computed(() => {
         chip: null,
         text: `${invoiceNote(b, b.card)}${declined ? ' Você pode trocar o cartão ou pagar com Pix.' : ''}`,
         action: declined ? 'Pagar agora' : 'Ver a fatura',
+        tab: 'cobrancas',
     };
 });
 </script>
@@ -51,6 +54,6 @@ const view = computed(() => {
             </p>
             <p class="text-sm">{{ view.text }}</p>
         </div>
-        <UiButton variant="primary" class="ods-plan-banner-action" :href="route('settings.plan')">{{ view.action }}</UiButton>
+        <UiButton variant="primary" class="ods-plan-banner-action" :href="route('settings.plan', { tab: view.tab })">{{ view.action }}</UiButton>
     </section>
 </template>

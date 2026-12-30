@@ -86,7 +86,7 @@ test('no Pague pelo uso, o final personalizado só nasce depois de confirmar o p
     await expect(page.getByRole('link', { name: 'ods.li/minha-clinica' })).toBeVisible();
     await expect(page.getByText('1 final personalizado, R$ 1,50 por mês cada.')).toBeVisible();
     await page.goto('/configuracoes/plano');
-    await expect(page.getByText('1 final personalizado × R$ 1,50')).toBeVisible();
+    await expect(page.getByRole('listitem').filter({ hasText: 'Finais personalizados' })).toContainText('1 × R$ 1,50');
     expect(await sideways(page)).toBe(0);
 });
 

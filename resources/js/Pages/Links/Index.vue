@@ -189,7 +189,7 @@ const empty = computed(() =>
             <UiCard v-if="canCreate" class="mb-6">
                 <UiAlert v-if="closed" tone="warning" class="mb-6">
                     {{ refusal.link }}
-                    <template v-if="admin" #action><UiButton variant="ghost" :href="route('settings.plan')">Ver planos</UiButton></template>
+                    <template v-if="admin" #action><UiButton variant="ghost" :href="route('settings.plan', { tab: 'planos' })">Ver planos</UiButton></template>
                 </UiAlert>
                 <UiAlert v-else-if="refusal.link" class="mb-6">{{ refusal.link }} Ainda dá para criar um com final personalizado.</UiAlert>
                 <form @submit.prevent="submit">

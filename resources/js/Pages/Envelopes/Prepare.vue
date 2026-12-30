@@ -1142,7 +1142,7 @@ const autosave = useDraftSave<typeof form>({
                     <template v-if="!admin"> Fale com o administrador da conta.</template>
                     <!-- O administrador vai direto aos planos (abre em outra aba: o rascunho continua aqui). -->
                     <template v-if="admin" #action>
-                        <UiButton variant="link" external class="shrink-0" :href="route('settings.plan')" target="_blank" rel="noopener">Ver planos<span class="sr-only"> (abre em outra aba)</span></UiButton>
+                        <UiButton variant="link" external class="shrink-0" :href="route('settings.plan', { tab: 'planos' })" target="_blank" rel="noopener">Ver planos<span class="sr-only"> (abre em outra aba)</span></UiButton>
                     </template>
                 </UiAlert>
 

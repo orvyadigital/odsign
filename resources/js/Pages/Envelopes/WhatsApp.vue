@@ -94,11 +94,11 @@ const steps = [
 
             <UiAlert v-if="lockedPlan" tone="accent" class="mb-6" title="Disponível em outro plano">
                 O aceite via WhatsApp faz parte do plano {{ lockedPlan }}.<template v-if="!admin"> Fale com o administrador da conta.</template>
-                <template v-if="admin" #action><UiButton variant="ghost" :href="route('settings.plan')">Ver planos</UiButton></template>
+                <template v-if="admin" #action><UiButton variant="ghost" :href="route('settings.plan', { tab: 'planos' })">Ver planos</UiButton></template>
             </UiAlert>
             <UiAlert v-else-if="mode && !mode.available" :tone="mode.code === 'quota' ? 'warning' : 'info'" class="mb-6" title="O aceite via WhatsApp está indisponível">
                 {{ why }}<template v-if="planIssue && !admin"> Fale com o administrador da conta.</template>
-                <template v-if="planIssue && admin" #action><UiButton variant="ghost" :href="route('settings.plan')">Ver planos</UiButton></template>
+                <template v-if="planIssue && admin" #action><UiButton variant="ghost" :href="route('settings.plan', { tab: 'planos' })">Ver planos</UiButton></template>
             </UiAlert>
 
             <UiCard>
