@@ -22,7 +22,7 @@ async function fakeAi(page: Page) {
     });
     return ai;
 }
-const question = (page: Page) => page.getByRole('dialog', { name: 'Preencher os destinatários com IA?' });
+const question = (page: Page) => page.getByRole('dialog', { name: 'Preencher com IA?' });
 const yes = (page: Page) => question(page).getByRole('button', { name: 'Preencher com IA' });
 const no = (page: Page) => question(page).getByRole('button', { name: 'Preencher manualmente' });
 const add = (page: Page) => page.locator('input[type=file]').first().setInputFiles(FILE);
@@ -35,7 +35,7 @@ for (const [screen, where] of [[PHONE, 'celular'], [DESKTOP, 'computador']] as c
         await enter(page, await newOwner(WITH_AI), '/');
         await add(page);
         await page.waitForURL(/\/preparar$/);
-        await expect(question(page).getByText('A análise é gratuita.')).toBeVisible();
+        await expect(question(page).getByText('É grátis, e você confere antes de enviar.')).toBeVisible();
         expect(await sideways(page)).toBe(0);
         // Só as duas respostas fecham a janela.
         await page.keyboard.press('Escape');

@@ -13,13 +13,6 @@
  * Texto e ícones "no primary" usam `--accent-600` (palette.css): o próprio primary no claro e o tom claro dele no escuro,
  * legível sobre o cartão escuro; fundos e contornos usam `--primary`.
  */
-/* Ângulo do degradê cônico do ícone e do cartão da IA (animável só registrado, e o @property fica fora da camada). */
-@property --ods-ai-angle {
-    syntax: '<angle>';
-    initial-value: 0deg;
-    inherits: false;
-}
-
 @layer components {
     /* ---------------------------------------------------------------- Camada de estado (compartilhada) */
     :is(.ods-button, .ods-icon-button, .ods-chip, .ods-filter-control, .ods-menu-item, .ods-row-action, .ods-segmented > button, .ods-page-navigation button, .ods-calendar-nav button, .ods-calendar-grid button, a.ods-list-item, button.ods-list-item, .ods-choice-card) {
@@ -2683,84 +2676,86 @@
     }
 
     /*
-     * Ícone da IA (AiSparkIcon, 12/12/2026): quadrado arredondado (30% do lado) em degradê do ultramar ao azul da
-     * informação, com a aurora (degradê cônico desfocado) girando atrás, o brilho passando a cada 3,2 s, a faísca grande
-     * pulsando e as pequenas piscando em tempos diferentes. `--active` (a leitura começando) acelera e acende a aurora.
+     * Faíscas da IA (AiSparkIcon, 30/12/2026): soltas, sem fundo, no degradê do primary. Entram em sequência (a grande gira ao
+     * crescer, as pequenas saltam dela) e seguem vivas: a grande respira com o brilho por dentro, as pequenas piscam e os pontos
+     * de luz saem e somem. `--active` (a leitura começando) faz a grande girar e acelera o resto.
      */
     .ods-ai-spark {
-        position: relative;
-        display: inline-flex;
         flex: none;
-        width: var(--ai-size, 40px);
-        height: var(--ai-size, 40px);
-        isolation: isolate;
-    }
-    .ods-ai-spark-aurora {
-        position: absolute;
-        inset: -4%;
-        z-index: -1;
-        border-radius: 34%;
-        background: conic-gradient(from var(--ods-ai-angle), var(--primary), var(--accent-300), var(--info-600), var(--primary-container), var(--primary));
-        filter: blur(calc(var(--ai-size, 40px) * .08));
-        opacity: .18;
-        animation: ods-ai-spin 6s linear infinite;
-        transition: opacity var(--motion-standard);
-    }
-    .ods-ai-spark-core {
-        position: relative;
-        display: flex;
-        width: 100%;
-        height: 100%;
-        overflow: hidden;
-        align-items: center;
-        justify-content: center;
-        border-radius: 30%;
-        background:
-            radial-gradient(circle at 28% 22%, color-mix(in oklab, var(--accent-300) 70%, transparent), transparent 55%),
-            linear-gradient(140deg, var(--primary) 15%, var(--info-600) 100%);
-        box-shadow:
-            inset 0 1px 0 color-mix(in oklab, var(--branco) 35%, transparent),
-            0 1px 3px -1px color-mix(in oklab, var(--primary) 35%, transparent);
-    }
-    .ods-ai-spark-core::after {
-        content: '';
-        position: absolute;
-        inset: 0;
-        background: linear-gradient(115deg, transparent 35%, color-mix(in oklab, var(--branco) 55%, transparent) 50%, transparent 65%);
-        transform: translateX(-120%);
-        animation: ods-ai-sweep 3.2s ease-in-out infinite;
-    }
-    .ods-ai-spark-svg {
-        width: 72%;
-        height: 72%;
         overflow: visible;
-        fill: var(--branco);
-        filter: drop-shadow(0 0 calc(var(--ai-size, 40px) * .02) color-mix(in oklab, var(--branco) 40%, transparent));
     }
-    .ods-ai-spark-svg path {
+    .ods-ai-spark g,
+    .ods-ai-spark path,
+    .ods-ai-spark circle {
         transform-box: fill-box;
         transform-origin: center;
     }
-    .ods-ai-spark-main { animation: ods-ai-pulse 2.4s ease-in-out infinite; }
-    .ods-ai-spark-small { animation: ods-ai-twinkle 1.8s ease-in-out infinite; }
-    .ods-ai-spark-tiny { animation: ods-ai-twinkle 1.8s ease-in-out .9s infinite; }
-    .ods-ai-spark--active .ods-ai-spark-aurora { opacity: .3; animation-duration: 2.5s; }
-    .ods-ai-spark--active .ods-ai-spark-core::after { animation-duration: 1.4s; }
-    .ods-ai-spark--active .ods-ai-spark-main { animation-duration: 1.2s; }
-    @keyframes ods-ai-spin {
-        to { --ods-ai-angle: 360deg; }
+    /* O eixo da grande é o centro dela: com o fill-box, o brilho que corre dentro do grupo o tirava do lugar. */
+    .ods-ai-spark .ods-ai-spark-in,
+    .ods-ai-spark .ods-ai-spark-main {
+        transform-box: view-box;
+        transform-origin: 21px 27px;
     }
-    @keyframes ods-ai-sweep {
-        0%, 30% { transform: translateX(-120%); }
-        70%, 100% { transform: translateX(120%); }
+    .ods-ai-spark-light { stop-color: var(--accent-300); }
+    .ods-ai-spark-deep { stop-color: var(--accent-600); }
+    .ods-ai-spark-glint { stop-color: var(--branco); }
+    .ods-ai-spark-in { animation: ods-ai-spark-in 800ms cubic-bezier(.2, 0, 0, 1) both; }
+    .ods-ai-spark-out { animation: ods-ai-spark-out 600ms cubic-bezier(.05, .7, .1, 1) both; }
+    .ods-ai-spark-main { animation: ods-ai-pulse 3s ease-in-out .8s infinite; }
+    .ods-ai-spark-small { animation: ods-ai-twinkle 2.4s ease-in-out infinite; }
+    .ods-ai-spark-sheen {
+        transform: skewX(-20deg);
+        animation: ods-ai-sweep 3.2s ease-in-out .6s infinite;
+    }
+    .ods-ai-spark-dot {
+        fill: var(--accent-600);
+        opacity: 0;
+        animation: ods-ai-drift 2.8s ease-out infinite;
+    }
+    .ods-ai-spark--active .ods-ai-spark-main { animation: ods-ai-turn 1.4s cubic-bezier(.2, 0, 0, 1) infinite; }
+    .ods-ai-spark--active .ods-ai-spark-small { animation-duration: 1s; }
+    .ods-ai-spark--active .ods-ai-spark-sheen,
+    .ods-ai-spark--active .ods-ai-spark-dot { animation-duration: 1.4s; }
+    @keyframes ods-ai-spark-in {
+        0% { opacity: 0; transform: scale(0) rotate(-120deg); }
+        65% { opacity: 1; transform: scale(1.14) rotate(8deg); }
+        100% { transform: none; }
+    }
+    @keyframes ods-ai-spark-out {
+        0% { opacity: 0; transform: translate(var(--from)) scale(0); }
+        100% { opacity: 1; transform: none; }
     }
     @keyframes ods-ai-pulse {
-        0%, 100% { transform: scale(1) rotate(0deg); }
-        50% { transform: scale(1.1) rotate(8deg); }
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.07) rotate(6deg); }
+    }
+    @keyframes ods-ai-turn {
+        to { transform: rotate(90deg); }
     }
     @keyframes ods-ai-twinkle {
-        0%, 100% { opacity: .35; transform: scale(.55) rotate(0deg); }
-        50% { opacity: 1; transform: scale(1.1) rotate(45deg); }
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50% { opacity: .45; transform: scale(.6) rotate(45deg); }
+    }
+    @keyframes ods-ai-sweep {
+        0%, 25% { transform: translateX(0) skewX(-20deg); }
+        70%, 100% { transform: translateX(62px) skewX(-20deg); }
+    }
+    @keyframes ods-ai-drift {
+        0% { opacity: 0; transform: scale(.4); }
+        25% { opacity: .9; }
+        100% { opacity: 0; transform: translate(var(--to)) scale(1); }
+    }
+    /* A janela da pergunta (AiOfferDialog): título e duas frases, no centro. */
+    .ods-ai-offer-title {
+        margin: 0;
+        color: var(--on-surface);
+        font: var(--type-headline-medium);
+    }
+    .ods-ai-offer-text {
+        color: var(--on-surface-variant);
+        font: var(--type-body-medium);
+        text-align: center;
+        text-wrap: balance;
     }
 
     /* Circular do M3: traço no primary (dentro do botão, na cor do texto), o arco cresce e encolhe enquanto gira. */

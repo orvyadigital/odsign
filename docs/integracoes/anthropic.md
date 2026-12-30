@@ -11,9 +11,10 @@ textos legais da 2.17 em diante (`docs/legal/textos-2.17.md`). A IA só aparece 
 
 ## O que a pessoa vê
 
-- **A pergunta ao adicionar um documento (24/12/2026):** a janela **Preencher os destinatários com IA?** (`AiOfferDialog`)
+- **A pergunta ao adicionar um documento (24/12/2026):** a janela **Preencher com IA?** (`AiOfferDialog`)
   aparece toda vez que um documento entra num rascunho, venha ele do Início, do Aceite via WhatsApp ou de Preparar, e diz
-  que a análise é gratuita, que a pessoa confere tudo e que a IA só lê se ela permitir. São duas respostas, **Preencher com IA** e
+  em duas frases que a IA lê o documento e adiciona quem assina, de graça, e que a pessoa confere antes de enviar (redesenho de
+  30/12/2026: faíscas animadas, soltas, sem fundo, `AiSparkIcon`; os apps seguem com a janela anterior). São duas respostas, **Preencher com IA** e
   **Preencher manualmente**, e só elas fecham a janela (sem o X, o Esc nem o clique fora). É o único caminho para a IA: o
   botão Preencher com IA da página saiu no mesmo dia, por decisão do dono.
   - Vários arquivos escolhidos de uma vez: uma pergunta só. Documento adicionado enquanto a IA lê: a pergunta espera ela
