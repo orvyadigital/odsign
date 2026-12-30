@@ -596,8 +596,9 @@ class WhatsAppSigningTest extends TestCase
         $this->post(route('envelopes.send', $env))->assertSessionHasNoErrors();
         $this->click($this->wamid('signing_whatsapp'), 'odsign_assinar', 'wamid.IN1');
         $this->flowAnswer($this->wamid('signing_whatsapp_flow'), $this->lastSent()['interactive']['action']['parameters']['flow_token'], '52998224725', true, 'wamid.IN2');
-        $before = WhatsappMessage::countingQuota($env->account_id)->count();
         $this->travel(2)->days();
+        // Depois do salto: a cota é do mês, e nos dois últimos dias dele o salto cai no mês seguinte.
+        $before = WhatsappMessage::countingQuota($env->account_id)->count();
         $this->useQueue();
         app(SigningService::class)->consent($second->fresh());
         app(SigningService::class)->finish($second->fresh()->setRelation('envelope', $env->fresh()));
