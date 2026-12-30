@@ -170,7 +170,7 @@ const free = (p: Price) => (p.free_envelopes && p.free_months ? `${p.free_envelo
         </ul>
 
         <form class="mt-6 max-w-3xl" @submit.prevent="saveCap">
-            <UiCard title="Contas novas" description="Quanto uma conta usa por mês até pagar a primeira fatura: os envelopes, no Pague pelo uso e, à parte, no excedente, e os links curtos do Pague pelo uso. O cliente vê estes limites. Para uma conta só, use os limites próprios dela.">
+            <UiCard title="Contas novas" description="Limites por mês até a conta pagar a primeira fatura. O cliente os vê. Para uma conta só, use os limites próprios dela.">
                 <div class="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
                     <UiInput id="usage-cap" v-model.number="cap.cap" type="number" min="1" label="Envelopes por mês" :error="cap.errors.cap" />
                     <UiInput id="usage-link-cap" v-model.number="cap.link_cap" type="number" min="1" label="Links curtos por mês" :error="cap.errors.link_cap" />

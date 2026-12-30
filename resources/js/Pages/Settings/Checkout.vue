@@ -649,7 +649,6 @@ const appName = computed(() => usePage().props.app.name);
                                 <li
                                     v-for="[key, label] in brands"
                                     :key="key"
-                                    v-tooltip="label"
                                     class="flex h-7 items-center justify-center sm:h-9 sm:w-14 rounded-sm border bg-branco p-1 transition-opacity duration-100"
                                     :class="brand === key ? 'border-accent-600' : brand ? 'border-outline-variant opacity-30' : 'border-outline-variant'"
                                 >

@@ -517,7 +517,7 @@ const showGitFiles = ref(false);
             </form>
             <template #footer>
                 <UiButton variant="ghost" @click="releaseOpen = false">Cancelar</UiButton>
-                <UiTooltip :text="gitReady ? null : 'Faça commit e push no servidor antes de alterar a versão'"><UiButton type="submit" form="release-form" variant="primary" class="max-sm:w-full" :loading="releaseForm.processing" :disabled="!gitReady"><Rocket :size="18" /> Alterar versão e fazer redeploy</UiButton></UiTooltip>
+                <UiTooltip :text="gitReady ? null : 'Faça commit e push no servidor antes de alterar a versão.'"><UiButton type="submit" form="release-form" variant="primary" class="max-sm:w-full" :loading="releaseForm.processing" :disabled="!gitReady"><Rocket :size="18" /> Alterar versão e fazer redeploy</UiButton></UiTooltip>
             </template>
         </UiModal>
         <!-- Depois do modal da versão: as confirmações abrem por cima dele. -->

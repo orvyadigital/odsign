@@ -336,6 +336,14 @@ class CameraCaptureTest extends TestCase
         $this->assertSame(['signed', 'completed'], AuditEvent::where('envelope_id', $e->id)->whereIn('action', ['identity_document_captured', 'signed', 'completed'])->orderBy('id')->pluck('action')->slice(2)->values()->all());
     }
 
+    public function test_photo_being_checked_when_a_correction_swaps_the_person_is_not_kept(): void
+    {
+        [$e, $r, $token] = $this->link('document');
+        $this->whileSaving('identity', fn () => Recipient::whereKey($r->id)->update(['name' => 'João Teste', 'email' => 'joao@teste.test']));
+        $this->send($token, 'front', $this->image('documento_frente'))->assertStatus(422)->assertJsonPath('errors.version.0', SigningService::OUTDATED);
+        $this->assertSame([0, []], [IdentityDocument::count(), $this->files($e, 'identity')]);
+    }
+
     public function test_no_photo_file_or_drawing_enters_an_envelope_voided_meanwhile(): void
     {
         $void = fn (Envelope $e) => fn () => Envelope::whereKey($e->id)->update(['status' => 'voided']);

@@ -68,7 +68,7 @@ Tudo sai com a exclusão da conta.
 | Starter, teste ou envios parados | uso | vale na hora; os enviados no Starter no mês contam nos 5 grátis |
 | plano com mensalidade | uso | a renovação para e o uso começa no dia seguinte ao último já pago; até lá se desfaz |
 | uso | plano com mensalidade | ao pagar; o que já está na fatura não gasta a cota do plano novo |
-| uso | cancelado | a fatura sai no dia 1º; volta ao Starter se ainda tiver dias grátis, senão só os envios param |
+| uso | cancelado | a fatura sai no dia 1º; volta ao Starter se ainda tiver dias grátis, senão só os envios param e, reativada pela equipe, a conta volta no Starter, nunca no uso |
 
 Os finais personalizados que passam do que o plano novo inclui ficam pausados, e a pessoa lê isso antes de confirmar. Quem entra no uso já com
 finais só os paga a partir do dia 1º seguinte.

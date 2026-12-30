@@ -89,7 +89,7 @@ const cancel = () => router.delete(route('superadmin.whatsapp.meta.cancel'), { p
             </template>
         </UiCard>
 
-        <UiCard v-else title="Entrar com a Meta" description="Entre com o Facebook de quem administra o portfólio e escolha o número. O token permanente é gerado e guardado aqui, sem copiar nada.">
+        <UiCard v-else title="Entrar com a Meta" description="Entre com o Facebook de quem administra o portfólio e escolha o número. O token é gerado e guardado aqui.">
             <UiAlert v-if="meta.in_use" tone="success">Conectado pela tela da Meta. Para trocar o número ou renovar o acesso, conecte de novo.</UiAlert>
             <p v-else class="text-sm text-on-surface-variant">As credenciais em uso só são trocadas no fim, depois de as novas responderem na Meta.</p>
             <template #footer>

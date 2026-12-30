@@ -51,14 +51,17 @@ class PasswordController extends Controller
         $user = User::where('email', $email)->where('status', 'active')->first();
         // O Superadmin recupera a senha só pelo link no e-mail: quem tomar o chip dele não chega à plataforma.
         if ($user && ! $user->is_superadmin && $user->phone && $user->phone_verified_at && in_array($channel, $verification->channels('password_reset'), true)) {
-            try {
-                $verification->codes($channel)->send('password', $user, $user->phone, ['account_id' => $user->account_id, 'user_id' => $user->id]);
-            } catch (RuntimeException) {
-                // Mesma tela de sempre: a falha (intervalo de reenvio, limite ou envio) fica no histórico do Superadmin.
-            }
+            // Depois da resposta: a espera do envio diria que a conta existe.
+            defer(function () use ($verification, $channel, $user) {
+                try {
+                    $verification->codes($channel)->send('password', $user, $user->phone, ['account_id' => $user->account_id, 'user_id' => $user->id]);
+                } catch (RuntimeException) {
+                    // Mesma tela de sempre: a falha (intervalo de reenvio, limite ou envio) fica no histórico do Superadmin.
+                }
+            })->always();
         }
 
-        return redirect()->route('password.code');
+        return $this->answered(redirect()->route('password.code'));
     }
 
     public function codeForm(Request $request, PhoneVerification $verification): Response|RedirectResponse
@@ -103,10 +106,19 @@ class PasswordController extends Controller
     public function sendLink(Request $request)
     {
         $request->validate(['email' => ['required', 'email']]);
-        Password::sendResetLink($request->only('email'));
+        $credentials = $request->only('email');
+        // Mesma resposta sempre, e antes do envio, para nem o texto nem a espera revelarem quais e-mails existem.
+        defer(fn () => Password::sendResetLink($credentials))->always();
 
-        // Mesma resposta sempre, para não revelar quais e-mails existem.
-        return back()->with('status', 'Se o e-mail estiver cadastrado, você receberá um link para criar uma nova senha.');
+        return $this->answered(back()->with('status', 'Se o e-mail estiver cadastrado, você receberá um link para criar uma nova senha.'));
+    }
+
+    /** Com o tamanho dito, o navegador não espera o fim do processo (php -S): o envio, só feito quando há conta, não aparece. */
+    protected function answered(RedirectResponse $response): RedirectResponse
+    {
+        $response->headers->set('Content-Length', (string) strlen((string) $response->getContent()));
+
+        return $response;
     }
 
     public function resetForm(Request $request, string $token): Response

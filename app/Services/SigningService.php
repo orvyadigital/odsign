@@ -1000,7 +1000,8 @@ class SigningService
      * Grava o que é de quem está assinando (foto, arquivo, desenho, CPF, campo) só se ainda for a vez dela. Conferir uma
      * foto ou receber um arquivo leva alguns segundos, e nesse meio-tempo a pessoa pode ter assinado em outro aparelho, ou
      * o remetente anulado ou corrigido: depois disso, nenhuma prova muda. O envelope fica travado enquanto grava, como em
-     * finish(), e duas gravações ao mesmo tempo entram uma depois da outra.
+     * finish(), e duas gravações ao mesmo tempo entram uma depois da outra. Se a correção trocou a pessoa, o contato ou o que se
+     * pede dela, nada entra: a foto de quem estava antes não fica no lugar de quem veio depois.
      *
      * @template T
      *
@@ -1012,10 +1013,15 @@ class SigningService
     public function whileSigning(Recipient $r, \Closure $save): mixed
     {
         return DB::transaction(function () use ($r, $save) {
+            $who = fn (): array => [$r->name, $r->email, $r->phone, $r->authMethods()];
+            $asked = $who();
             $r->envelope->lockStatus();
             $r->refresh();
             if ($this->state($r) !== 'sign') {
                 throw ValidationException::withMessages(['envelope' => 'Este documento não está disponível para assinatura.']);
+            }
+            if ($who() !== $asked) {
+                throw ValidationException::withMessages(['version' => self::OUTDATED]);
             }
 
             return $save();

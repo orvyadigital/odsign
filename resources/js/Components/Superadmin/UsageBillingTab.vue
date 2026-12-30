@@ -133,8 +133,8 @@ const progress = (i: UsageInvoiceRow) => (i.status === 'open' ? [i.result_label,
                 </tr>
             </tbody>
         </table>
-        <UiEmptyState v-else-if="filtered" title="Nada encontrado" description="Nenhuma conta com essa busca."><UiButton @click="clear">Limpar filtros</UiButton></UiEmptyState>
+        <UiEmptyState v-else-if="filtered" title="Nenhuma conta encontrada" description="Ajuste a busca."><UiButton @click="clear">Limpar filtros</UiButton></UiEmptyState>
         <UiEmptyState v-else-if="usage.view === 'accounts'" title="Nenhuma conta ainda" description="Libere o Pague pelo uso ou o excedente na página de uma conta, em Funcionalidades. Ela aparece aqui quando ativar." />
-        <UiEmptyState v-else title="Nenhuma fatura" :description="usage.view === 'late' ? 'Nenhuma fatura em atraso.' : usage.view === 'open' ? 'Nenhuma fatura em aberto.' : 'As faturas fecham no dia 1º de cada mês.'" />
+        <UiEmptyState v-else :title="usage.view === 'late' ? 'Nenhuma fatura em atraso' : usage.view === 'open' ? 'Nenhuma fatura em aberto' : 'Nenhuma fatura'" description="As faturas fecham no dia 1º de cada mês." />
     </UiDataTable>
 </template>

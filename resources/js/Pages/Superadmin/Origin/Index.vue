@@ -156,7 +156,7 @@ function saveSpend() {
         </UiDataTable>
 
         <div class="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
-            <UiCard title="Gasto com anúncios" description="Por mês e fonte (o mesmo texto do utm_source). Com o agrupamento por fonte, dá o custo por conta e por cliente.">
+            <UiCard title="Gasto com anúncios" description="Por mês e fonte (o texto do utm_source), para o custo por conta e por cliente.">
                 <form id="spend-form" class="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-3" @submit.prevent="saveSpend">
                     <UiSelect id="spend-month" v-model="spendForm.month" label="Mês" required :options="months" :error="spendForm.errors.month" />
                     <UiInput id="spend-source" v-model="spendForm.source" label="Fonte" required placeholder="google" :error="spendForm.errors.source" />
@@ -173,12 +173,12 @@ function saveSpend() {
                 <template #footer><UiButton type="submit" form="spend-form" variant="primary" :loading="spendForm.processing">Salvar gasto</UiButton></template>
             </UiCard>
 
-            <UiCard title="Identificadores de clique e Google Ads" description="Ligam o cadastro ao anúncio de onde ele veio, como diz a Política de privacidade. Quem se opõe em Meu perfil não vai ao Google Ads.">
+            <UiCard title="Identificadores de clique e Google Ads" description="Ligam o cadastro ao anúncio de onde ele veio. Quem se opõe em Meu perfil não vai ao Google Ads.">
                 <UiSwitch
                     :model-value="conversions.click_ids"
                     :disabled="togglingIds"
                     label="Guardar os identificadores de clique"
-                    description="Na origem dos cadastros, o gclid do Google Ads e, nos outros anúncios, só o nome da plataforma. Desligado, nada do clique é guardado."
+                    description="O gclid do Google Ads e, nos outros anúncios, só o nome da plataforma. Desligado, nada do clique é guardado."
                     @update:model-value="toggleClickIds"
                 />
                 <ul class="mt-5 space-y-3 text-sm">

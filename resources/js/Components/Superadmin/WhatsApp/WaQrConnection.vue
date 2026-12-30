@@ -146,7 +146,7 @@ const CARE = [
 <template>
     <div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
         <div class="space-y-6 xl:col-span-2">
-            <UiCard title="Número conectado" description="Um número comum do WhatsApp, conectado pelo QR Code: envia as mesmas mensagens como mensagens comuns. Nada do que chega ao número é lido.">
+            <UiCard title="Número conectado" description="Um número comum do WhatsApp. Nada do que chega a ele é lido.">
                 <div class="flex items-start gap-2 text-sm">
                     <component :is="connected ? CircleCheck : CircleAlert" :size="20" class="shrink-0" :class="connected ? 'text-success-600' : 'text-warning-600'" />
                     <p>

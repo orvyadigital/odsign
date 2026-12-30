@@ -140,7 +140,7 @@ const sorts = [
                 </tr>
             </tbody>
         </table>
-        <UiEmptyState v-else-if="filtered" title="Nenhum usuário encontrado" description="Nenhum usuário com essa busca ou esses filtros.">
+        <UiEmptyState v-else-if="filtered" title="Nenhum usuário encontrado" description="Ajuste a busca ou os filtros.">
             <UiButton @click="clearFilters">Limpar filtros</UiButton>
         </UiEmptyState>
         <UiEmptyState v-else title="Nenhum usuário ainda" description="Os usuários das contas de clientes aparecem aqui. A equipe Superadmin fica em Equipe.">

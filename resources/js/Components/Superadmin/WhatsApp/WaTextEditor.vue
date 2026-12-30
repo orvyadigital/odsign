@@ -39,7 +39,7 @@ function insert(key: string) {
 
 <template>
     <div>
-        <UiTextarea id="plain-text" v-model="text" label="Texto da mensagem" :rows="8" :counter="1024" maxlength="1024" :error="error" help="*negrito*, _itálico_ e ~riscado~ como no WhatsApp. A linha em que todas as variáveis ficam vazias não sai (ex.: o prazo de um envelope sem prazo)." />
+        <UiTextarea id="plain-text" v-model="text" label="Texto da mensagem" :rows="8" :counter="1024" maxlength="1024" :error="error" help="*negrito*, _itálico_ e ~riscado~ como no WhatsApp. A linha só com variáveis vazias não sai." />
         <!-- As variáveis em chips: o clique põe no texto, e as que já estão nele ficam no contêiner do primary. -->
         <div class="mt-2 flex flex-wrap gap-2">
             <UiChip v-for="v in action.text_variables" :key="v.key" v-tooltip="v.label" :selected="problems.used.includes(v.key)" @click="insert(v.key)">{{ tag(v.key) }}</UiChip>

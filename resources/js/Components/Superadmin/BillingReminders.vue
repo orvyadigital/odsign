@@ -49,7 +49,7 @@ const issue = (s: { ready: boolean; issues: string[] }) => (s.ready ? null : (s.
             <UiCard title="Lembretes por SMS" description="Para os administradores da conta, uma vez por fatura em cada dia escolhido.">
                 <div class="divide-y divide-outline-variant">
                     <section class="space-y-4 pb-5" aria-label="Antes do vencimento">
-                        <UiSwitch v-model="form.before_enabled" label="Antes do vencimento" description="Faturas pendentes. Assinaturas no cartão de crédito ficam de fora: o Asaas cobra sozinho." />
+                        <UiSwitch v-model="form.before_enabled" label="Antes do vencimento" description="Faturas pendentes, menos as do cartão, que o Asaas cobra sozinho." />
                         <div v-if="form.before_enabled">
                             <p class="ods-label">Dias antes do vencimento</p>
                             <div class="flex flex-wrap gap-2" role="group" aria-label="Dias antes do vencimento">
@@ -60,7 +60,7 @@ const issue = (s: { ready: boolean; issues: string[] }) => (s.ready ? null : (s.
                         </div>
                     </section>
                     <section class="space-y-4 pt-5" aria-label="Em atraso">
-                        <UiSwitch v-model="form.overdue_enabled" label="Em atraso (inadimplência)" description="Qualquer forma de pagamento, inclusive cartão recusado. Combine com a parada dos envios da aba Inadimplência." />
+                        <UiSwitch v-model="form.overdue_enabled" label="Em atraso (inadimplência)" description="Todas as formas de pagamento, inclusive cartão recusado." />
                         <div v-if="form.overdue_enabled">
                             <p class="ods-label">Dias de atraso</p>
                             <div class="flex flex-wrap gap-2" role="group" aria-label="Dias de atraso">

@@ -272,6 +272,21 @@ método **Manual**. O aplicativo que era dividido com o Orvya passou a se chamar
 - **Ao gerar o token**, escolher o aplicativo **ODSign**. A Meta pode abrir duas janelas de token, uma sobre a outra, por causa de um
   pedido antigo; com o do outro aplicativo, tudo responde "Invalid appsecret_proof".
 
+### Número que envia: (45) 3224-5101 (30/12/2026)
+
+Por decisão do dono, os convites, avisos e códigos saem do (45) 3224-5101, o mesmo dos rodapés do site e da central. Antes, saíam do
+(45) 3189-0029, que fica conectado na conta dele, sem uso.
+
+- **Outra conta WhatsApp Business:** cada número tem a sua, as duas chamadas ODSign, no mesmo portfólio. O usuário do sistema **ODSign**
+  tem acesso total às duas, então o token é o mesmo; na aba Conexão mudam só o ID da conta e o ID do número.
+- **Modelos e Flows são de cada conta:** os seis modelos de mensagem estão aprovados nas duas, com o mesmo texto. Os Flows têm outro ID,
+  gravado na ação Assinatura pelo WhatsApp. Trocar só o ID da conta apaga da ação os IDs de Flow que não são dela (`dropForeignFlows`).
+- **Os modelos de marketing não existem nesta conta:** as novidades pelo WhatsApp não saem até eles serem criados e aprovados nela.
+- **O número também está no WhatsApp Business do celular e no atendimento**, pelo aplicativo Orvya, inscrito na mesma conta. Os dois
+  aplicativos recebem os avisos da Meta, cada um no próprio endereço. O ODSign descarta o que as pessoas escrevem, como sempre.
+- **Voltar ao (45) 3189-0029:** em Conexão, o ID da conta e o do número dele; Testar conexão; os IDs dos Flows daquela conta na ação
+  Assinatura pelo WhatsApp; Configurar automaticamente, no webhook; e reiniciar a fila.
+
 ## Configuração na Meta (passo a passo)
 
 Para o método Manual. Pela tela da Meta, os passos 2 a 5 são feitos pelo ODSign (seção acima).

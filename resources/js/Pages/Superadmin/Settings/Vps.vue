@@ -57,11 +57,11 @@ const active = computed(() => requests.value.find((r) => r.status === 'pending' 
 const canEdit = computed(() => props.agent.installed && !active.value);
 const editHint = computed(() =>
     props.agent.shared
-        ? 'Na hospedagem compartilhada, o nome do host e o DNS são da Hostinger'
+        ? 'Na hospedagem compartilhada, o nome do host e o DNS são da Hostinger.'
         : !props.agent.installed
-          ? 'Instale o agente de configuração do host para editar'
+          ? 'Instale o agente de configuração do host para editar.'
           : active.value
-            ? 'Aguarde a alteração em andamento terminar'
+            ? 'Aguarde a alteração em andamento terminar.'
             : undefined,
 );
 
@@ -173,13 +173,13 @@ watch(
                             </UiDetail>
                             <UiDetail property label="DNS">
                                 <span v-if="vps.dns.length" class="min-w-0">{{ vps.dns.join(', ') }}</span>
-                                <span v-else class="text-on-surface-variant" v-tooltip="agent.installed ? undefined : 'O agente de configuração informa o DNS do host'">indisponível</span>
+                                <span v-else class="text-on-surface-variant" v-tooltip="agent.installed ? undefined : 'O agente de configuração informa o DNS do host.'">indisponível</span>
                                 <UiTooltip :text="editHint"><UiButton size="sm" variant="ghost" :disabled="!canEdit" @click="openDns"><Pencil :size="18" /> Editar</UiButton></UiTooltip>
                             </UiDetail>
                             <UiDetail v-for="ip in [{ k: 'IPv4', v: vps.ipv4 }, { k: 'IPv6', v: vps.ipv6 }].filter((x) => x.v)" :key="ip.k" property :label="ip.k">
                                 <span class="min-w-0">{{ ip.v }}</span>
                                 <UiButton icon size="sm" variant="ghost" class="shrink-0" :aria-label="`Copiar o ${ip.k}`" v-tooltip="'Copiar'" @click="copyText(ip.v!, ip.k)"><Copy :size="20" /></UiButton>
-                                <span class="inline-flex items-center gap-1 text-xs text-on-surface-variant" v-tooltip="'Atribuído pelo provedor da VPS; alterar derrubaria o acesso ao servidor'"><Lock :size="16" /> Provedor</span>
+                                <span class="inline-flex items-center gap-1 text-xs text-on-surface-variant" v-tooltip="'Definido pelo provedor da VPS.'"><Lock :size="16" /> Provedor</span>
                             </UiDetail>
                         </dl>
                     </UiCard>
@@ -214,12 +214,11 @@ watch(
             </div>
         </div>
 
-        <UiModal v-model:open="hostOpen" title="Nome do host">
+        <UiModal v-model:open="hostOpen" title="Alterar o nome do host">
             <form id="host-form" class="space-y-6" @submit.prevent="submitHost">
                 <UiInput v-model="hostForm.hostname" label="Nome do host" required :error="hostForm.errors.hostname" help="Nome simples (srv01) ou completo (srv01.suaempresa.com.br). Letras minúsculas, números, hífens e pontos." />
                 <UiAlert tone="info"
-                    >Vale na hora e continua após reiniciar (o cloud-init deixa de sobrescrevê-lo). Não muda o endereço do ODSign nem o DNS público do domínio: para o nome completo resolver na internet, crie o
-                    registro no seu provedor de DNS.</UiAlert
+                    >Vale na hora e continua após reiniciar. Não muda o endereço do ODSign nem o DNS público do domínio.</UiAlert
                 >
             </form>
             <template #footer>
@@ -228,7 +227,7 @@ watch(
             </template>
         </UiModal>
 
-        <UiModal v-model:open="dnsOpen" title="Servidores DNS">
+        <UiModal v-model:open="dnsOpen" title="Alterar os servidores DNS">
             <form id="dns-form" class="space-y-4" @submit.prevent="submitDns">
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="text-sm text-on-surface-variant">Preencher com:</span>
@@ -241,8 +240,7 @@ watch(
                 <p v-if="dnsForm.errors.servers" class="text-xs text-danger-600" role="alert">{{ dnsForm.errors.servers }}</p>
                 <UiButton v-if="dnsForm.servers.length < agent.max_dns" size="sm" variant="ghost" @click="dnsForm.servers.push('')"><Plus :size="18" /> Adicionar servidor</UiButton>
                 <UiAlert tone="info"
-                    >Se os novos servidores não responderem, o servidor volta sozinho para os anteriores. Os containers do ODSign passam a usar o novo DNS quando forem recriados (por exemplo, na próxima
-                    troca de versão).</UiAlert
+                    >Se os novos não responderem, voltam os anteriores. Os contêineres do ODSign usam o novo DNS quando forem recriados, como na troca de versão.</UiAlert
                 >
             </form>
             <template #footer>

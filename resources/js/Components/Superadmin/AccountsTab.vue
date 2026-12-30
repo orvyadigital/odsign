@@ -142,7 +142,7 @@ const sorts = [
                 </tr>
             </tbody>
         </table>
-        <UiEmptyState v-else-if="filtered" title="Nenhuma conta encontrada" description="Nenhuma conta com essa busca ou esses filtros.">
+        <UiEmptyState v-else-if="filtered" title="Nenhuma conta encontrada" description="Ajuste a busca ou os filtros.">
             <UiButton @click="clearFilters">Limpar filtros</UiButton>
         </UiEmptyState>
         <UiEmptyState v-else title="Nenhuma conta ainda" description="Crie a conta de um cliente para dar acesso ao ODSign à equipe dele.">

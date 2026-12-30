@@ -142,9 +142,11 @@ no site, nas lojas e nos textos legais: o roteiro do servidor (fora do repositó
     `integracoes/whatsapp.md`, Modelo de cada ação). **Aplicativo próprio**
     (28/12/2026, mesmo documento): falta uma Assinatura pelo WhatsApp de verdade, a Meta aprovar o nome do número e, no Super Admin
     do Orvya, o dono ligar **Receber eventos no Orvya**; depois, tirar o `WHATSAPP_RELAY_URL` e o repasse.
+    **Número** (30/12/2026): a Política de privacidade (seção 3.4) ainda separa o número dos convites do número do atendimento, que agora
+    são o mesmo, o (45) 3224-5101. Pede um texto novo, com a revisão do dono.
     **Marketing** (26/12/2026, `modulos/whatsapp-marketing.md`, Ordem para começar a enviar): ligado, com a Política 2.18.7
     em vigor, sem aviso aos administradores (`legal/textos-2.18.7.md`), e com os convites na tela desligados. Faltam a nova versão do
-    `odsign_plano_uso` com o botão Não quero receber, aprovada pela Meta, o artigo da central sobre Meu perfil e a revisão do advogado.
+    `odsign_plano_uso` com o botão Não quero receber, aprovada pela Meta na conta do (45) 3224-5101, que envia desde 30/12/2026, o artigo da central sobre Meu perfil e a revisão do advogado.
 16. **IA:** rodar `php artisan ai:test-recipients` com documentos reais, se ainda não foi feito (`integracoes/anthropic.md`).
 17. **Integração sem código:** apagar a linha `codex_personal_10`, sobra das Revisões de IA encerradas em 01/12/2026.
 18. **Servidor de aplicação:** plano para o PHP-FPM no lugar do servidor embutido (`instalacao.md`), sempre sem o JIT.

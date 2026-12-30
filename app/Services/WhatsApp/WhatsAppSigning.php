@@ -585,17 +585,22 @@ class WhatsAppSigning
             return;
         }
         $at = Carbon::createFromTimestamp($reply['at']);
-        if (! $r->consent_at) {
-            $r->update(['consent_at' => $at]);
-            $this->audit->log($e, 'consented', "{$r->name} aceitou o termo de uso de assinatura eletrônica no WhatsApp", $r);
-        }
-        if ($r->tax_id !== $cpf) {
-            $r->update(['tax_id' => $cpf]);
-            $this->audit->log($e, 'tax_id_informed', "{$r->name} informou o CPF ".TaxId::mask($cpf).' para assinar, no WhatsApp', $r, ['kind' => 'cpf']);
-        }
-        $signing->update(['confirmed_at' => $at, 'confirm_wamid' => $reply['wamid']]);
+        $signatures = app(SigningService::class);
         try {
-            app(SigningService::class)->finish($r, origin: ['channel' => 'whatsapp', 'user_agent' => 'WhatsApp (Cloud API da Meta) · mensagem '.$reply['wamid']], seen: $seen);
+            // A foto levou alguns segundos: com o envelope travado, o aceite e o CPF só entram na versão que a pessoa confirmou.
+            $signatures->whileSigning($r, function () use ($signatures, $e, $r, $signing, $reply, $seen, $at, $cpf) {
+                $signatures->assertShown($r, $seen);
+                if (! $r->consent_at) {
+                    $r->update(['consent_at' => $at]);
+                    $this->audit->log($e, 'consented', "{$r->name} aceitou o termo de uso de assinatura eletrônica no WhatsApp", $r);
+                }
+                if ($r->tax_id !== $cpf) {
+                    $r->update(['tax_id' => $cpf]);
+                    $this->audit->log($e, 'tax_id_informed', "{$r->name} informou o CPF ".TaxId::mask($cpf).' para assinar, no WhatsApp', $r, ['kind' => 'cpf']);
+                }
+                $signing->update(['confirmed_at' => $at, 'confirm_wamid' => $reply['wamid']]);
+            });
+            $signatures->finish($r, origin: ['channel' => 'whatsapp', 'user_agent' => 'WhatsApp (Cloud API da Meta) · mensagem '.$reply['wamid']], seen: $seen);
         } catch (ValidationException $ex) {
             $signing->update(['confirmed_at' => null, 'confirm_wamid' => null]);
             $this->say($e, $r, collect($ex->errors())->flatten()->first() ?: 'Não foi possível concluir a assinatura.', $reply['wamid'], $signing);

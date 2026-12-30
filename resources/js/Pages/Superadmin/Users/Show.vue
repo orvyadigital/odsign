@@ -146,7 +146,7 @@ const os = (ua: string) => (/Windows/.test(ua) ? 'Windows' : /Android/.test(ua) 
                                 </tr>
                             </tbody>
                         </table>
-                        <UiEmptyState v-else title="Nenhuma sessão recente" description="Um navegador com o Manter conectado ainda pode voltar sem pedir a senha. Encerrar sessões também o desconecta.">
+                        <UiEmptyState v-else title="Nenhuma sessão recente" description="Um navegador com o Manter conectado ainda pode voltar sem a senha, até você encerrar as sessões.">
                             <UiButton @click="ask(confirmEndSessions(user))">Encerrar sessões</UiButton>
                         </UiEmptyState>
                     </UiDataTable>

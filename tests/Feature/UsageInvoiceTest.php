@@ -554,6 +554,16 @@ class UsageInvoiceTest extends TestCase
         $this->assertSame(['active', true], [$user->account->fresh()->status, UsageBilling::onUsage($user->account->fresh())]);
     }
 
+    public function test_the_team_never_brings_the_canceled_usage_back(): void
+    {
+        $user = $this->onUsage();
+        $user->account->fresh()->forceFill(['free_until' => '2026-12-01'])->save();
+        app(UsagePlan::class)->leave($user->account->fresh(), $user);
+        $user->account->fresh()->setStatusByTeam(true);
+        $account = $user->account->fresh();
+        $this->assertSame(['active', 'Starter', false, 0], [$account->status, $account->plan->name, UsageBilling::onUsage($account), $account->limit('max_envelopes_month')]);
+    }
+
     public function test_from_a_monthly_plan_it_starts_at_the_end_of_the_paid_period(): void
     {
         $user = $this->customer();

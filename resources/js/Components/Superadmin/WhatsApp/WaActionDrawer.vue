@@ -226,7 +226,7 @@ function sendTest() {
                     label="ID do Flow de confirmação"
                     inputmode="numeric"
                     :error="errors.flow_id"
-                    help="O Flow com o CPF e o aceite (resources/whatsapp/flows/odsign_confirmar.json), publicado no WhatsApp Manager. O botão Assinar abre este Flow."
+                    help="Com o CPF e o aceite (odsign_confirmar.json), publicado no WhatsApp Manager. Abre pelo botão Assinar."
                 />
                 <UiInput
                     v-if="action.flow_id !== null && !qrMode"
@@ -234,13 +234,13 @@ function sendTest() {
                     label="ID do Flow com a foto do documento"
                     inputmode="numeric"
                     :error="errors.flow_document_id"
-                    help="O Flow com o CPF, uma foto do documento pessoal pela câmera e o aceite (odsign_confirmar_documento_pessoal.json). Abre no lugar do outro para quem tem também a forma Documento pessoal."
+                    help="Com o CPF, a foto e o aceite (odsign_confirmar_documento_pessoal.json). Abre para quem tem também a forma Documento pessoal."
                 />
                 <UiSwitch
                     v-if="action.key === 'phone_verification'"
                     v-model="required"
                     label="Confirmação obrigatória para usar o app"
-                    description="Ligada, cada usuário confirma o celular antes de usar o app (no primeiro acesso ou na próxima visita), menos os superadmins. Desligada, o Início só convida a confirmar."
+                    description="Pedida no próximo acesso, menos aos superadmins. Desligada, o Início só convida a confirmar."
                 />
                 <p v-if="action.quota" class="text-xs text-on-surface-variant">Conta na cota mensal de WhatsApp do plano da conta{{ action.key === 'signing_code' ? ' (o código sai mesmo com a cota esgotada, para a assinatura não travar)' : '' }}.</p>
                 <p v-else class="text-xs text-on-surface-variant">Mensagem de segurança da conta: não conta na cota do plano.</p>

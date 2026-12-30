@@ -135,7 +135,7 @@ function save() {
                     <UiButton variant="ghost" :href="route('superadmin.settings.signup.preview')"><Eye :size="18" />Pré-visualizar o cadastro</UiButton>
                 </template>
                 <div class="space-y-6">
-                    <UiSwitch v-model="form.signup_enabled" label="Permitir cadastro público" description="Página Experimente grátis: e-mail, dados e código por e-mail (dispensado pelo Google e pela Apple). A conta só é criada com o e-mail confirmado." />
+                    <UiSwitch v-model="form.signup_enabled" label="Permitir cadastro público" description="Página Experimente grátis. A conta só é criada com o e-mail confirmado." />
                     <UiAlert v-if="form.signup_enabled && signupIssues.length" tone="warning" title="Ainda não disponível">
                         <ul class="list-disc space-y-0.5 pl-4">
                             <li v-for="i in signupIssues" :key="i">{{ i }}</li>
@@ -178,12 +178,12 @@ function save() {
                     <UiSwitch
                         v-model="form.short_links"
                         :label="`Links do app pelo ${shortDomain}`"
-                        description="Convites, lembretes, Copiar link, indicação e parceiros. Desligado, os próximos links voltam ao endereço do app, e os que já saíram continuam abrindo."
+                        description="Convites, lembretes, Copiar link, indicação e parceiros. Desligado, os links que já saíram continuam abrindo."
                     />
                     <UiSwitch
                         v-model="form.free_links"
                         label="Links grátis no site"
-                        :description="`Quem visita o site cria até ${freeLinks.limit} links sem conta, sempre com final sorteado. No limite, uma janela oferece os planos. O site leva uns 5 minutos para mostrar a mudança.`"
+                        :description="`Quem visita o site cria até ${freeLinks.limit} links sem conta. O site leva uns 5 minutos para mostrar a mudança.`"
                     />
                     <UiAlert v-if="form.free_links && freeLinks.issues.length" tone="warning" title="Ainda não aparece no site">
                         <ul class="list-disc space-y-0.5 pl-4">

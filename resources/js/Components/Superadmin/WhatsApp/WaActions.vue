@@ -62,7 +62,7 @@ const suggestions = computed(() => props.actions.filter((a) => a.suggested && a.
 <template>
     <div class="space-y-4">
         <div v-if="qrMode" class="ods-panel px-4 py-4 text-sm text-on-surface-variant sm:px-6">
-            No WhatsApp por QR Code, cada ação sai como mensagem comum, com o link por extenso no lugar do botão: abra a ação para ver o texto. As jornadas ligadas aqui são as mesmas da Cloud API.
+            Pelo QR Code, cada ação sai como mensagem comum, com o link por extenso no lugar do botão. As ações ligadas são as mesmas da Cloud API.
         </div>
         <div v-else class="flex flex-wrap items-center justify-between gap-3 ods-panel px-4 py-4 sm:px-6">
             <p class="min-w-[12rem] flex-1 text-sm text-on-surface-variant">
@@ -77,7 +77,7 @@ const suggestions = computed(() => props.actions.filter((a) => a.suggested && a.
                 :model-value="sessionText.enabled"
                 :disabled="savingSession"
                 label="Texto comum com a conversa aberta"
-                :description="`Quem escreveu ao número nas últimas 24 h recebe o texto comum da ação (o mesmo do QR Code, editado em cada ação) no lugar do modelo, sem custo da Meta; com a conversa fechada, vai o modelo. Guarda só o número, cifrado, e a hora da última mensagem, por 24 h, nunca o conteúdo.${sessionText.enabled ? ` ${sessionText.open === 1 ? '1 conversa aberta' : `${sessionText.open} conversas abertas`} agora.` : ''}`"
+                :description="`Quem escreveu ao número nas últimas 24 h recebe o texto comum da ação, sem custo da Meta; os demais, o modelo. Guarda só o número cifrado e a hora, por 24 h.${sessionText.enabled ? ` ${sessionText.open === 1 ? '1 conversa aberta' : `${sessionText.open} conversas abertas`} agora.` : ''}`"
                 @update:model-value="(v) => toggleSession(!!v)"
             />
         </div>
@@ -130,6 +130,6 @@ const suggestions = computed(() => props.actions.filter((a) => a.suggested && a.
                 </tbody>
             </table>
         </UiDataTable>
-        <p class="text-xs text-on-surface-variant">Convite, lembrete, documento concluído e o código do signatário contam na cota mensal de WhatsApp do plano de cada conta; vão só para destinatários com a forma de envio WhatsApp (o documento concluído, só para quem recebe a cópia, sem e-mail). Recusa, anulação, expiração e avisos ao remetente vão só por e-mail. Confirmação do celular e recuperação de senha não contam na cota.</p>
+        <p class="text-xs text-on-surface-variant">Convite, lembrete, documento concluído e código do signatário contam na cota de WhatsApp do plano. Confirmação do celular e recuperação de senha, não. Recusa, anulação, expiração e avisos ao remetente vão só por e-mail.</p>
     </div>
 </template>

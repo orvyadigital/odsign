@@ -223,7 +223,7 @@ function removePhoto() {
                     :model-value="news.enabled"
                     :disabled="impersonating || news.processing"
                     label="Receber novidades do ODSign"
-                    description="Dicas, novidades e ofertas do ODSign no seu celular confirmado. Desligue quando quiser: os códigos e os avisos dos seus documentos continuam."
+                    description="Dicas, novidades e ofertas no seu celular confirmado. Desligado, os códigos e os avisos dos documentos continuam."
                     @update:model-value="(v) => saveSwitch(news, route('settings.whatsapp-marketing.update'), !!v)"
                 />
                 <p v-if="news.enabled && !phone.verified" class="mt-4 text-xs text-on-surface-variant">As mensagens começam quando você confirmar o celular.</p>
@@ -236,7 +236,7 @@ function removePhoto() {
                     :model-value="adTracking.enabled"
                     :disabled="impersonating || adTracking.processing"
                     label="Informar ao Google"
-                    description="Informar ao Google que o anúncio que trouxe você virou cadastro ou pagamento (só o código do clique, sem nome, e-mail ou celular)."
+                    description="Conta ao Google que o anúncio virou cadastro ou pagamento: só o código do clique, sem nome, e-mail ou celular."
                     @update:model-value="(v) => saveSwitch(adTracking, route('settings.ad-tracking.update'), !!v)"
                 />
                 <p v-if="impersonating" class="mt-4 text-xs text-warning-600">A escolha é da própria pessoa: não dá para alterar no "acessar como".</p>

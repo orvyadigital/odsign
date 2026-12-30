@@ -403,7 +403,7 @@ const FEATURE_OPTS = [
                             label="Mesmo plano no ciclo mensal"
                             :options="[{ value: '', label: 'Nenhum (só anual)' }, ...monthlyPlans.filter((m) => m.id !== editing?.id).map((m) => ({ value: m.id, label: `${m.name} · ${money(m.price)}/mês` }))]"
                             :error="form.errors.monthly_plan_id"
-                            help="Mensal e anual viram um cartão só, com o seletor Anual/Mensal. Os textos abaixo valem do plano mensal."
+                            help="Mensal e anual viram um cartão só, com os textos do plano mensal."
                         />
                         <div class="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
                             <UiInput id="plan-order" v-model="form.sort_order" type="number" min="0" label="Ordem" help="Menor aparece primeiro." :error="form.errors.sort_order" />
@@ -413,7 +413,7 @@ const FEATURE_OPTS = [
                             </div>
                         </div>
                         <UiInput id="plan-description" v-model="form.description" label="Para quem é" maxlength="200" placeholder="Ex.: Para escritórios e pequenas empresas com equipe." :error="form.errors.description" />
-                        <UiTextarea id="plan-benefits" v-model="form.benefits" label="Destaques extras (um por linha)" :rows="3" placeholder="Ex.: Suporte por e-mail" help="Limites e funcionalidades já entram no cartão; o que vale em todos os planos fica em “Incluído em todos os planos”." :error="form.errors.benefits" />
+                        <UiTextarea id="plan-benefits" v-model="form.benefits" label="Destaques extras (um por linha)" :rows="3" placeholder="Ex.: Suporte por e-mail" help="Limites e funcionalidades já entram no cartão." :error="form.errors.benefits" />
                         <UiInput id="plan-cta" v-model="form.cta_label" label="Texto do botão" maxlength="40" placeholder="Padrão: Assinar agora (ou Começar grátis)" :error="form.errors.cta_label" />
                     </template>
                 </section>

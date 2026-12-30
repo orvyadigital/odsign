@@ -553,7 +553,7 @@ const subscriptionTone = computed(() => billingTone(props.subscription?.status))
                     </article>
                 </div>
                 <p class="mt-3 text-xs text-on-surface-variant">
-                    O pagamento é feito aqui mesmo, por cartão de crédito, Pix ou boleto, processado com segurança pelo Asaas. O novo plano é ativado automaticamente quando o pagamento é confirmado.
+                    Pague por cartão de crédito, Pix ou boleto, pelo Asaas. O novo plano começa quando o pagamento é confirmado.
                 </p>
 
                 <!-- O que é igual em todos os planos e o comparativo: recolhidos, cada um abre no próprio cabeçalho. -->

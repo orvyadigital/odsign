@@ -1446,14 +1446,26 @@ class BillingService
     {
         $count = 0;
         Payment::whereNull('asaas_payment_id')->whereNull('asaas_reference')->where('status', 'pending')->whereDate('due_date', '<', Dates::today())
-            ->with('subscription')->get()
+            ->get()
             ->each(function (Payment $p) use (&$count) {
-                $p->update(['status' => 'overdue']);
-                if ($p->subscription?->status === 'active') {
-                    $p->subscription->update(['status' => 'overdue']);
+                // Com a conta travada, a situação de agora: paga ou cancelada enquanto a rotina percorria a lista, fica como está.
+                $late = DB::transaction(function () use ($p) {
+                    Account::lockForBilling($p->account_id);
+                    $now = Payment::find($p->id);
+                    if ($now?->status !== 'pending') {
+                        return null;
+                    }
+                    $now->update(['status' => 'overdue']);
+                    if ($now->subscription?->status === 'active') {
+                        $now->subscription->update(['status' => 'overdue']);
+                    }
+
+                    return $now;
+                });
+                if ($late) {
+                    app(AccountAlerts::class)->paymentOverdue($late);
+                    $count++;
                 }
-                app(AccountAlerts::class)->paymentOverdue($p);
-                $count++;
             });
 
         return $count;

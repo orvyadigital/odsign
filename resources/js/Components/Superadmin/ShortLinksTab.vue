@@ -117,7 +117,7 @@ const menu = (l: ShortLinkRow): MenuItem[] => [
                 </tr>
             </tbody>
         </table>
-        <UiEmptyState v-else-if="filtered" title="Nenhum link encontrado" description="Nenhum link com essa busca ou esse filtro.">
+        <UiEmptyState v-else-if="filtered" title="Nenhum link encontrado" description="Ajuste a busca ou os filtros.">
             <template #icon><Link2 :size="48" /></template>
             <UiButton @click="clearFilters">Limpar filtros</UiButton>
         </UiEmptyState>

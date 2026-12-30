@@ -95,7 +95,7 @@ const check = (m: SmsMessage) => router.post(route('superadmin.sms.messages.chec
                             <span v-if="m.reply" class="mt-1 flex items-start gap-1 text-xs text-accent-600"><MessageSquareReply :size="16" class="shrink-0" />Resposta: {{ m.reply }}</span>
                         </td>
                         <td>
-                            <UiTooltip v-if="m.error || m.status_detail" :text="m.error || m.status_detail || ''">
+                            <UiTooltip v-if="!showError(m) && (m.error || m.status_detail)" :text="m.error || m.status_detail || ''">
                                 <UiBadge :tone="SMS_TONE[m.status] ?? 'neutral'">{{ m.status_label }}</UiBadge>
                             </UiTooltip>
                             <UiBadge v-else :tone="SMS_TONE[m.status] ?? 'neutral'">{{ m.status_label }}</UiBadge>
@@ -111,7 +111,7 @@ const check = (m: SmsMessage) => router.post(route('superadmin.sms.messages.chec
                     </tr>
                 </tbody>
             </table>
-            <UiEmptyState v-else-if="filtered" title="Nenhum SMS encontrado" description="Nenhum SMS com essa busca ou esses filtros.">
+            <UiEmptyState v-else-if="filtered" title="Nenhum SMS encontrado" description="Ajuste a busca ou os filtros.">
                 <template #icon><MessageSquareText :size="48" /></template>
                 <UiButton @click="clearFilters">Limpar filtros</UiButton>
             </UiEmptyState>

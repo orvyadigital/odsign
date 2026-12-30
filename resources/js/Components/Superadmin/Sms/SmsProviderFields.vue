@@ -24,7 +24,7 @@ const longSms = computed(() => [true, 1, '1', 'true'].includes(model.value.long_
             label="Token da API"
             placeholder="Cole o token gerado no painel"
             autocomplete="off"
-            help="Painel da SMS Mais › Configurações › API. O token de homologação (sbx_...) também funciona: nada é cobrado e só o celular verificado da conta recebe SMS de verdade."
+            help="Painel da SMS Mais › Configurações › API. O de homologação (sbx_...) só envia ao celular verificado da conta, sem custo."
             :error="err('token')"
             @update:model-value="(v) => set('token', v)"
         />
@@ -34,7 +34,7 @@ const longSms = computed(() => [true, 1, '1', 'true'].includes(model.value.long_
         :model-value="text('webhook_token')"
         label="Token do webhook"
         autocomplete="off"
-        help="Vai no fim da URL do webhook (é a autenticação dos avisos). Vazio: um novo é gerado ao salvar; troque se a URL vazar e cadastre a nova no provedor."
+        help="Vai no fim da URL do webhook. Vazio: um novo é gerado ao salvar, e a URL nova precisa ser cadastrada no provedor."
         :error="err('webhook_token')"
         @update:model-value="(v) => set('webhook_token', v)"
     />

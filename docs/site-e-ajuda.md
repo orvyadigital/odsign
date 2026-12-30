@@ -33,8 +33,8 @@ duas são variáveis, de licença OFL e servidas pelo próprio site (`media/site
 
 ### Redes sociais no rodapé, e nenhum widget (27/12/2026)
 
-O rodapé do site e o da central levam YouTube (`@od-sign`), Instagram (`@odsign.com.br`), Facebook (`odsign.br`) e WhatsApp, o (45) 3224-5101 (`wa.me/554532245101`), que não
-é o número que manda os convites. O crédito da central é Desenvolvido por Orvya Digital, só texto.
+O rodapé do site e o da central levam YouTube (`@od-sign`), Instagram (`@odsign.com.br`), Facebook (`odsign.br`) e WhatsApp, o (45) 3224-5101 (`wa.me/554532245101`), que
+desde 30/12/2026 é também o número que manda os convites. O crédito da central é Desenvolvido por Orvya Digital, só texto.
 
 - **Site:** `resources/views/site/partials/social.blade.php`, no rodapé e na Referência da API. Os endereços ficam em `config/site.php`:
   `profiles` (também o `sameAs` do JSON-LD) e `whatsapp`.

@@ -201,18 +201,24 @@ class AuthController extends Controller
         $data = $request->validate(['email' => ['required', 'email', 'max:190']], [], ['email' => 'e-mail']);
         $user = $this->activeUser($data['email']);
         if ($user) {
-            try {
-                $codes->send('password', $user, (string) $user->email, ['account_id' => $user->account_id, 'user_id' => $user->id], ['nome' => Str::before((string) $user->name, ' ')]);
-            } catch (RuntimeException) {
-                // Mesma resposta de sempre: intervalo de reenvio, limite ou falha do e-mail.
-            }
+            // Depois da resposta: a espera do envio diria que a conta existe.
+            defer(function () use ($codes, $user) {
+                try {
+                    $codes->send('password', $user, (string) $user->email, ['account_id' => $user->account_id, 'user_id' => $user->id], ['nome' => Str::before((string) $user->name, ' ')]);
+                } catch (RuntimeException) {
+                    // Mesma resposta de sempre: intervalo de reenvio, limite ou falha do e-mail.
+                }
+            })->always();
         }
 
-        return response()->json([
+        $response = response()->json([
             'message' => 'Se o e-mail estiver cadastrado, enviamos para ele um código de 6 dígitos.',
             'ttl' => VerificationCodes::TTL_MINUTES,
             'resend_in' => VerificationCodes::RESEND_SECONDS,
         ]);
+        $response->headers->set('Content-Length', (string) strlen((string) $response->getContent()));
+
+        return $response;
     }
 
     /** POST /api/app/auth/password/reset: confere o código, grava a nova senha, encerra as outras sessões e entra. */

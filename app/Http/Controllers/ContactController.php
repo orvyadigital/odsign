@@ -19,7 +19,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Agenda de contatos da conta: todos os usuários da conta veem, usam, editam, excluem e restauram qualquer contato
+ * Agenda de contatos da conta: todos os usuários da conta veem, usam, editam e excluem qualquer contato
  * (não há contato pessoal). Só o nome é obrigatório.
  */
 class ContactController extends Controller implements HasMiddleware

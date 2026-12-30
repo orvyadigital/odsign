@@ -43,7 +43,7 @@ const enableAll = () => router.post(route('superadmin.sms.actions.enable'), {}, 
     <div class="space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3 ods-panel px-4 py-4 sm:px-6">
             <p class="min-w-[12rem] flex-1 text-sm text-on-surface-variant">
-                No SMS não há modelo para aprovar: cada ação usa o texto abaixo (o padrão foi adaptado das mensagens do WhatsApp). Clique numa ação para editar o texto, ver a prévia com o número de partes e enviar um teste.
+                Clique numa ação para editar o texto, ver a prévia com o número de partes e enviar um teste.
             </p>
             <UiButton v-if="off" :loading="enabling" @click="enableAll"><Power :size="18" />Ligar todas ({{ off }})</UiButton>
         </div>

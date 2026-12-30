@@ -75,7 +75,7 @@ watch(() => [form.app, form.email], save, { deep: true });
             <UiButton variant="ghost" :href="route('notifications.index')">Ver notificações</UiButton>
         </template>
         <template #description>
-            As notificações chegam no sino do cabeçalho. Aqui você escolhe o que aparece nele e o que também chega por e-mail. Cada mudança é salva na hora e vale só para você.
+            Escolha o que aparece no sino e o que também chega por e-mail. Cada mudança é salva na hora e vale só para você.
             <template v-if="sendsEnvelopes">Os destinatários dos seus envelopes continuam recebendo os convites e avisos de sempre.</template>
         </template>
         <div class="grid grid-cols-1 gap-6">

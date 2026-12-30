@@ -39,7 +39,7 @@ async function saveSignature() {
 <template>
     <Head title="Assinatura" />
     <SettingsLayout title="Assinatura">
-        <UiCard title="Assinatura" description="Usada nos documentos que você assina.">
+        <UiCard title="Assinatura atual" description="Usada nos documentos que você assina.">
             <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
                 <!-- A assinatura é tinta preta sem fundo: sempre no papel branco, também no tema escuro. -->
                 <div v-if="signature?.image" class="flex h-28 w-96 max-w-full items-center rounded-md border border-outline-variant bg-branco px-4">

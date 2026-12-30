@@ -316,7 +316,7 @@ onBeforeUnmount(() => clearInterval(tsaPoll));
                             <p class="text-xs text-on-surface-variant">O remetente definido em Configurações gerais › E-mails, quando preenchido, tem prioridade sobre este.</p>
                         </template>
                         <template v-else-if="current.type === 'github'">
-                            <UiInput v-model="forms.github.credentials.token" label="Token de acesso" placeholder="github_pat_..." autocomplete="off" :error="credError('token')" help="Token fine-grained com permissão Contents: Read-only no repositório (o painel só consulta). Só é enviado para o github.com (origin por HTTPS)." />
+                            <UiInput v-model="forms.github.credentials.token" label="Token de acesso" placeholder="github_pat_..." autocomplete="off" :error="credError('token')" help="Token fine-grained com a permissão Contents: Read-only no repositório. Só é enviado ao github.com." />
                             <dl class="ods-detail-summary grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                                 <UiDetail stacked label="Repositório (origin)"><span class="text-xs font-medium break-all">{{ gitRemote?.url ?? 'sem remote origin' }}</span></UiDetail>
                                 <UiDetail stacked label="Branch atual"><span class="text-xs font-medium">{{ gitRemote?.branch ?? '—' }}</span></UiDetail>
@@ -324,26 +324,24 @@ onBeforeUnmount(() => clearInterval(tsaPoll));
                         </template>
                         <template v-else-if="current.type === 'anthropic'">
                             <p class="text-sm text-on-surface-variant">
-                                Vai à Anthropic só o PDF do envelope (nos documentos longos, as primeiras e as últimas páginas), quando quem envia pede. Volta só a sugestão de quem assina, guardada até o envio; o texto do documento nunca fica no ODSign.
-                                Para usar o crédito mensal do plano do Claude, a chave precisa ser da organização do Console ligada ao plano.
+                                Vai à Anthropic só o PDF do envelope, quando quem envia pede. A sugestão de quem assina fica guardada até o envio; o texto do documento, nunca. Para usar o crédito mensal do Claude, a chave precisa ser da organização ligada ao plano.
                             </p>
                             <div class="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
                                 <UiInput v-model="forms.anthropic.credentials.api_key" label="Chave da API" placeholder="sk-ant-..." autocomplete="off" :error="credError('api_key')" help="Console da Anthropic › API keys. Fica cifrada; a tela mostra só os 4 últimos caracteres." />
-                                <UiInput v-model="forms.anthropic.credentials.model" label="Modelo" :placeholder="ai.default_model" autocomplete="off" :error="credError('model')" :help="`Vazio: ${ai.default_model} (Haiku). O Sonnet (claude-sonnet-5-5) só se o Haiku não passar no teste com documentos reais.`" />
+                                <UiInput v-model="forms.anthropic.credentials.model" label="Modelo" :placeholder="ai.default_model" autocomplete="off" :error="credError('model')" :help="`Vazio: ${ai.default_model} (Haiku). Use o Sonnet (claude-sonnet-5-5) só se o Haiku errar com documentos reais.`" />
                             </div>
                             <dl v-if="ai.month" class="ods-detail-summary grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
                                 <UiDetail stacked label="Leituras neste mês">{{ ai.month.readings }}<template v-if="ai.month.failed"> ({{ ai.month.failed }} com falha)</template></UiDetail>
                                 <UiDetail stacked label="Custo estimado no mês">US$ {{ Number(ai.month.cost_usd).toFixed(2) }}</UiDetail>
                                 <UiDetail stacked label="Tempo médio">{{ (Number(ai.month.avg_ms) / 1000).toFixed(1) }} s</UiDetail>
                             </dl>
-                            <p class="text-xs text-on-surface-variant">A IA também depende da funcionalidade Preencher com IA, ligada em Planos › Funcionalidades (vale em todos os planos), e cada conta pode desligá-la em Configurações › Dados da empresa.</p>
+                            <p class="text-xs text-on-surface-variant">Depende também da funcionalidade Preencher com IA, em Planos › Funcionalidades. Cada conta pode desligá-la em Dados da empresa.</p>
                         </template>
                         <template v-else-if="current.type === 'web_risk'">
                             <p class="text-sm text-on-surface-variant">
-                                O destino de cada link curto é conferido ao ser criado e, depois, a cada 7 dias. O perigoso é recusado ou deixa de abrir, com aviso à conta e à equipe. Vai ao Google só o domínio e o caminho do endereço, sem o que
-                                vem depois do ponto de interrogação. Sem resposta dele, o link é criado e conferido depois.
+                                Confere o destino de cada link curto ao criar e a cada 7 dias. O perigoso é recusado ou deixa de abrir, com aviso à conta e à equipe. Vai ao Google só o domínio e o caminho do endereço.
                             </p>
-                            <UiInput v-model="forms.web_risk.credentials.api_key" label="Chave da API" placeholder="AIza..." autocomplete="off" :error="credError('api_key')" help="Google Cloud › APIs e serviços › Credenciais, num projeto com a Web Risk API ativada e o faturamento ligado (até 100 mil consultas por mês, sem custo). Restrinja a chave a essa API. Ela fica cifrada; a tela mostra só os 4 últimos caracteres." />
+                            <UiInput v-model="forms.web_risk.credentials.api_key" label="Chave da API" placeholder="AIza..." autocomplete="off" :error="credError('api_key')" help="Google Cloud › APIs e serviços › Credenciais, com a Web Risk API ativada e o faturamento ligado. Restrinja a chave a essa API. A tela mostra só os 4 últimos caracteres." />
                         </template>
                         <template v-else-if="current.type === 'google_ads'">
                             <p class="text-sm text-on-surface-variant">
@@ -397,7 +395,7 @@ onBeforeUnmount(() => clearInterval(tsaPoll));
                             <UiSwitch
                                 :model-value="icpBrand"
                                 label="Mostrar a marca ICP-Brasil nos PDFs assinados com o certificado"
-                                description="A logo oficial aparece no bloco de validade da trilha, só quando a assinatura foi aplicada. O uso da marca exige autorização expressa do ITI (Resolução CG ICP-Brasil nº 82/2010, art. 4º, § 2º): ligue só com essa autorização."
+                                description="No bloco de validade da trilha. Ligue só com a autorização expressa do ITI (Resolução CG ICP-Brasil nº 82/2010, art. 4º, § 2º)."
                                 @update:model-value="(v) => (forms.icp_seal.credentials.icp_brand = (v ? true : false) as never)"
                             />
                         </template>

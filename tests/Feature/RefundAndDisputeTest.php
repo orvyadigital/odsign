@@ -74,7 +74,21 @@ class RefundAndDisputeTest extends TestCase
         $account = $this->admin->account;
 
         $this->actingAs($this->team)->post(route('superadmin.accounts.status', $account), ['status' => 'active'])
-            ->assertSessionHas('success', 'Conta reativada no plano Starter, porque o pagamento do Team foi estornado. Os dias grátis dela acabaram: para ela voltar a enviar, estenda os dias grátis ou dê uma cortesia em Cobranças.');
+            ->assertSessionHas('success', 'Conta reativada no plano Starter, porque o pagamento do plano Team foi estornado. Os dias grátis dela acabaram: para ela voltar a enviar, estenda os dias grátis ou dê uma cortesia em Cobranças.');
+        $this->assertSame(['active', 'Starter', 0], [$account->fresh()->status, $account->fresh()->plan->name, $account->fresh()->limit('max_envelopes_month')]);
+    }
+
+    public function test_the_team_never_brings_the_canceled_plan_back_for_free(): void
+    {
+        $this->admin->account->forceFill(['free_until' => '2026-12-21'])->save();
+        $this->contract($this->admin, 'Team');
+        $this->actingAs($this->admin->fresh())->post(route('settings.plan.cancel-subscription'))->assertSessionHas('success');
+        $this->nextDay(33);
+        $account = $this->admin->account;
+        $this->assertSame([true, 'Team'], [$account->fresh()->awaitingPlan(), $account->fresh()->plan->name]);
+
+        $this->actingAs($this->team)->post(route('superadmin.accounts.status', $account), ['status' => 'active'])
+            ->assertSessionHas('success', 'Conta reativada no plano Starter, porque o plano Team foi cancelado e o período pago terminou. Os dias grátis dela acabaram: para ela voltar a enviar, estenda os dias grátis ou dê uma cortesia em Cobranças.');
         $this->assertSame(['active', 'Starter', 0], [$account->fresh()->status, $account->fresh()->plan->name, $account->fresh()->limit('max_envelopes_month')]);
     }
 

@@ -114,8 +114,7 @@ const sourceLabel = (p: SmsProvider) => (p.source === 'panel' ? 'credenciais do 
                     </table>
                 </UiDataTable>
                 <p class="border-t border-outline-variant px-4 py-3 text-xs text-on-surface-variant sm:px-6">
-                    Recusa certa do provedor por um problema dele (fora do ar, tempo de conexão esgotado, credencial recusada ou sem saldo) o deixa alguns minutos em pausa, até um envio aceito, o teste da conexão ou Retomar agora. Quando não dá para saber se
-                    ele aceitou (sem resposta depois do envio), o SMS não é reenviado sozinho: fica "Sem confirmação" até a consulta da situação ou o webhook esclarecer.
+                    Fora do ar, com a credencial recusada ou sem saldo, o provedor fica alguns minutos em pausa. Sem resposta depois do envio, o SMS fica "Sem confirmação" e não é reenviado sozinho.
                 </p>
             </UiCard>
 
@@ -131,11 +130,11 @@ const sourceLabel = (p: SmsProvider) => (p.source === 'panel' ? 'credenciais do 
                 <UiSwitch
                     :model-value="stripAccents"
                     label="Remover acentos"
-                    description="Sem acentos, cada parte do SMS tem até 160 caracteres. Com acentos, a mensagem vira Unicode e cada parte cai para 70 caracteres (cada parte é cobrada como um SMS)."
+                    description="Cada parte é cobrada como um SMS: até 160 caracteres sem acentos e 70 com acentos."
                     @update:model-value="(v) => toggleStrip(!!v)"
                 />
                 <p v-if="smsmais?.max_chars" class="mt-3 text-xs text-on-surface-variant">
-                    A SMS Mais aceita até {{ smsmais.max_chars }} caracteres sem o SMS longo contratado: textos maiores (como convites com o link pessoal) são recusados. Encurte o texto em Mensagens ou contrate o SMS longo.
+                    A SMS Mais aceita até {{ smsmais.max_chars }} caracteres e recusa textos maiores. Encurte o texto em Mensagens ou contrate o SMS longo.
                 </p>
             </UiCard>
         </div>
@@ -154,8 +153,8 @@ const sourceLabel = (p: SmsProvider) => (p.source === 'panel' ? 'credenciais do 
 
             <UiCard title="Como funciona">
                 <ul class="list-disc space-y-1.5 pl-4 text-sm text-on-surface-variant">
-                    <li>Códigos (celular, senha, entrada e signatário) saem na hora; avisos e lembretes vão pela fila, que tenta de novo quando o provedor está fora do ar.</li>
-                    <li>A SMS Mais não envia em dobro o mesmo identificador: um SMS sem confirmação é conferido pela consulta da situação e só sai de novo se ela não o recebeu.</li>
+                    <li>Códigos saem na hora; avisos e lembretes vão pela fila, que tenta de novo quando o provedor está fora do ar.</li>
+                    <li>O SMS sem confirmação é consultado na SMS Mais e só sai de novo se ela não o recebeu.</li>
                     <li>As credenciais e o webhook ficam na aba Conexão, cifrados no banco.</li>
                 </ul>
             </UiCard>

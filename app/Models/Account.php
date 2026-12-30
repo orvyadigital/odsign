@@ -32,7 +32,7 @@ class Account extends Model
 
     /**
      * Chave em settings: envios parados porque os dias grátis, o teste ou o plano cancelado acabaram sem um plano pago
-     * ({reason: free|trial|canceled|refunded, plan, at}). Voltam quando um plano é pago.
+     * ({reason: free|trial|canceled|refunded|usage, plan, at}). Voltam quando um plano é pago.
      */
     public const AWAITING_PLAN = 'awaiting_plan';
 
@@ -266,10 +266,14 @@ class Account extends Model
         return $this->status === 'suspended' && is_array($this->setting(self::AWAITING_PLAN));
     }
 
-    /** Envios parados porque o pagamento do plano foi estornado, sem outra assinatura no lugar (BillingService::endRefunded). */
-    public function refunded(): bool
+    /**
+     * Envios parados porque o plano pago acabou, pelo estorno do pagamento (BillingService::endRefunded) ou pelo cancelamento
+     * dele (PlanCancellation::end) ou do Pague pelo uso (UsagePlan::leave), sem outra assinatura no lugar.
+     */
+    public function lostPlan(): bool
     {
-        return $this->awaitingPlan() && ($this->setting(self::AWAITING_PLAN)['reason'] ?? null) === 'refunded' && ! $this->subscription()->exists();
+        return $this->awaitingPlan() && in_array($this->setting(self::AWAITING_PLAN)['reason'] ?? null, ['refunded', 'canceled', 'usage'], true)
+            && ! $this->subscription()->exists();
     }
 
     /** Envios parados por cobrança vencida (BillingService::suspendOverdue); quitada, voltam sozinhos. */
@@ -347,8 +351,8 @@ class Account extends Model
             if ($this->refresh()->status === ($active ? 'active' : 'suspended')) {
                 return;
             }
-            // O plano cujo pagamento foi estornado não volta de graça: a conta reabre no gratuito, com os dias grátis que ela ainda tiver.
-            $free = $active && $this->refunded() ? TrialService::freePlan() : null;
+            // O plano estornado ou cancelado não volta de graça: a conta reabre no gratuito, com os dias grátis que ela ainda tiver.
+            $free = $active && $this->lostPlan() ? TrialService::freePlan() : null;
             $this->update(($free ? ['plan_id' => $free->id] : []) + [
                 'status' => $active ? 'active' : 'suspended',
                 'suspended_at' => $active ? null : now(),

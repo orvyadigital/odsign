@@ -126,7 +126,7 @@ const empty = computed(() => {
                                 <td class="hidden whitespace-nowrap lg:table-cell"><UiDateCell :value="tpl.updated_at" /></td>
                                 <td>
                                     <div class="flex items-center justify-end gap-2">
-                                        <UiTooltip v-if="canSend" :text="tpl.documents ? null : 'Adicione um documento ao modelo para usá-lo'">
+                                        <UiTooltip v-if="canSend" :text="tpl.documents ? null : 'Adicione um documento ao modelo para usá-lo.'">
                                             <UiButton variant="secondary" :disabled="!tpl.documents" :loading="busy === tpl.id" @click="use(tpl)">Usar<span class="sr-only"> {{ tpl.name }}</span></UiButton>
                                         </UiTooltip>
                                         <UiRowMenu v-if="menu(tpl).some((i) => !i.hidden && !i.divider)" :items="menu(tpl)" :label="`Mais ações para ${tpl.name}`" />

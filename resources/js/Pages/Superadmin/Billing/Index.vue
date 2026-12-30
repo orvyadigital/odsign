@@ -229,7 +229,7 @@ function clearFilters() {
                         </tr>
                     </tbody>
                 </table>
-                <UiEmptyState v-else-if="paymentsFiltered" title="Nenhuma cobrança encontrada" description="Nenhuma cobrança com essa busca ou esses filtros.">
+                <UiEmptyState v-else-if="paymentsFiltered" title="Nenhuma cobrança encontrada" description="Ajuste a busca ou os filtros.">
                     <UiButton @click="clearFilters">Limpar filtros</UiButton>
                 </UiEmptyState>
                 <UiEmptyState v-else title="Nenhuma cobrança ainda" description="Assine uma conta em um plano para gerar as cobranças recorrentes ou crie uma cobrança avulsa.">
@@ -281,7 +281,7 @@ function clearFilters() {
                     </tr>
                 </tbody>
             </table>
-            <UiEmptyState v-else-if="subsFiltered" title="Nenhuma assinatura encontrada" description="Nenhuma assinatura com essa busca ou esse filtro.">
+            <UiEmptyState v-else-if="subsFiltered" title="Nenhuma assinatura encontrada" description="Ajuste a busca ou os filtros.">
                 <UiButton @click="clearSubFilters">Limpar filtros</UiButton>
             </UiEmptyState>
             <UiEmptyState v-else title="Nenhuma assinatura" description="Assine uma conta em um plano para gerar cobranças recorrentes.">
@@ -299,7 +299,7 @@ function clearFilters() {
         <!-- Inadimplência -->
         <div v-else class="grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
             <form class="xl:col-span-2" @submit.prevent="overdue.put(route('superadmin.billing.settings'), { preserveScroll: true })">
-                <UiCard title="Conta em atraso" description="Para o envio de envelopes da conta com cobrança vencida há mais dias do que o informado. As pessoas continuam entrando, vendo e baixando tudo, e o envio volta sozinho quando não restar cobrança vencida (paga ou cancelada).">
+                <UiCard title="Conta em atraso" description="O envio para depois destes dias de atraso e volta sozinho quando não restar cobrança vencida. Entrar, ver e baixar continuam.">
                     <div class="max-w-xs">
                         <UiInput id="overdue-days" v-model.number="overdue.overdue_days" type="number" min="0" max="120" label="Dias de atraso para parar os envios" help="0 desliga. O aviso por e-mail sai 3 dias antes." :error="overdue.errors.overdue_days" />
                     </div>

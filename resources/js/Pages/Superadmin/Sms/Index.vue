@@ -115,7 +115,7 @@ const primaryLimit = computed(() => {
         </template>
 
         <ChannelSetup v-if="!anyKey && tab !== 'conexao'" :icon="MessageSquareText" title="Conecte o SMS da plataforma" :steps="SETUP_STEPS">
-            O {{ appName }} envia códigos de confirmação do celular e de recuperação de senha, convites e avisos de documento (forma de envio SMS) e os lembretes de cobrança pela SMS Mais. É uma única conta da plataforma: contas e usuários não conectam o próprio SMS. A quantidade de envios de cada conta segue o plano.
+            O {{ appName }} envia códigos de confirmação do celular e de recuperação de senha, convites e avisos de documento e os lembretes de cobrança pela SMS Mais, com uma única conta da plataforma.
             <template #actions>
                 <UiButton v-for="p in providers" :key="p.key" :variant="p.position === 1 ? 'primary' : 'secondary'" @click="configure(p.key)">Configurar {{ p.label }}</UiButton>
             </template>

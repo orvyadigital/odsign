@@ -350,11 +350,11 @@ class AccountController extends Controller
         if ($account->status === $to) {
             return back()->with('success', $to === 'active' ? 'A conta já estava ativa.' : ($account->sendingPaused() ? 'Os envios da conta já estavam parados · ' : 'A conta já estava suspensa · ').AccountSignals::suspensionReason($account));
         }
-        $refunded = $to === 'active' && $account->refunded() ? $account->plan?->name : null;
+        $why = $to === 'active' && $account->lostPlan() ? $account->planEndReason() : null;
         $account->setStatusByTeam($to === 'active');
         $account = $account->fresh(['plan']);
-        if ($refunded && $account->onFreePlan()) {
-            return back()->with('success', "Conta reativada no plano {$account->plan->name}, porque o pagamento do {$refunded} foi estornado."
+        if ($why && $account->onFreePlan()) {
+            return back()->with('success', "Conta reativada no plano {$account->plan->name}, porque {$why}."
                 .($account->freeEnded() ? ' Os dias grátis dela acabaram: para ela voltar a enviar, estenda os dias grátis ou dê uma cortesia em Cobranças.' : ''));
         }
 

@@ -128,8 +128,7 @@ const actionOpen = computed({ get: () => !!configuring.value, set: (v) => !v && 
         </template>
 
         <ChannelSetup v-if="!connection.configured && method === 'cloud' && !qr.paired && tab !== 'conexao'" :icon="MessageCircle" title="Conecte o WhatsApp da plataforma" :steps="SETUP_STEPS">
-            Pela Cloud API da Meta, o {{ appName }} envia códigos de verificação (celular, senha e assinatura), convites com o link pessoal, lembretes e avisos de documento. É um único número da plataforma: contas e usuários
-            não conectam o próprio WhatsApp. A quantidade de envios de cada conta segue o plano.
+            Pela Cloud API da Meta, o {{ appName }} envia códigos de verificação (celular, senha e assinatura), convites com o link pessoal, lembretes e avisos de documento, com um único número da plataforma.
             <template #actions><UiButton variant="primary" @click="tab = 'conexao'">Configurar a conexão</UiButton></template>
         </ChannelSetup>
 

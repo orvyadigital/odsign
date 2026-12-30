@@ -394,7 +394,7 @@ class SigningController extends Controller
     {
         $r = $this->person($token);
         abort_unless($r->sms_auth && $r->phone, 404);
-        $request->validate(['code' => ['required', 'string', 'max:8192']], [], ['code' => 'código']);
+        $request->validate(['code' => ['required', 'string', 'max:12']], [], ['code' => 'código']);
         $asked = (bool) $codes->pending('signing', $r);
         try {
             $codes->verify('signing', $r, (string) $request->input('code'));
@@ -469,7 +469,7 @@ class SigningController extends Controller
     public function finish(Request $request, string $token)
     {
         $linked = $this->signing->resolve($token);
-        $request->validate(['code' => ['nullable', 'string', 'max:8192'], 'initials' => ['nullable', 'boolean']]);
+        $request->validate(['code' => ['nullable', 'string', 'max:12'], 'initials' => ['nullable', 'boolean']]);
         $signed = fn (?Recipient $r) => in_array($r?->status, ['signed', 'completed'], true);
         $set = $linked->inSet();
         $signing = $this->sets->toSign($linked, $set);

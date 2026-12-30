@@ -31,7 +31,7 @@ const save = () => form.put(route('settings.account.update'), { preserveScroll: 
 
 <template>
     <Head title="Dados da empresa" />
-    <SettingsLayout title="Dados da empresa" description="Os dados da empresa e os padrões dos envelopes novos valem para toda a conta.">
+    <SettingsLayout title="Dados da empresa" description="Valem para toda a conta.">
         <form class="grid grid-cols-1 gap-6" @submit.prevent="save">
             <UiCard title="Empresa">
                 <div class="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
@@ -58,7 +58,7 @@ const save = () => form.put(route('settings.account.update'), { preserveScroll: 
                     </div>
                     <!-- Preencher com IA: desligada, nenhum documento da conta vai para a IA (a pergunta some para todos). -->
                     <div v-if="aiAvailable" class="py-4">
-                        <UiSwitch v-model="form.ai.enabled" label="Preencher com IA" description="Ao adicionar um documento, o ODSign pergunta se a IA da Anthropic pode ler e preencher quem assina. Desligado, a pergunta não aparece e nenhum documento da conta vai para a IA." />
+                        <UiSwitch v-model="form.ai.enabled" label="Preencher com IA" description="A cada documento adicionado, o ODSign pergunta se a IA da Anthropic pode ler e sugerir quem assina. Desligado, nada vai para a IA." />
                     </div>
                     <div class="py-4">
                         <UiSwitch v-model="form.expiration.enabled" label="Prazo de validade" description="Os envelopes novos têm prazo para serem concluídos." />
