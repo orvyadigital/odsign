@@ -90,8 +90,8 @@ precisar.
 | Testar no aparelho | TestFlight no iPhone (testador interno não passa por revisão). |
 | Página do app, privacidade, envio para revisão | App Store Connect, no navegador. |
 
-Custo estimado: US$ 99/ano da Apple. No GitHub, o repositório é público e o minuto de macOS dos executores comuns não é cobrado
-(privado, sairia por ~US$ 0,06; um ciclo completo, com testes, capturas e TestFlight, leva ~25–35 minutos). O Codemagic (500 min/mês grátis em
+Custo estimado: US$ 99/ano da Apple. No GitHub, o repositório é privado desde 30/12/2026, e o minuto de macOS conta na cota
+da conta e, passada ela, é cobrado (~US$ 0,06; um ciclo completo, com testes, capturas e TestFlight, leva ~25–35 minutos). O Codemagic (500 min/mês grátis em
 conta pessoal) é a alternativa se o volume crescer. Para um problema que só o Xcode mostre, aluga-se um Mac na nuvem por
 um dia (AWS e Scaleway cobram no mínimo 24 h).
 

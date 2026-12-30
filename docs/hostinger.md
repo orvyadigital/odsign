@@ -83,7 +83,7 @@ do painel; o `install.sh` avisa se faltar alguma.
   `.env`, `storage/` e `node_modules` (a pasta anterior fica em `~/odsign-backups/app-<data>`). Precisa dos secrets
   `HOSTINGER_SSH_HOST`, `HOSTINGER_SSH_PORT`, `HOSTINGER_SSH_USER`, `HOSTINGER_HOST_KEY` (a impressão digital ED25519 do
   servidor, conferida antes de conectar) e `HOSTINGER_SSH_PASSWORD` (ou `HOSTINGER_SSH_KEY`), todos do hPanel › Avançado ›
-  Acesso SSH. Nenhum fica no arquivo, porque o repositório é público: sem eles, o fluxo para no início e diz o que falta.
+  Acesso SSH. Nenhum fica no arquivo: sem eles, o fluxo para no início e diz o que falta.
   Dispara à mão ou por uma tag `hostinger-*`. Como troca o código pelo do commit, não use com alterações locais pendentes
   (commits sem push).
 

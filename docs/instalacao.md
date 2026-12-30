@@ -111,7 +111,7 @@ Para voltar a produção: pare o `vite` (`docker compose --profile hmr stop vite
 
 ## Servidor da produção (01/12/2026)
 
-Desde 01/12/2026 a produção roda no servidor da Orvya Digital (Ubuntu 24.04; o endereço fica fora daqui, porque o repositório é público), ao lado do Orvya, na
+Desde 01/12/2026 a produção roda no servidor da Orvya Digital (Ubuntu 24.04; o endereço fica fora daqui), ao lado do Orvya, na
 pasta `/opt/odsign` (até 01/12/2026, `/root/odsign-hostinger`; o `.env` fixa `COMPOSE_PROJECT_NAME=odsign-hostinger`
 para manter o volume do banco; os contêineres têm nome fixo, `odsign-prod-<serviço>`, desde 22/12/2026, e as units `odsign-*` do systemd usam `ODSIGN_ROOT=/opt/odsign`); a VPS antiga (Kinghost) ficou parada em manutenção como reserva.
 O que muda em relação ao resto deste documento:

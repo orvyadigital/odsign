@@ -214,6 +214,7 @@ no fim da primeira tabela e mude a regra no `CLAUDE.md` e no documento do assunt
 | 30/12/2026 | Versão nova dos textos legais não pede mais aviso aos administradores, por e-mail nem no app; os avisos de preço, de funcionalidade, de incidente e de suboperador continuam | Decisão do dono; `docs/legal/textos-2.18.12.md` |
 | 30/12/2026 | Política e Termos 2.18.12, em vigor no dia: o formulário do chat, a identificação de robôs, o fim do aviso de versão nova e o prazo de 30 dias depois da vigência para cancelar com reembolso | Decisão do dono; `docs/legal/textos-2.18.12.md` |
 | 30/12/2026 | Política 2.18.13, em vigor no dia e com a revisão de advogado: a seção 3.3 diz que o chat aparece no site e no aplicativo | Decisão do dono; `docs/legal/textos-2.18.13.md` |
+| 30/12/2026 | Repositório privado, e o GitHub Actions liberado aos agentes só com o pedido expresso do dono, como os testes; pull request, issue e release seguem fora | Decisão do dono; `CLAUDE.md`, `docs/pendencias.md` |
 
 ## Decisões substituídas
 
@@ -245,4 +246,4 @@ Para não seguir uma linha antiga por engano. Na dúvida, vale a decisão mais n
 | Convite a quem assinou sem conta | 02/12 (na tela e numa linha do e-mail de concluído) | 07/12: só na tela depois de assinar, porque as mensagens servem só ao funcionamento do aplicativo |
 | Atendimento | 11/12 (chat, assistente e central no Libredesk) | 22/12: tudo desligado; 23/12: chat e assistente de volta, e a central só na Hostinger; 27/12: desligados e, no mesmo dia, de volta só no site, sem acesso às contas; 28/12: também no app do navegador (`docs/integracoes/atendimento.md`, `docs/site-e-ajuda.md`) |
 | Backup do banco | 01/12 (cópia de 14 dias no servidor, além do S3) | 27/12: só no S3, conferida |
-| Verificações no GitHub | 24/12 (Actions a cada push na `main`) | 27/12: só em pull request, tag ou à mão; agentes não usam o Actions |
+| Verificações no GitHub | 24/12 (Actions a cada push na `main`) | 27/12: só em pull request, tag ou à mão; 30/12: agentes só com o pedido expresso do dono |

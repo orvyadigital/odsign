@@ -1,7 +1,7 @@
 # Estado da produção e pendências (23/12/2026)
 
 Duas partes: o **estado da produção** (o que está no ar) e as **pendências abertas**. O que fica pronto sai daqui e vai ao
-`CHANGELOG.md`, na troca de versão. O repositório é público: aqui não entram endereço de servidor, conta, porta, nome de
+`CHANGELOG.md`, na troca de versão. O repositório é privado desde 30/12/2026, e a regra continua: aqui não entram endereço de servidor, conta, porta, nome de
 bucket, chave, senha nem dado de cliente; a operação está em [`instalacao.md`](instalacao.md) e [`backup.md`](backup.md).
 
 ## Estado da produção
@@ -170,7 +170,7 @@ no site, nas lojas e nos textos legais: o roteiro do servidor (fora do repositó
 
 ### Repositório
 
-- **CI:** o GitHub Actions voltou em 24/12/2026, com o repositório público. Os ambientes `google-play` e `app-store` só aceitam envio das
+- **CI:** o GitHub Actions voltou em 24/12/2026, com o repositório público, que passou a privado em 30/12/2026: os minutos agora contam na cota da conta, e os de macOS são os mais caros. Agente só dispara com o pedido expresso do dono. Os ambientes `google-play` e `app-store` só aceitam envio das
   branches liberadas nas regras de proteção deles.
 
 ### Produto e técnica
