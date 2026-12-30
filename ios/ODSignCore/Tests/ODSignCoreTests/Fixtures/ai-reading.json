@@ -62,9 +62,9 @@
                 ]
             },
             {
-                "name": null,
-                "tax_id": null,
-                "tax_id_formatted": null,
+                "name": "Paula Lima",
+                "tax_id": "39053344705",
+                "tax_id_formatted": "390.533.447-05",
                 "email": null,
                 "phone": null,
                 "roles": [
@@ -72,11 +72,13 @@
                 ],
                 "role_label": null,
                 "represents": null,
-                "reason": "Testemunha 1 sem nome no documento",
+                "reason": "Testemunha 1, assina na pág. 3",
                 "page": 3,
                 "excerpt": null,
                 "ai": [
-                    "roles"
+                    "name",
+                    "roles",
+                    "tax_id"
                 ],
                 "contact": [],
                 "contact_id": null,

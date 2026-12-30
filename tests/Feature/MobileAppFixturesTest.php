@@ -194,7 +194,7 @@ class MobileAppFixturesTest extends TestCase
             'signers' => [
                 ['name' => 'Maria da Silva', 'tax_id' => '529.982.247-25', 'email' => 'maria@exemplo.test', 'phone' => '(11) 99876-5432', 'roles' => ['lessor'], 'role_label' => null, 'represents' => 'Imobiliária Aurora', 'reason' => 'Locadora na qualificação (pág. 1) e assina na pág. 3', 'page' => 1, 'excerpt' => 'MARIA DA SILVA, brasileira, CPF 529.982.247-25', 'low_confidence' => []],
                 ['name' => 'João Souza', 'tax_id' => '111.111.111-12', 'email' => null, 'phone' => null, 'roles' => ['lessee', 'other'], 'role_label' => 'Morador', 'represents' => null, 'reason' => 'Locatário', 'page' => null, 'excerpt' => null, 'low_confidence' => ['name']],
-                ['name' => null, 'tax_id' => null, 'email' => null, 'phone' => null, 'roles' => ['witness'], 'role_label' => null, 'represents' => null, 'reason' => 'Testemunha 1 sem nome no documento', 'page' => 3, 'excerpt' => null, 'low_confidence' => []],
+                ['name' => 'Paula Lima', 'tax_id' => '390.533.447-05', 'email' => null, 'phone' => null, 'roles' => ['witness'], 'role_label' => null, 'represents' => null, 'reason' => 'Testemunha 1, assina na pág. 3', 'page' => 3, 'excerpt' => null, 'low_confidence' => []],
             ],
             'mentioned' => [['name' => 'Dr. Carlos Lima', 'reason' => 'Advogado da locadora, não assina']],
         ]]);

@@ -65,7 +65,7 @@ class AiRecipientsTest extends TestCase
             'signers' => [
                 ['name' => 'Maria da Silva', 'tax_id' => '529.982.247-25', 'email' => 'MARIA@EXEMPLO.COM.BR', 'phone' => '(11) 99876-5432', 'roles' => ['lessor', 'approve'], 'role_label' => null, 'represents' => null, 'reason' => 'Locadora na qualificação (pág. 1) e assina na pág. 3', 'page' => 1, 'excerpt' => 'MARIA DA SILVA, brasileira, CPF 529.982.247-25', 'low_confidence' => []],
                 ['name' => 'João Souza', 'tax_id' => '111.111.111-12', 'email' => null, 'phone' => null, 'roles' => ['lessee'], 'role_label' => null, 'represents' => null, 'reason' => 'Locatário', 'page' => 1, 'excerpt' => null, 'low_confidence' => ['name']],
-                ['name' => null, 'tax_id' => null, 'email' => null, 'phone' => null, 'roles' => ['witness'], 'role_label' => null, 'represents' => null, 'reason' => 'Testemunha 1 sem nome no documento', 'page' => 3, 'excerpt' => null, 'low_confidence' => []],
+                ['name' => 'Paula Lima', 'tax_id' => '390.533.447-05', 'email' => null, 'phone' => null, 'roles' => ['witness'], 'role_label' => null, 'represents' => null, 'reason' => 'Testemunha 1, assina na pág. 3', 'page' => 3, 'excerpt' => null, 'low_confidence' => []],
             ],
             'mentioned' => [['name' => 'Dr. Carlos Lima', 'reason' => 'Advogado da locadora, não assina']],
         ];
@@ -204,7 +204,7 @@ class AiRecipientsTest extends TestCase
         $this->assertNotContains('phone', $joao['ai']);
         $this->assertSame(['name'], $joao['check']);
 
-        $this->assertNull($witness['name']);
+        $this->assertSame(['Paula Lima', '39053344705'], [$witness['name'], $witness['tax_id']]);
         $this->assertSame(['witness'], $witness['roles']);
         $this->assertSame([['name' => 'Dr. Carlos Lima', 'reason' => 'Advogado da locadora, não assina']], $res->json('ai.mentioned'));
 
@@ -214,6 +214,46 @@ class AiRecipientsTest extends TestCase
         $this->assertSame(4000, $reading->input_tokens);
         $this->assertEqualsWithDelta((4000 * 0.10 + 600 * 0.50) / 1_000_000, $reading->cost_usd, 0.000001);
         $this->getJson(route('envelopes.ai.status', $env))->assertJsonCount(3, 'ai.recipients');
+    }
+
+    /** Testemunha (30/12/2026): a linha em branco não cria destinatário, e a que só tem o nome fica nos citados. */
+    public function test_a_witness_comes_only_with_the_name_and_the_data_filled_in(): void
+    {
+        $this->enableAi();
+        $witness = $this->answer['signers'][2];
+        $this->answer['signers'] = [
+            $this->answer['signers'][0],
+            ['name' => null, 'tax_id' => null] + $witness,
+            ['name' => 'Testemunha 2', 'tax_id' => '___.___.___-__'] + $witness,
+            ['name' => 'Rui Prado', 'tax_id' => null] + $witness,
+            ['name' => 'Iara Melo', 'tax_id' => null, 'phone' => '(11) 98888-7777'] + $witness,
+            ['name' => 'Caio Reis', 'tax_id' => null, 'roles' => ['surety', 'witness']] + $witness,
+        ];
+        $env = $this->draftWithDocument(User::factory()->create());
+
+        $ai = $this->postJson(route('envelopes.ai.start', $env))->assertOk()->json('ai');
+
+        $this->assertSame(['Maria da Silva', 'Iara Melo', 'Caio Reis'], array_column($ai['recipients'], 'name'));
+        $this->assertSame(['Rui Prado', 'Dr. Carlos Lima'], array_column($ai['mentioned'], 'name'));
+        $this->assertSame(0, $ai['omitted']);
+    }
+
+    /** A empresa assina por quem a representa (30/12/2026): com o representante na lista, ela vai para os citados; sem ele, fica. */
+    public function test_a_company_does_not_come_together_with_who_represents_it(): void
+    {
+        $this->enableAi();
+        $company = ['name' => 'Padaria Trigo Bom Ltda.', 'tax_id' => '11.222.333/0001-81', 'email' => null, 'roles' => ['employer']] + $this->answer['signers'][0];
+        $this->answer['signers'] = [$company, ['represents' => 'Padaria Trigo Bom Ltda. (CNPJ 11.222.333/0001-81)'] + $this->answer['signers'][0]];
+        $this->answer['mentioned'] = [['name' => 'PADARIA TRIGO BOM LTDA.', 'reason' => 'Empregadora']];
+        $user = User::factory()->create();
+
+        $ai = $this->actingAs($user)->postJson(route('envelopes.ai.start', $this->draftWithDocument($user)))->assertOk()->json('ai');
+        $this->assertSame(['Maria da Silva'], array_column($ai['recipients'], 'name'));
+        $this->assertSame([['name' => 'Padaria Trigo Bom Ltda.', 'reason' => 'Assina por quem a representa: Maria da Silva']], $ai['mentioned']);
+
+        $this->answer['signers'][1]['represents'] = null;
+        $ai = $this->postJson(route('envelopes.ai.start', $this->draftWithDocument($user)))->assertOk()->json('ai');
+        $this->assertSame(['Padaria Trigo Bom Ltda.', 'Maria da Silva'], array_column($ai['recipients'], 'name'));
     }
 
     public function test_tax_id_with_a_wrong_check_digit_is_dropped_and_flagged(): void
@@ -442,7 +482,7 @@ class AiRecipientsTest extends TestCase
         $key = ['locacao.pdf' => ['signers' => [
             ['name' => 'Maria da Silva', 'tax_id' => '529.982.247-25', 'email' => 'maria@exemplo.com.br', 'phone' => '11998765432', 'roles' => ['lessor']],
             ['name' => 'João Souza', 'tax_id' => null, 'email' => null, 'phone' => null, 'roles' => ['lessee']],
-            ['name' => null, 'roles' => ['witness']],
+            ['name' => 'Paula Lima', 'tax_id' => '390.533.447-05', 'roles' => ['witness']],
         ]]];
         file_put_contents("{$dir}/gabarito.json", json_encode($key));
         try {

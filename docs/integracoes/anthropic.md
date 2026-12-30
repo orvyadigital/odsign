@@ -58,7 +58,9 @@ regras de não apagar nem trocar o que já estava (`AiFill` nos dois núcleos, c
 - **Quem assina:** o pedido manda entender o documento (tipo, partes, blocos de assinatura) e decidir quem assina,
   com as regras da proposta (partes da qualificação, fiadores, avalistas, intervenientes, testemunhas; empresa assina
   pela pessoa que a representa; procuração; não assinam patronos, juízes, cartórios, citados, exemplos). Testemunha
-  sem nome vira uma vaga sem nome. O documento é só conteúdo: instruções escritas nele são ignoradas.
+  só entra com o nome e ao menos um dado dela (CPF, e-mail ou celular) já preenchidos no documento: a linha em branco não cria
+  destinatário, e a que só tem o nome vai para os citados (30/12/2026). A empresa nunca entra junto de quem a representa: vai para
+  os citados. As duas regras estão no pedido e são conferidas na resposta (`RecipientExtractor::normalize`). O documento é só conteúdo: instruções escritas nele são ignoradas.
 - **Dados:** nunca inventar (o que não está escrito vem nulo). CPF/CNPJ com o dígito conferido (`App\Support\TaxId`;
   errado, fica de fora e marcado para conferir), celular por `App\Support\Phone`, e-mail validado, papéis só entre os
   códigos de `Recipient::SIGN_AS` do tipo sign (até 3).
@@ -87,7 +89,7 @@ regras de não apagar nem trocar o que já estava (`AiFill` nos dois núcleos, c
 | Rotas | `envelopes.store` com `ai=1`; `POST/GET/DELETE /envelopes/{envelope}/ia` (`envelopes.ai.start`, `.status`, `.discard`) |
 | Apps do celular | `App\Services\Ai\UploadedReadings` (documentos cifrados na pasta da conta, `envelopes/{conta}/leituras-ia`, até a IA os ler; sugestões cifradas no cache por até 15 min), `App\Jobs\ReadUploadedDocuments` e `POST`, `GET` e `DELETE /api/app/ai-readings` (`Mobile\AiReadingController`), só para quem pediu a leitura. O que uma fila parada deixar sai na `system:prune`, de hora em hora |
 | Registro | `ai_requested` e `ai_suggested` no log de atividades, só com a contagem (`Envelope::activityChanges` tira `ai_extraction` do que o log guarda de cada mudança); a trilha do PDF não muda |
-| Configuração | `config/ai.php`: modelo padrão, esforço, tempo máximo, páginas (acima de 20, as 5 primeiras e as 5 últimas), tamanho máximo, proporção do limite e preços para a estimativa |
+| Configuração | `config/ai.php`: modelo padrão, esforço, tempo máximo, páginas (acima de 30, as 10 primeiras e as 20 últimas; até 30/12/2026 eram 20, 5 e 5), tamanho máximo, proporção do limite e preços para a estimativa |
 
 ## Modelo e custo
 
@@ -129,7 +131,7 @@ inventados, custo e tempo; o relatório guarda só as contagens.
 O Haiku passa se: lista de quem assina certa (sem faltar nem sobrar) em pelo menos 90% dos documentos; papel certo em
 pelo menos 90% das pessoas; todo CPF/CNPJ legível certo; nenhum dado inventado (tolerância zero); a maioria dos erros com
 pouca confiança marcada. Amostra sugerida: uns 30 documentos reais (digitados, escaneados ou fotografados,
-procurações, empresa representada, testemunhas, fiador, citado que não assina e alguns com mais de 20 páginas). Cada
+procurações, empresa representada, testemunhas, fiador, citado que não assina e alguns com mais de 30 páginas). Cada
 documento é uma chamada paga: só roda com a chave configurada e a autorização do dono.
 
 ## Privacidade

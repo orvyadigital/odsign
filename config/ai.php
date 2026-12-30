@@ -17,10 +17,12 @@ return [
     'timeout' => (int) env('AI_TIMEOUT', 60),
 
     // Documentos longos: acima de max_pages, vão só as primeiras head_pages e as últimas tail_pages (qualificação e
-    // assinaturas), para segurar o custo e o tempo.
-    'max_pages' => 20,
-    'head_pages' => 5,
-    'tail_pages' => 5,
+    // assinaturas), para segurar o custo e o tempo. São 30 desde 30/12/2026 (eram 20, com 5 e 5): com anexos depois das
+    // assinaturas, as testemunhas ficavam de fora. Uma página usa uns 2.700 tokens, e acima de 100 mil o Haiku 5.5 custa 5 vezes
+    // mais (preço que a tabela abaixo não considera): não passar de 30 sem rever o custo.
+    'max_pages' => 30,
+    'head_pages' => 10,
+    'tail_pages' => 20,
 
     // Tamanho máximo do PDF enviado (a API aceita até 32 MB por pedido, já em base64).
     'max_bytes' => 20 * 1024 * 1024,

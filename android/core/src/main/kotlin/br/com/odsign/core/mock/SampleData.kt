@@ -84,7 +84,7 @@ object SampleData {
     /** A conta com o Preencher com IA ligado: a pergunta aparece a cada documento adicionado. */
     val meWithAi: Me = me.copy(features = me.features.copy(aiRecipients = FeatureItem(available = true)))
 
-    /** A leitura de exemplo: quem está na agenda, quem falta conferir, uma testemunha sem nome e um citado. */
+    /** A leitura de exemplo: quem está na agenda, quem falta conferir, uma testemunha preenchida e um citado. */
     val aiReading = AiReading(
         id = 1, status = "done", documentType = "Contrato de prestação de serviços",
         recipients = listOf(
@@ -93,7 +93,7 @@ object SampleData {
                 represents = "Grupo Vértice", reason = "Contratante na qualificação (pág. 1) e assina na pág. 6", page = 1, excerpt = "representada por ANA SOUZA, brasileira, CPF 529.982.247-25",
             ),
             AiSuggestion(name = "Marcos Teixeira", roles = listOf("surety"), reason = "Fiador na cláusula 9ª (pág. 4) e assina na pág. 6", page = 4, excerpt = "figura como fiador MARCOS TEIXEIRA", check = listOf("name", "tax_id")),
-            AiSuggestion(roles = listOf("witness"), reason = "Testemunha 1 sem nome no documento", page = 6),
+            AiSuggestion(name = "Paula Lima", taxIdFormatted = "390.533.447-05", roles = listOf("witness"), reason = "Testemunha 1, assina na pág. 6", page = 6),
         ),
         mentioned = listOf(AiMention("Dr. Carlos Lima", "Advogado da contratada, não assina")),
     )

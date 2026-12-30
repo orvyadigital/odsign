@@ -15,7 +15,7 @@ use Illuminate\Console\Command;
  * compara com o gabarito marcado à mão (gabarito.json na mesma pasta):
  *
  *     { "contrato.pdf": { "signers": [ { "name": "Maria da Silva", "tax_id": "529.982.247-25", "email": null,
- *       "phone": null, "roles": ["lessor"] }, { "name": null, "roles": ["witness"] } ] } }
+ *       "phone": null, "roles": ["lessor"] }, { "name": "Paula Lima", "tax_id": "390.533.447-05", "roles": ["witness"] } ] } }
  *
  * O modelo passa se: lista de quem assina certa em 90% dos documentos, papel principal certo em 90% das pessoas, todo
  * CPF/CNPJ legível certo, nenhum dado inventado e a maioria dos erros marcada com pouca confiança. Cada documento é

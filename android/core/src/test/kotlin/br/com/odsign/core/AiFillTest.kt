@@ -55,7 +55,7 @@ class AiFillTest {
         assertEquals("Confira o nome.", joao.checkNotice)
         assertEquals("Outro nome tira o pedido de conferir.", null, joao.copy(name = "João de Souza").checkNotice)
         assertTrue(joao.ai!!.taxIdNotice!!.startsWith("O CPF/CNPJ do documento não confere"))
-        assertEquals("", witness.name)
+        assertEquals("Paula Lima", witness.name)
         assertEquals(listOf("witness"), witness.signAs)
         assertTrue(people.all { it.requireTaxId })
         assertEquals(listOf(AiMention("Dr. Carlos Lima", "Advogado da locadora, não assina")), reading.mentioned)

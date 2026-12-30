@@ -219,6 +219,7 @@ no fim da primeira tabela e mude a regra no `CLAUDE.md` e no documento do assunt
 | 30/12/2026 | Os convites, avisos e códigos do WhatsApp voltam a sair do (45) 3189-0029, pelo método Manual; o (45) 3224-5101 fica só para o atendimento | Decisão do dono; `docs/integracoes/whatsapp.md` |
 | 30/12/2026 | Política de privacidade 2.18.14, em vigor no dia: os convites e os códigos saem do (45) 3189-0029, sem atendimento, e o (45) 3224-5101 é só da equipe; o artigo Falar com o suporte muda junto | Decisão do dono; `docs/legal/textos-2.18.14.md` |
 | 30/12/2026 | O que as pessoas escrevem ao (45) 3189-0029 chega à equipe no Libredesk, por uma cópia do webhook no nginx do host, sem mudar a configuração do número; Política de privacidade 2.18.15, em vigor no dia, e o artigo Falar com o suporte dizem isso, e o (45) 3224-5101 segue como o principal | Decisão do dono; `docs/integracoes/whatsapp.md`, `docs/legal/textos-2.18.15.md` |
+| 30/12/2026 | Preencher com IA: testemunha só vira destinatário com o nome e ao menos um dado (CPF, e-mail ou celular) preenchidos no documento, e a linha em branco não cria ninguém; a empresa sai da lista quando o representante já está nela; e a leitura vai inteira até 30 páginas (acima disso, as 10 primeiras e as 20 últimas) | Decisão do dono, depois do teste com o Haiku; `docs/integracoes/anthropic.md` |
 
 ## Decisões substituídas
 

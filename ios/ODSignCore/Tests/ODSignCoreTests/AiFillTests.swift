@@ -47,7 +47,7 @@ final class AiFillTests: XCTestCase {
         renamed.name = "João de Souza"
         XCTAssertNil(renamed.checkNotice)
         XCTAssertEqual(joao.ai?.taxIdNotice?.hasPrefix("O CPF/CNPJ do documento não confere"), true)
-        XCTAssertEqual(witness.name, "")
+        XCTAssertEqual(witness.name, "Paula Lima")
         XCTAssertEqual(witness.signAs, ["witness"])
         XCTAssertTrue(people.allSatisfy(\.requireTaxId))
         XCTAssertEqual(reading.mentioned, [AiMention(name: "Dr. Carlos Lima", reason: "Advogado da locadora, não assina")])
