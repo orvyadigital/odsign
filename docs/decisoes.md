@@ -217,6 +217,7 @@ no fim da primeira tabela e mude a regra no `CLAUDE.md` e no documento do assunt
 | 30/12/2026 | Repositório privado, e o GitHub Actions e o pull request liberados aos agentes só com o pedido expresso do dono, como os testes; issue e release seguem fora | Decisão do dono; `CLAUDE.md`, `docs/pendencias.md` |
 | 30/12/2026 | Toda mudança nasce na VPS de teste (`dev.odsign.com.br`, com HMR e dados fictícios), e a produção só recebe, com a ordem do dono, o que ele aprovou lá | Decisão do dono; `CLAUDE.md`, `docs/instalacao.md` |
 | 30/12/2026 | Os convites, avisos e códigos do WhatsApp voltam a sair do (45) 3189-0029, pelo método Manual; o (45) 3224-5101 fica só para o atendimento | Decisão do dono; `docs/integracoes/whatsapp.md` |
+| 30/12/2026 | Política de privacidade 2.18.14, em vigor no dia: os convites e os códigos saem do (45) 3189-0029, sem atendimento, e o (45) 3224-5101 é só da equipe; o artigo Falar com o suporte muda junto | Decisão do dono; `docs/legal/textos-2.18.14.md` |
 
 ## Decisões substituídas
 
