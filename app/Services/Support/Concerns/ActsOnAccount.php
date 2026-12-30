@@ -57,10 +57,10 @@ trait ActsOnAccount
         return ['feito' => true, 'plano_novo' => $sub->nextPlan?->name, 'comeca_em' => Dates::date($sub->next_plan_on?->toDateString()), 'plano_ate_la' => $sub->plan?->name];
     }
 
-    /** Mudar o valor ou a forma de pagamento desliga o Pix Automático: a pessoa precisa saber antes. @return array<string, string> */
+    /** Mudar o valor ou a forma de pagamento, ou cancelar o plano, desliga o Pix Automático: a pessoa precisa saber antes. @return array<string, string> */
     protected static function pixAutomaticEnds(Subscription $sub): array
     {
-        return PixAutomatic::active($sub) ? ['pix_automatico' => 'É desligado com esta mudança: as próximas mensalidades deixam de ser debitadas sozinhas.'] : [];
+        return PixAutomatic::active($sub) ? ['pix_automatico' => 'É desligado com esta mudança e não volta ao desfazer: as próximas mensalidades deixam de ser debitadas sozinhas.'] : [];
     }
 
     /** @return array<string, mixed> */

@@ -183,7 +183,7 @@ class AccountAlerts
             }
             $this->mail($admins, 'billing.pix_refused', 'O Pix Automático não foi debitado no '.config('app.name'), 'O débito automático não foi feito', [
                 'icon' => 'lembrete',
-                'lead' => 'A mensalidade de '.$value.' da conta '.$account->name.' não foi debitada pelo Pix Automático. Isso costuma acontecer por falta de saldo ou pelo limite do Pix no banco. Pague pelo link, em Plano e cobrança.',
+                'lead' => 'A mensalidade de '.$value.' da conta '.$account->name.' não foi debitada pelo Pix Automático. Isso pode acontecer por falta de saldo, pelo limite do Pix no banco ou por uma mudança na cobrança. Pague pelo link, em Plano e cobrança.',
                 'details' => [['label' => 'Valor', 'value' => $value], ['label' => 'Vencimento', 'value' => (string) $due]],
                 'note' => 'O Pix Automático continua ligado para as próximas mensalidades. Se você já pagou esta, desconsidere este aviso.',
                 'button' => 'Ver a cobrança',

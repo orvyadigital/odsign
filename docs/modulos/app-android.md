@@ -53,7 +53,7 @@ mesmo `AppModel`, e o mesmo núcleo:
 - **Componentes** (`ui/components`): `OdsButton` (preenchido no ultramar, tonal, contornado em outline-control e de
   texto; pílula de 40), `OdsIconButton`, `ContentCard` (o `UiCard`: card sem borda, raio 12, título
   e ações), `cardSegment` (o cartão contínuo das listas preguiçosas), `ListRow`, `Chip`/`StatusChip`, `Callout` e
-  `ProblemList` (o `UiAlert`), `Avatar` nas quatro cores do web, `IconCircle`, `PageHeader` (título 24/32, descrição e
+  `ProblemList` (o `UiAlert`), `Avatar` em quatro cores pelo id (o web ficou neutro em 30/12/2026), `IconCircle`, `PageHeader` (título 24/32, descrição e
   ações), `SectionHeading`, `FeatureCard` (o `.ods-feature-card`), `Dropzone` (a área de envio tracejada), `PageTabs` (as
   abas da página do M3), `SearchPill`, campos contornados, `SelectField`, `SegmentedControl`, `RadioRow`, `SwitchRow`,
   as caixas do código e o Reenviar, `ConfirmDialog`, `OdsMenu` (raio 16), `SwipeRow` e `Refreshable`.

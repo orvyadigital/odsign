@@ -9,6 +9,7 @@ use App\Models\Payment;
 use App\Models\Subscription;
 use App\Services\FeatureManager;
 use App\Services\Notifications\AccountAlerts;
+use App\Support\Dates;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -43,7 +44,7 @@ class PixAutomatic
 
     protected const INSTRUCTION = ['CREATED' => self::CREATED, 'SCHEDULED' => self::SCHEDULED, 'REFUSED' => self::REFUSED, 'CANCELLED' => self::CANCELED];
 
-    /** Os avisos do Asaas podem repetir e chegar fora de ordem: a situação só anda para a frente. */
+    /** Ordem das situações; as de 3 são finais (moves). */
     protected const RANK = [self::CREATED => 1, self::ACTIVE => 2, self::SCHEDULED => 2, self::CANCELED => 3, self::EXPIRED => 3, self::REFUSED => 3];
 
     public function __construct(protected FeatureManager $features) {}
@@ -85,12 +86,37 @@ class PixAutomatic
         return $payment->isFee() && self::active($payment->subscription) && ! in_array($payment->pix_debit, [self::REFUSED, self::CANCELED], true);
     }
 
+    /** O débito é hoje: quem pagar por outro meio paga duas vezes. */
+    public static function debitsToday(Payment $payment): bool
+    {
+        return $payment->status === 'pending' && $payment->due_date?->toDateString() === Dates::today() && self::debits($payment);
+    }
+
     /** Uma mudança pedida aqui (valor, forma de pagamento ou cancelamento) encerrou a autorização no Asaas. */
     public static function ended(Subscription $sub): void
     {
-        if (in_array($sub->pix_auto_status, [self::CREATED, self::ACTIVE], true)) {
-            $sub->update(['pix_auto_status' => self::CANCELED]);
+        $was = $sub->refresh()->pix_auto_status;
+        if (! in_array($was, [self::CREATED, self::ACTIVE], true)) {
+            return;
         }
+        $sub->update(['pix_auto_status' => self::CANCELED]);
+        if ($was === self::ACTIVE) {
+            self::off($sub, 'aqui');
+        }
+    }
+
+    protected static function off(Subscription $sub, string $reason): void
+    {
+        ActivityLog::record('pix_auto_off', $sub->account, ['reason' => $reason], 'Pix Automático desligado: as próximas mensalidades voltam a ser pagas uma a uma', true);
+    }
+
+    /**
+     * A situação nova vale? Os avisos repetem e chegam fora de ordem: na mesma autorização ou no mesmo débito, ela só anda para a
+     * frente; de um número diferente do guardado, só o que começa (o fim do anterior não derruba o que está valendo).
+     */
+    protected static function moves(?string $id, ?string $from, string $newId, string $to): bool
+    {
+        return $id === null || $id === $newId ? self::RANK[$to] > (self::RANK[$from] ?? 0) : self::RANK[$to] < 3;
     }
 
     public static function handles(string $event): bool
@@ -126,9 +152,11 @@ class PixAutomatic
             if (! $sub?->account?->asaas_customer_id || $sub->account->asaas_customer_id !== self::text($data, 'customerId')) {
                 return;
             }
-            $from = in_array($sub->pix_auto_id, [null, $id], true) ? $sub->pix_auto_status : null;
-            if ($from && self::RANK[$to] <= self::RANK[$from]) {
-                $sub->pix_auto_id ?? $sub->update(['pix_auto_id' => $id]);
+            $from = $sub->pix_auto_status;
+            if (! self::moves($sub->pix_auto_id, $from, $id, $to)) {
+                if (! $sub->pix_auto_id) {
+                    $sub->update(['pix_auto_id' => $id]);
+                }
 
                 return;
             }
@@ -136,7 +164,7 @@ class PixAutomatic
             if ($to === self::ACTIVE) {
                 ActivityLog::record('pix_auto_on', $sub->account, ['plan' => $sub->plan?->name], 'Pix Automático ligado no banco de quem paga: as próximas mensalidades são debitadas sozinhas', true);
             } elseif ($from === self::ACTIVE) {
-                ActivityLog::record('pix_auto_off', $sub->account, ['reason' => self::text($data, 'cancellationReason') ?: $to], 'Pix Automático desligado: as próximas mensalidades voltam a ser pagas uma a uma', true);
+                self::off($sub, self::text($data, 'cancellationReason') ?: $to);
                 // O que nós encerramos (troca de plano ou de forma, cancelamento) a pessoa já sabe.
                 if (self::text($data, 'cancellationReason') !== 'REQUESTED_BY_RECEIVER_USER' && in_array($sub->status, ['active', 'overdue'], true) && ! $sub->canceled_at) {
                     DB::afterCommit(fn () => app(AccountAlerts::class)->pixAutomaticOff($sub));
@@ -147,17 +175,18 @@ class PixAutomatic
 
     protected function instruction(string $to, array $data): void
     {
-        $payment = self::text($data, 'paymentId') !== '' ? Payment::where('asaas_payment_id', self::text($data, 'paymentId'))->first() : null;
+        [$id, $remote] = [self::text($data, 'id'), self::text($data, 'paymentId')];
+        $payment = $id !== '' && $remote !== '' ? Payment::where('asaas_payment_id', $remote)->first() : null;
         if (! $payment) {
             return;
         }
-        DB::transaction(function () use ($to, $payment) {
+        DB::transaction(function () use ($to, $id, $payment) {
             Account::lockForBilling($payment->account_id);
             $payment->refresh();
-            if ($payment->pix_debit && self::RANK[$to] <= self::RANK[$payment->pix_debit]) {
+            if (! self::moves($payment->pix_debit_id, $payment->pix_debit, $id, $to)) {
                 return;
             }
-            $payment->update(['pix_debit' => $to]);
+            $payment->update(['pix_debit_id' => $id, 'pix_debit' => $to]);
             if (in_array($to, [self::REFUSED, self::CANCELED], true) && in_array($payment->status, ['pending', 'overdue'], true)) {
                 SendPixDebitNotice::later($payment);
             }

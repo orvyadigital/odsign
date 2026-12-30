@@ -669,6 +669,7 @@ const subscriptionTone = computed(() => billingTone(props.subscription?.status))
                     {{ cancellation.fallback ? `Depois dessa data, a conta vai para o plano ${cancellation.fallback}.` : 'Depois dessa data, o envio de envelopes para até você contratar um plano. Seus envelopes, documentos e modelos continuam disponíveis.' }}
                 </p>
                 <p v-if="cancellation.links">{{ cancellation.links }}</p>
+                <p v-if="subscription?.pix_auto">O <b>Pix Automático</b> é desligado agora e não volta se você desfizer o cancelamento.</p>
                 <p v-if="cancellation.refund">
                     Contratou há menos de 7 dias e se arrependeu? Você tem direito ao valor de volta: peça até {{ formatDate(cancellation.refund.until) }} no
                     <UiButton variant="link" external :href="cancellation.refund.url" target="_blank" rel="noopener">Fale conosco<span class="sr-only"> (abre em outra aba)</span></UiButton>.

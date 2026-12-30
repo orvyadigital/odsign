@@ -44,9 +44,9 @@ class PixAutomaticTest extends TestCase
         $this->notify('AUTHORIZATION_'.$event, ['authorization' => $extra + ['id' => 'aut-1', 'subscriptionId' => $sub->asaas_subscription_id, 'customerId' => $sub->account->asaas_customer_id]]);
     }
 
-    protected function instruction(Payment $fee, string $event): void
+    protected function instruction(Payment $fee, string $event, string $id = 'ins-1'): void
     {
-        $this->notify('PAYMENT_INSTRUCTION_'.$event, ['paymentInstruction' => ['id' => 'ins-1', 'paymentId' => $fee->asaas_payment_id, 'authorization' => ['id' => 'aut-1']]]);
+        $this->notify('PAYMENT_INSTRUCTION_'.$event, ['paymentInstruction' => ['id' => $id, 'paymentId' => $fee->asaas_payment_id, 'authorization' => ['id' => 'aut-1']]]);
     }
 
     /** Contratou no Pix e autorizou no banco. */
@@ -134,6 +134,33 @@ class PixAutomaticTest extends TestCase
         $this->authorization($sub, 'CANCELLED', ['cancellationReason' => 'REQUESTED_BY_PAYER_USER']);
         $this->authorization($sub, 'ACTIVATED');
         $this->assertSame('canceled', $sub->fresh()->pix_auto_status);
+    }
+
+    public function test_the_end_of_an_old_one_does_not_end_the_one_in_force(): void
+    {
+        $sub = $this->authorized();
+        $this->authorization($sub, 'CANCELLED', ['id' => 'aut-0', 'cancellationReason' => 'REQUESTED_BY_PAYER_USER']);
+        $this->assertSame(['aut-1', 'active'], [$sub->fresh()->pix_auto_id, $sub->fresh()->pix_auto_status]);
+
+        $fee = $this->fee($sub);
+        $this->instruction($fee, 'SCHEDULED');
+        $this->instruction($fee, 'CANCELLED');
+        $this->instruction($fee, 'CREATED', 'ins-2');
+        $this->instruction($fee, 'REFUSED');
+        $this->assertSame(['ins-2', 'created'], [$fee->fresh()->pix_debit_id, $fee->fresh()->pix_debit]);
+    }
+
+    public function test_on_the_day_of_the_debit_the_fee_has_no_pay_link(): void
+    {
+        $sub = $this->authorized();
+        $fee = $this->fee($sub);
+        $fee->update(['invoice_url' => 'https://asaas.test/i/1']);
+        $link = fn () => collect($this->page()['payments'])->firstWhere('id', $fee->id)['invoice_url'];
+        $this->assertNotNull($link());
+        Carbon::setTestNow($fee->due_date->copy()->setTime(15, 0));
+        $this->assertNull($link());
+        $this->instruction($fee, 'REFUSED');
+        $this->assertNotNull($link());
     }
 
     public function test_events_of_someone_else_or_incomplete_are_ignored(): void

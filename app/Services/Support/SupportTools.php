@@ -534,7 +534,7 @@ class SupportTools
                 'mensalidade_em_aberto' => PlanCancellation::unpaid($sub) ? 'Há mensalidade vencida: o plano vale só até hoje.' : null,
                 'direito_de_arrependimento' => $withdrawal ? 'Até '.Dates::date($withdrawal).', quem contratou pela internet pode receber o valor de volta (Código de Defesa do Consumidor, art. 49). Conte isso à pessoa: se ela quiser a devolução, passe para a equipe, que faz o estorno.' : null,
                 'depois' => 'A cobrança recorrente para agora e nada mais é cobrado. Depois do último dia, a conta vai para o plano gratuito, se ainda tiver direito, ou para de enviar envelopes até contratar outro plano. Dá para desfazer até o último dia.',
-            ]);
+            ] + self::pixAutomaticEnds($sub));
         }
         $this->consume($conversation, 'odsign_cancelar_plano', $user, ['sub' => $sub->id], $preview);
         try {

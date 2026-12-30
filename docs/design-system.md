@@ -320,7 +320,7 @@ entrada, a área de envio do Início inclusive), com raio 12 e sem sombra; o con
 área de envio tracejada de Preparar, as sugestões de contatos); botões em pílula de
 40 (preenchido no primary, tonal no primary-container, contornado em outline-control, de texto); campos contornados de 56
 com raio 4 e o foco de 2 no primary; chips da situação em pílula de 24 com o contêiner e a tinta da situação; callouts de
-raio 8 (contêiner e tinta); folhas e janelas de raio 28 no card; avatares nas quatro cores do web (contêiner do primary,
+raio 8 (contêiner e tinta); folhas e janelas de raio 28 no card; avatares em quatro cores pelo id, que o web deixou de usar em 30/12/2026 (contêiner do primary,
 verde, azul médio e neutro). Detalhes por plataforma: `docs/modulos/app-android.md` e `docs/modulos/app-ios.md`.
 
 # Regras do app (cores, marca, tipografia, ícones, celular e interação)

@@ -19,7 +19,7 @@ class Payment extends Model
 
     public const STATUS_LABELS = ['pending' => 'Pendente', 'received' => 'Paga', 'overdue' => 'Vencida', 'canceled' => 'Cancelada', 'refunded' => 'Estornada'];
 
-    protected $fillable = ['account_id', 'subscription_id', 'value', 'due_date', 'status', 'billing_type', 'description', 'invoice_url', 'asaas_payment_id', 'asaas_reference', 'paid_at', 'pix_debit'];
+    protected $fillable = ['account_id', 'subscription_id', 'value', 'due_date', 'status', 'billing_type', 'description', 'invoice_url', 'asaas_payment_id', 'asaas_reference', 'paid_at', 'pix_debit_id', 'pix_debit'];
 
     protected $casts = ['value' => 'decimal:2', 'due_date' => 'date', 'renewed_due_date' => 'date', 'paid_at' => 'datetime', 'overdue_warned_at' => 'datetime'];
 

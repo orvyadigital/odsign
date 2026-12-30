@@ -20,7 +20,10 @@ return new class extends Migration
             $table->string('pix_auto_id', 64)->nullable();
             $table->string('pix_auto_status', 10)->nullable();
         });
-        Schema::table('payments', fn (Blueprint $table) => $table->string('pix_debit', 10)->nullable());
+        Schema::table('payments', function (Blueprint $table) {
+            $table->string('pix_debit_id', 64)->nullable();
+            $table->string('pix_debit', 10)->nullable();
+        });
         DB::table('features')->insertOrIgnore(['key' => self::FEATURE, 'name' => 'Pix Automático', 'area' => 'app', 'default_enabled' => false, 'created_at' => now(), 'updated_at' => now()]);
         Cache::forget('features.data');
     }
@@ -30,7 +33,7 @@ return new class extends Migration
         DB::table('feature_overrides')->where('feature_key', self::FEATURE)->delete();
         DB::table('features')->where('key', self::FEATURE)->delete();
         Cache::forget('features.data');
-        Schema::table('payments', fn (Blueprint $table) => $table->dropColumn('pix_debit'));
+        Schema::table('payments', fn (Blueprint $table) => $table->dropColumn(['pix_debit_id', 'pix_debit']));
         Schema::table('subscriptions', fn (Blueprint $table) => $table->dropColumn(['pix_auto_id', 'pix_auto_status']));
     }
 };

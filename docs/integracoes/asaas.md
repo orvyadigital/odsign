@@ -165,8 +165,10 @@ não autoriza, ou usa um banco que não oferece, segue pagando cada cobrança pe
 - **Só contratações novas.** Quem já assina no Pix não recebe a oferta. Mudar o valor, a forma de pagamento ou inativar a assinatura
   (plano menor, troca de forma, cancelamento) encerra a autorização no Asaas, e ela não volta na mesma assinatura: as telas avisam antes.
 - **Situação** em `subscriptions.pix_auto_status` (`created`, `active`, `canceled`, `expired`) e, por cobrança, em `payments.pix_debit`
-  (`created`, `scheduled`, `refused`, `canceled`), pelos avisos `PIX_AUTOMATIC_RECURRING_*`. Eles repetem e chegam fora de ordem: a
-  situação só anda para a frente, e só vale a assinatura do próprio cliente do Asaas.
+  (`created`, `scheduled`, `refused`, `canceled`), com o número de cada um, pelos avisos `PIX_AUTOMATIC_RECURRING_*`. Eles repetem e
+  chegam fora de ordem: a situação só anda para a frente, o fim de um número antigo não derruba o que vale, e só conta a assinatura do
+  próprio cliente do Asaas.
+- **No dia do débito, a cobrança fica sem o link de pagar:** o Asaas só desfaz o débito do que for pago por outro meio até a véspera.
 - **Lembrete:** a mensalidade com débito não recebe o lembrete de antes do vencimento, como no cartão. Se o débito é recusado, o Asaas não
   tenta de novo: a cobrança segue em aberto, o lembrete volta, e o administrador é avisado no sino e por e-mail (`billing.pix_refused`),
   10 minutos depois e só se ela ainda não foi paga (`SendPixDebitNotice`). Autorização desligada no banco: `billing.pix_off`.
