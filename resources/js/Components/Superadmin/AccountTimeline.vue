@@ -34,7 +34,7 @@ defineProps<{ items: TimelineItem[]; empty?: string }>();
             </template>
             <template v-else>
                 <span class="absolute top-4 -left-[25px] h-2.5 w-2.5 rounded-full ring-4 ring-surface" :class="TONE_DOT[i.tone]" aria-hidden="true" />
-                <UiIconAvatar :icon="Receipt" tone="neutral" />
+                <UiIconAvatar :icon="Receipt" />
                 <div class="min-w-0 flex-1 wrap-anywhere">
                     <p class="text-sm">
                         <Link v-if="i.url" :href="i.url" class="font-medium hover:underline">{{ i.title }}</Link><span v-else class="font-medium">{{ i.title }}</span>

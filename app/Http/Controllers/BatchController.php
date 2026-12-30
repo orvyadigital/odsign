@@ -253,7 +253,6 @@ class BatchController extends Controller implements HasMiddleware
             'sent' => $b->sent,
             'failed' => $b->failed,
             'user' => $b->user?->name,
-            'user_id' => $b->user_id,
             'user_avatar_url' => $b->user?->avatarUrl(),
             'created_at' => Presenter::date($b->created_at),
             'finished_at' => Presenter::date($b->finished_at),

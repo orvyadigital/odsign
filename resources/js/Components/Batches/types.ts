@@ -9,7 +9,6 @@ export interface BatchRow {
     sent: number;
     failed: number;
     user: string | null;
-    user_id: number | null;
     user_avatar_url: string | null;
     created_at: string | null;
     finished_at: string | null;

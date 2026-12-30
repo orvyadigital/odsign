@@ -46,18 +46,10 @@ class UsageBilling
         return app(FeatureManager::class)->explain(self::USAGE)['level'] !== 'unknown';
     }
 
-    /**
-     * Liberado para a conta. A chave precisa existir e estar ligada: a que o banco ainda não tem conta como ligada em
-     * FeatureManager::enabled, e aqui isso cobraria de todos.
-     */
+    /** Liberado para a conta. */
     public function offered(string $feature, ?Account $account): bool
     {
-        if (! $account) {
-            return false;
-        }
-        $why = $this->features->explain($feature, $account);
-
-        return $why['enabled'] && $why['level'] !== 'unknown';
+        return $this->features->released($feature, $account);
     }
 
     /** No Pague pelo uso agora. Só olha o plano: quem nunca teve o recurso não gasta nenhuma consulta. */

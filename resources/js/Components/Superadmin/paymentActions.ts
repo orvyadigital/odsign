@@ -20,6 +20,8 @@ export interface PaymentRow {
     asaas: boolean;
     /** Mandada ao Asaas e ainda sem resposta: não se sabe se ela existe lá. */
     unconfirmed?: boolean;
+    /** O banco já está debitando (Pix Automático): sem o link nem mudança até o fim do dia. */
+    debiting?: boolean;
     /** 1ª cobrança de um pedido da contratação online (aguardando pagamento): o plano do pedido. */
     order_plan?: string | null;
     /** A conta está com os envios parados por inadimplência. */
@@ -86,11 +88,11 @@ export function confirmCancel(p: PaymentRow, done?: () => void): ConfirmRequest 
 /** Menu ⋮ de uma cobrança. `account`: mostra "Ver conta" (fora da própria página da conta). */
 export function paymentMenu(p: PaymentRow, ask: (r: ConfirmRequest) => void, opts: { account?: boolean } = {}): MenuItem[] {
     return [
-        { label: 'Abrir link de pagamento', icon: ExternalLink, action: () => window.open(p.invoice_url!, '_blank', 'noopener'), hidden: !p.invoice_url },
-        { label: 'Reenviar link', icon: Send, action: () => router.post(route('superadmin.billing.resend', p.id), {}, { preserveScroll: true }), hidden: !p.invoice_url },
-        { label: 'Marcar como paga', icon: CircleCheck, action: () => ask(confirmPaid(p)), hidden: settled(p) },
+        { label: 'Abrir link de pagamento', icon: ExternalLink, action: () => window.open(p.invoice_url!, '_blank', 'noopener'), hidden: !p.invoice_url || p.debiting },
+        { label: 'Reenviar link', icon: Send, action: () => router.post(route('superadmin.billing.resend', p.id), {}, { preserveScroll: true }), hidden: !p.invoice_url || p.debiting },
+        { label: 'Marcar como paga', icon: CircleCheck, action: () => ask(confirmPaid(p)), hidden: settled(p) || p.debiting },
         { label: 'Ver conta', icon: Building2, hidden: !opts.account, action: () => router.visit(route('superadmin.accounts.show', { account: p.account_id, tab: 'billing' })) },
-        { divider: true, label: '', hidden: settled(p) },
-        { label: 'Cancelar cobrança', icon: Ban, danger: true, action: () => ask(confirmCancel(p)), hidden: settled(p) },
+        { divider: true, label: '', hidden: settled(p) || p.debiting },
+        { label: 'Cancelar cobrança', icon: Ban, danger: true, action: () => ask(confirmCancel(p)), hidden: settled(p) || p.debiting },
     ];
 }

@@ -39,15 +39,10 @@ class EnvelopeSets
 
     // ---------------------------------------------------------------- envio
 
-    /** A opção existe para esta pessoa ou conta. A chave que o banco ainda não tem não vale. */
+    /** A opção existe para esta pessoa ou conta. */
     public function available(User|Account|null $subject): bool
     {
-        if (! $subject) {
-            return false;
-        }
-        $why = $this->features->explain(self::FEATURE, $subject);
-
-        return $why['enabled'] && $why['level'] !== 'unknown';
+        return $this->features->released(self::FEATURE, $subject);
     }
 
     /**

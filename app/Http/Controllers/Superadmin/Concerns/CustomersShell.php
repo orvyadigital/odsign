@@ -48,7 +48,7 @@ trait CustomersShell
     protected function activityRow(ActivityLog $l): array
     {
         return [
-            'id' => $l->id, 'user' => $l->user?->name ?? 'Sistema', 'user_id' => $l->user_id, 'avatar_url' => $l->user?->avatarUrl(), 'action' => $l->action, 'target_type' => $l->target_type,
+            'id' => $l->id, 'user' => $l->user?->name ?? 'Sistema', 'avatar_url' => $l->user?->avatarUrl(), 'action' => $l->action, 'target_type' => $l->target_type,
             'description' => $l->description, 'changes' => $l->changes, 'ip' => $l->ip, 'impersonated' => (bool) $l->impersonator_id,
             'created_at' => $l->created_at?->toIso8601String(),
         ];

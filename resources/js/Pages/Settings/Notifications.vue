@@ -91,7 +91,7 @@ watch(() => [form.app, form.email], save, { deep: true });
                     <li v-for="t in g.types" :key="t.key" class="relative grid min-h-14 grid-cols-1 gap-y-3 px-4 py-3.5 sm:grid-cols-[1fr_96px_96px] sm:items-center sm:gap-x-4 sm:px-6">
                         <div class="flex min-w-0 items-start gap-3">
                             <!-- O mesmo ícone do aviso no sino, no círculo cinza-claro padrão (12/12/2026, sem a cor do tipo). -->
-                            <UiIconAvatar :icon="notificationIcon(t.icon)" tone="neutral" />
+                            <UiIconAvatar :icon="notificationIcon(t.icon)" />
                             <span class="min-w-0">
                                 <span class="block text-sm font-medium text-on-surface">{{ t.label }}</span>
                                 <span class="block text-xs leading-4 text-on-surface-variant">{{ t.description }}</span>

@@ -186,7 +186,7 @@ const cpu = [10, 24, 18, 32, 28, 41, 37].map((v, i) => ({ t: 1_763_600_000 + i *
                     <UiBadge>Neutro</UiBadge><UiBadge tone="success">Sucesso</UiBadge><UiBadge tone="danger">Perigo</UiBadge><UiBadge tone="warning">Aviso</UiBadge><UiBadge tone="info">Info</UiBadge><UiBadge tone="accent">Destaque</UiBadge><UiBadge tone="selo">Concluído</UiBadge><UiBadge tone="rascunho">Rascunho</UiBadge>
                     <UiStatus status="completed" label="Concluído" /><UiStatus status="declined" label="Recusado" /><UiStatus status="expired" label="Expirado" /><UiStatus status="voided" label="Anulado" /><UiStatus status="created" label="Rascunho" /><UiStatus status="correct" label="A corrigir" /><UiStatus status="sent" label="Em curso" /><UiStatus status="sent" label="Em curso" :progress="50" :signed-count="1" :total-count="3" :waiting-names="['Maria', 'João']" />
                     <UiAvatar name="Ana Souza" /><UiAvatar name="João" />
-                    <UiIconAvatar :icon="Building2" /><UiIconAvatar :icon="Plug" tone="accent" /><UiIconAvatar :icon="CircleCheck" tone="success" /><UiIconAvatar :icon="TriangleAlert" tone="warning" /><UiIconAvatar :icon="Package" tone="neutral" /><UiIconAvatar :icon="Plug" tone="accent" size="lg" />
+                    <UiIconAvatar :icon="Building2" /><UiIconAvatar :icon="Plug" tone="accent" /><UiIconAvatar :icon="CircleCheck" tone="success" /><UiIconAvatar :icon="TriangleAlert" tone="warning" /><UiIconAvatar :icon="Plug" tone="accent" size="lg" />
                     <UiSpinner size="sm" /><UiSpinner /><UiSpinner size="lg" />
                     <UiCount :value="3" label="aguardando você" /><UiCount :value="1204" tone="neutral" /><UiCount :value="140" :max="99" />
                 </div>

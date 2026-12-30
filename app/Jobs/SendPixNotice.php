@@ -39,7 +39,7 @@ class SendPixNotice implements ShouldQueue
         }
         if ($about instanceof Payment) {
             // Com a autorização encerrada, o aviso é o dela.
-            if (in_array($about->status, ['pending', 'overdue'], true) && $about->isOwed() && PixAutomatic::active($about->subscription) && ! PixAutomatic::debits($about)) {
+            if ($about->isOpen() && in_array($about->pix_debit, [PixAutomatic::REFUSED, PixAutomatic::CANCELED], true) && PixAutomatic::active($about->subscription) && $about->isOwed()) {
                 $alerts->pixDebitFailed($about);
             }
         } elseif (! PixAutomatic::active($about) && in_array($about->status, ['active', 'overdue'], true) && ! $about->canceled_at

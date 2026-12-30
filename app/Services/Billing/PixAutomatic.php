@@ -11,6 +11,7 @@ use App\Services\FeatureManager;
 use App\Support\Dates;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
@@ -53,12 +54,10 @@ class PixAutomatic
 
     public function __construct(protected FeatureManager $features) {}
 
-    /** Liberado para a conta. A chave precisa existir: a que o banco ainda não tem conta como ligada em FeatureManager. */
+    /** Liberado para a conta. */
     public function offered(?Account $account): bool
     {
-        $why = $account ? $this->features->explain(self::FEATURE, $account) : null;
-
-        return $why && $why['enabled'] && $why['level'] !== 'unknown';
+        return $this->features->released(self::FEATURE, $account);
     }
 
     /**
@@ -87,12 +86,15 @@ class PixAutomatic
     /** Esta cobrança sai sozinha: o débito está com o banco ou ainda dá tempo de ele ser pedido (o Asaas o faz dias antes do vencimento). */
     public static function debits(Payment $payment): bool
     {
-        if (! $payment->isFee()) {
+        if ($payment->status !== 'pending' || ! $payment->isFee()) {
             return false;
         }
+        if (in_array($payment->pix_debit, self::ASKED, true)) {
+            return self::active($payment->subscription) || self::debiting($payment);
+        }
 
-        return self::debiting($payment) || (self::active($payment->subscription) && (in_array($payment->pix_debit, self::ASKED, true)
-            || ($payment->pix_debit === null && $payment->due_date?->toDateString() > Carbon::parse(Dates::today())->addWeekday()->toDateString())));
+        return $payment->pix_debit === null && self::active($payment->subscription)
+            && $payment->due_date?->toDateString() > Carbon::parse(Dates::today())->addWeekday()->toDateString();
     }
 
     /**
@@ -111,9 +113,10 @@ class PixAutomatic
     }
 
     /** Mudar a cobrança que o banco já está debitando não desfaz o débito: a mudança espera. @throws RuntimeException com a mensagem para a pessoa */
-    public static function waitForDebit(Subscription $sub): void
+    public static function waitForDebit(Payment|Subscription $about): void
     {
-        if ($fee = self::feeDebiting($sub)) {
+        $fee = $about instanceof Subscription ? self::feeDebiting($about) : $about;
+        if ($fee && self::debiting($fee)) {
             throw new RuntimeException('A mensalidade de '.Dates::date($fee->due_date->toDateString()).' já está sendo debitada pelo Pix Automático. Tente de novo depois desse dia.');
         }
     }
@@ -153,21 +156,19 @@ class PixAutomatic
     /** Avisos PIX_AUTOMATIC_RECURRING_*. Os desconhecidos, incompletos ou de assinatura que não é daqui são ignorados sem erro. */
     public function handle(string $event, array $payload): void
     {
-        [$kind, $what] = array_pad(explode('_', str_replace('PAYMENT_INSTRUCTION', 'INSTRUCTION', substr($event, strlen(self::EVENTS))), 2), 2, '');
-        $data = $payload[$kind === 'AUTHORIZATION' ? 'authorization' : 'paymentInstruction'] ?? null;
-        if (! is_array($data)) {
-            return;
-        }
-        if ($kind === 'AUTHORIZATION' && ($to = self::AUTHORIZATION[$what] ?? null)) {
-            $this->authorization($to, $data);
-        } elseif ($kind === 'INSTRUCTION' && ($to = self::INSTRUCTION[$what] ?? null)) {
-            $this->instruction($to, $data);
+        // Fora do prefixo, `Str::after` devolve o nome inteiro, que não está nos mapas.
+        $authorization = self::AUTHORIZATION[Str::after($event, self::EVENTS.'AUTHORIZATION_')] ?? null;
+        $instruction = self::INSTRUCTION[Str::after($event, self::EVENTS.'PAYMENT_INSTRUCTION_')] ?? null;
+        if ($authorization && is_array($payload['authorization'] ?? null)) {
+            $this->authorization($authorization, $payload['authorization']);
+        } elseif ($instruction && is_array($payload['paymentInstruction'] ?? null)) {
+            $this->instruction($instruction, $payload['paymentInstruction']);
         }
     }
 
     protected function authorization(string $to, array $data): void
     {
-        [$id, $remote] = [self::text($data, 'id'), self::text($data, 'subscriptionId')];
+        [$id, $remote] = [BillingService::text($data, 'id'), BillingService::text($data, 'subscriptionId')];
         $accountId = $id !== '' && $remote !== '' ? Subscription::where('asaas_subscription_id', $remote)->value('account_id') : null;
         if (! $accountId) {
             return;
@@ -175,7 +176,7 @@ class PixAutomatic
         DB::transaction(function () use ($to, $data, $id, $remote, $accountId) {
             Account::lockForBilling($accountId);
             $sub = Subscription::with(['account', 'plan'])->where('asaas_subscription_id', $remote)->first();
-            if (! $sub?->account?->asaas_customer_id || $sub->account->asaas_customer_id !== self::text($data, 'customerId')) {
+            if (! BillingService::sameCustomer($sub?->account, $data, 'customerId')) {
                 return;
             }
             $from = $sub->pix_auto_status;
@@ -190,7 +191,7 @@ class PixAutomatic
             if ($to === self::ACTIVE) {
                 ActivityLog::record('pix_auto_on', $sub->account, ['plan' => $sub->plan?->name], 'Pix Automático ligado no banco de quem paga: as próximas mensalidades são debitadas sozinhas', true);
             } elseif ($from === self::ACTIVE) {
-                self::off($sub, self::text($data, 'cancellationReason') ?: $to);
+                self::off($sub, BillingService::text($data, 'cancellationReason') ?: $to);
                 SendPixNotice::later($sub);
             }
         });
@@ -198,7 +199,7 @@ class PixAutomatic
 
     protected function instruction(string $to, array $data): void
     {
-        [$id, $remote] = [self::text($data, 'id'), self::text($data, 'paymentId')];
+        [$id, $remote] = [BillingService::text($data, 'id'), BillingService::text($data, 'paymentId')];
         $payment = $id !== '' && $remote !== '' ? Payment::where('asaas_payment_id', $remote)->first() : null;
         if (! $payment) {
             return;
@@ -210,14 +211,9 @@ class PixAutomatic
                 return;
             }
             $payment->update(['pix_debit_id' => $id, 'pix_debit' => $to]);
-            if (in_array($to, [self::REFUSED, self::CANCELED], true) && in_array($payment->status, ['pending', 'overdue'], true)) {
+            if (in_array($to, [self::REFUSED, self::CANCELED], true) && $payment->isOpen()) {
                 SendPixNotice::later($payment);
             }
         });
-    }
-
-    protected static function text(array $data, string $key): string
-    {
-        return is_string($data[$key] ?? null) ? $data[$key] : '';
     }
 }

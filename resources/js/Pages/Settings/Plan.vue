@@ -176,7 +176,7 @@ const METHODS: { value: PayMethod; label: string; icon: typeof CreditCard }[] = 
     { value: 'pix', label: 'Pix', icon: QrCode },
     { value: 'boleto', label: 'Boleto', icon: Barcode },
 ];
-const methodLabel = computed(() => (props.subscription?.pix_auto ? 'Pix Automático' : null) ?? METHODS.find((m) => m.value === props.subscription?.method)?.label ?? 'Link de pagamento');
+const methodLabel = computed(() => props.subscription?.pix_auto ? 'Pix Automático' : (METHODS.find((m) => m.value === props.subscription?.method)?.label ?? 'Link de pagamento'));
 const methodOpen = ref(false);
 const method = ref<PayMethod | null>(null);
 const savingMethod = ref(false);
@@ -703,24 +703,24 @@ const subscriptionTone = computed(() => billingTone(props.subscription?.status))
             <div v-if="methodChange" class="space-y-4 text-sm">
                 <div class="grid grid-cols-1 gap-3" role="radiogroup" aria-label="Forma de pagamento">
                     <label v-for="m in METHODS" :key="m.value" class="ods-choice-card">
-                        <input v-model="method" type="radio" name="method" :value="m.value" class="ods-radio-input" :disabled="m.value === 'credit_card' && !methodChange.card_fee" />
+                        <input v-model="method" type="radio" name="method" :value="m.value" class="ods-radio-input" :disabled="(m.value === 'credit_card' && !methodChange.card_fee) || (m.value === 'pix' && !!subscription?.pix_auto)" />
                         <span class="ods-choice-card-icon" aria-hidden="true"><component :is="m.icon" :size="24" /></span>
                         <span class="ods-choice-card-text">
                             <span class="ods-choice-card-title">{{ m.value === 'credit_card' && subscription?.method === 'credit_card' ? 'Outro cartão de crédito' : m.label }}</span>
                             <span v-if="m.value === 'credit_card' && !methodChange.card_fee" class="ods-choice-card-detail">Disponível quando a próxima cobrança for gerada, até 40 dias antes do vencimento</span>
+                            <span v-if="m.value === 'pix' && subscription?.pix_auto" class="ods-choice-card-detail">Já é a sua forma de pagamento, com o Pix Automático ligado</span>
                         </span>
                     </label>
                 </div>
-                <p v-if="method === 'pix' && subscription?.pix_auto" class="text-on-surface-variant">Já é a sua forma de pagamento, com o Pix Automático ligado.</p>
-                <p v-else-if="method === 'credit_card' && methodChange.card_fee" class="text-on-surface-variant">
+                <p v-if="method === 'credit_card' && methodChange.card_fee" class="text-on-surface-variant">
                     Você informa o cartão na página segura do Asaas, ao pagar a cobrança de {{ money(methodChange.card_fee.value) }} que vence em {{ formatDate(methodChange.card_fee.due_date) }}. As seguintes saem nele.
                 </p>
                 <p v-else-if="method" class="text-on-surface-variant">Vale para as próximas cobranças, com o mesmo valor e o mesmo vencimento. Você paga cada uma pelo link, em Cobranças.</p>
-                <p v-if="method && method !== 'pix' && subscription?.pix_auto">O <b>Pix Automático</b> é desligado com esta troca.</p>
+                <p v-if="method && subscription?.pix_auto">O <b>Pix Automático</b> é desligado com esta troca.</p>
             </div>
             <template #footer>
                 <UiButton variant="ghost" :disabled="savingMethod" @click="methodOpen = false">Voltar</UiButton>
-                <UiButton variant="primary" :disabled="!method || (method === 'pix' && !!subscription?.pix_auto)" :loading="savingMethod" @click="saveMethod">{{ method === 'credit_card' ? 'Ir para o Asaas' : 'Trocar' }}</UiButton>
+                <UiButton variant="primary" :disabled="!method" :loading="savingMethod" @click="saveMethod">{{ method === 'credit_card' ? 'Ir para o Asaas' : 'Trocar' }}</UiButton>
             </template>
         </UiModal>
 

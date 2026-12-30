@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { Link2, Send, Sms, Users, WhatsApp } from '@/icons';
 import UiButton from '@/Components/ui/UiButton.vue';
 import UiCard from '@/Components/ui/UiCard.vue';
+import UiIconAvatar from '@/Components/ui/UiIconAvatar.vue';
 import UiProgress from '@/Components/ui/UiProgress.vue';
 import { formatDate, money } from '@/lib/format';
 import { usageTone } from '@/lib/tones';
@@ -96,7 +97,7 @@ const rows = computed(() => {
         </div>
         <ul class="divide-y divide-outline-variant">
             <li v-for="r in rows" :key="r.key" class="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
-                <span class="grid size-10 shrink-0 place-items-center rounded-full bg-surface-container-high text-on-surface-variant" aria-hidden="true"><component :is="r.icon" :size="20" /></span>
+                <UiIconAvatar :icon="r.icon" />
                 <div class="min-w-0 flex-1">
                     <div class="flex items-center justify-between gap-4 text-sm tabular-nums">
                         <div class="min-w-0">

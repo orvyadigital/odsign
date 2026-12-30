@@ -92,12 +92,7 @@ class ShortUrls
     /** O mesmo para a conta, sem ninguém entrado (rotinas e telas da equipe). */
     public function offered(User|Account|null $subject): bool
     {
-        if (! $subject || ShortLink::domain() === null) {
-            return false;
-        }
-        $why = $this->features->explain(self::FEATURE, $subject);
-
-        return $why['enabled'] && $why['level'] !== 'unknown';
+        return ShortLink::domain() !== null && $this->features->released(self::FEATURE, $subject);
     }
 
     /**

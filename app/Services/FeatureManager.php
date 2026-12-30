@@ -185,6 +185,16 @@ class FeatureManager
         return ['enabled' => $data['features'][$key], 'level' => 'global', 'base' => $base];
     }
 
+    /**
+     * Liberado de verdade, para o recurso que nasce desligado: a chave que o banco ainda não tem conta como ligada em enabled(), e aqui não vale.
+     */
+    public function released(string $key, User|Account|null $subject): bool
+    {
+        $why = $subject ? $this->explain($key, $subject) : null;
+
+        return $why !== null && $why['enabled'] && $why['level'] !== 'unknown';
+    }
+
     /** @return array<string,bool> mapa completo para o frontend */
     public function all(?User $user = null): array
     {

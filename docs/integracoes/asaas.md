@@ -169,7 +169,8 @@ não autoriza, ou usa um banco que não oferece, segue pagando cada cobrança pe
   chegam fora de ordem: a situação só anda para a frente, o fim de um número antigo não derruba o que vale, e só conta a assinatura do
   próprio cliente do Asaas.
 - **Enquanto o banco debita (das 22h da véspera ao fim do dia do vencimento, `PixAutomatic::debiting`), nada muda na cobrança:** ela fica sem
-  o link em Cobranças, no chat e no reenvio pelo Superadmin, e o plano menor e a troca de forma esperam o dia seguinte. O Asaas não desfaz
+  o link em Cobranças, no chat e no Superadmin, e o plano menor, a troca de forma, a baixa e o cancelamento dela pela equipe esperam o dia seguinte; o mês grátis
+  da indicação vai para a próxima. O Asaas não desfaz
   mais esse débito, nem com a autorização encerrada, e a pessoa pagaria duas vezes. Cancelar o plano pode, com o aviso.
 - **Autorizou em cima da hora:** a cobrança que vence no próximo dia útil sem débito pedido segue com o link e o lembrete.
 - **Lembrete:** a mensalidade com débito não recebe o lembrete de antes do vencimento, como no cartão. Se o débito é recusado, o Asaas não

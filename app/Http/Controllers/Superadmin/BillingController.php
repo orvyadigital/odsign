@@ -180,6 +180,7 @@ class BillingController extends Controller
             'description' => $p->description, 'invoice_url' => $p->invoice_url, 'asaas' => (bool) $p->asaas_payment_id,
             // Avulsa mandada ao Asaas e ainda sem resposta: não se sabe se ela existe lá.
             'unconfirmed' => $p->isUnconfirmed(),
+            'debiting' => PixAutomatic::debiting($p),
             'order_plan' => $p->subscription?->status === 'pending' ? $p->subscription->plan?->name : null,
             'suspended_by_billing' => (bool) $account?->pausedForDebt(),
         ];

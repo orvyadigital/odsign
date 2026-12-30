@@ -87,7 +87,6 @@ export interface UserRow {
 export interface ActivityItem {
     id: number;
     user: string;
-    user_id: number | null;
     avatar_url: string | null;
     action: string;
     target_type: string | null;

@@ -240,8 +240,8 @@ class CheckoutController extends Controller
                 'due_date' => $p->due_date?->toDateString(),
                 'status' => $p->status,
                 'status_label' => Payment::STATUS_LABELS[$p->status] ?? $p->status,
-                'invoice_url' => in_array($p->status, ['pending', 'overdue'], true) && ! PixAutomatic::debiting($p) ? $p->invoice_url : null,
-                'debit' => $p->status === 'pending' && PixAutomatic::debits($p),
+                'invoice_url' => $p->payLink(),
+                'debit' => PixAutomatic::debits($p),
                 // Cobrança do pedido em aberto: paga pela página de pagamento do app (cartão, Pix ou boleto).
                 'checkout' => $pending && (int) $p->subscription_id === (int) $pending->id && in_array($p->status, ['pending', 'overdue'], true),
             ]),

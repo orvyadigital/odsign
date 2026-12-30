@@ -139,7 +139,7 @@ class DashboardController extends Controller
     protected function row(ActivityLog $l): array
     {
         return [
-            'id' => $l->id, 'user' => $l->user?->name ?? 'Sistema', 'user_id' => $l->user_id, 'email' => $l->user?->email, 'avatar_url' => $l->user?->avatarUrl(), 'action' => $l->action,
+            'id' => $l->id, 'user' => $l->user?->name ?? 'Sistema', 'email' => $l->user?->email, 'avatar_url' => $l->user?->avatarUrl(), 'action' => $l->action,
             'target_type' => $l->target_type, 'target_id' => $l->target_id, 'description' => $l->description, 'account_id' => $l->account_id,
             'impersonated' => (bool) $l->impersonator_id, 'ip' => $l->ip, 'created_at' => $l->created_at?->toIso8601String(), 'changes' => $l->changes,
         ];

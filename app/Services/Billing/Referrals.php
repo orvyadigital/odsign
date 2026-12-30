@@ -365,7 +365,9 @@ class Referrals
 
         return Payment::where('subscription_id', $sub->id)->where('status', 'pending')->whereDate('due_date', '>=', Dates::today())
             ->when($ids !== null, fn ($q) => $q->whereIn('asaas_payment_id', $ids), fn ($q) => $q->whereNull('asaas_reference'))
-            ->whereNotIn('id', $used)->orderBy('due_date')->orderBy('id')->first();
+            ->whereNotIn('id', $used)->orderBy('due_date')->orderBy('id')->get()
+            // A que o banco já está debitando não muda mais: o mês grátis vai para a seguinte.
+            ->first(fn (Payment $p) => ! PixAutomatic::debiting($p));
     }
 
     /**

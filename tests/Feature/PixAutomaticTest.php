@@ -174,6 +174,8 @@ class PixAutomaticTest extends TestCase
             $this->assertStringNotContainsString('asaas.test/i/1', $chat($tool));
         }
         $this->actingAs(User::factory()->superadmin()->create())->post(route('superadmin.billing.resend', $fee->id))->assertSessionHas('error');
+        $this->post(route('superadmin.billing.cancel', $fee->id))->assertSessionHas('error');
+        $this->assertSame('pending', $fee->fresh()->status);
 
         // Trocar a forma ou o plano não desfaz esse débito: espera.
         $this->actingAs($this->admin->fresh())->post(route('settings.plan.method'), ['method' => 'boleto'])->assertSessionHas('error');

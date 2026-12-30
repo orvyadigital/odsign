@@ -23,7 +23,7 @@ import { useFeature } from '@/composables/useFeature';
 import { formatDate, formatDateTime, relativeTime } from '@/lib/format';
 import type { Paginated } from '@/types';
 
-interface Log { id: number; user: string; user_id: number | null; email: string | null; avatar_url: string | null; action: string; target_type: string | null; target_id: number | null; target_team: boolean; description: string | null; account_id: number | null; impersonated: boolean; ip: string | null; created_at: string; changes: Record<string, unknown> | null }
+interface Log { id: number; user: string; email: string | null; avatar_url: string | null; action: string; target_type: string | null; target_id: number | null; target_team: boolean; description: string | null; account_id: number | null; impersonated: boolean; ip: string | null; created_at: string; changes: Record<string, unknown> | null }
 const props = defineProps<{
     logs: Paginated<Log>;
     filters: { q: string; type: string; period: string; actor: number | null; actor_name: string | null; account: number | null; account_name: string | null };

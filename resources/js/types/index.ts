@@ -121,7 +121,6 @@ export interface RecipientInfo {
     save_contact?: boolean | null;
     /** Fotos aceitas do documento pessoal (só para quem gerencia o envelope, na página de detalhes). */
     identity_documents?: IdentityDocumentInfo[];
-    color_index: number;
     sent_at: string | null;
     delivered_at: string | null;
     signed_at: string | null;

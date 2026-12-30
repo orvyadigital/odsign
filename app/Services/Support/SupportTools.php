@@ -406,10 +406,10 @@ class SupportTools
             'vencimento' => Dates::date($p->due_date?->toDateString()),
             'situacao' => Payment::STATUS_LABELS[$p->status] ?? $p->status,
             'paga_em' => Dates::date($p->paid_at?->toDateString()),
-            'link_da_fatura' => $this->open($p) && ! PixAutomatic::debiting($p) ? $p->invoice_url : null,
+            'link_da_fatura' => $p->payLink(),
             'pix_automatico' => match (true) {
                 PixAutomatic::debiting($p) => self::DEBITING,
-                $p->status === 'pending' && PixAutomatic::debits($p) => 'É debitada sozinha no vencimento.',
+                PixAutomatic::debits($p) => 'É debitada sozinha no vencimento.',
                 default => null,
             },
         ])->all(), 'onde_ver_no_app' => route('settings.plan')];
@@ -422,7 +422,7 @@ class SupportTools
         if (! $p) {
             throw new SupportToolDenied('Cobrança não encontrada nesta conta. Use odsign_cobrancas para ver os ids.');
         }
-        if (! $this->open($p)) {
+        if (! $p->isOpen()) {
             return ['situacao' => Payment::STATUS_LABELS[$p->status] ?? $p->status, 'orientacao' => 'Esta cobrança não está em aberto: não há o que pagar.'];
         }
         if (PixAutomatic::debiting($p)) {
@@ -686,11 +686,6 @@ class SupportTools
         }
 
         return $user;
-    }
-
-    protected function open(Payment $p): bool
-    {
-        return in_array($p->status, ['pending', 'overdue'], true);
     }
 
     /**

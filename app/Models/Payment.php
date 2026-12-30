@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\HasNumericKey;
 use App\Models\Concerns\LogsActivity;
+use App\Services\Billing\PixAutomatic;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -58,6 +59,18 @@ class Payment extends Model
             ->orWhere(fn (Builder $o) => $o->where($oneOff)->whereHas('subscription', fn (Builder $s) => $s->where('status', 'canceled'))));
     }
 
+    /** Em aberto: ainda dá para pagar, cancelar ou dar baixa. */
+    public function isOpen(): bool
+    {
+        return in_array($this->status, ['pending', 'overdue'], true);
+    }
+
+    /** O link para quem paga; null: não há o que pagar ou o Pix Automático já está debitando, e ela pagaria duas vezes. */
+    public function payLink(): ?string
+    {
+        return $this->isOpen() && ! PixAutomatic::debiting($this) ? $this->invoice_url : null;
+    }
+
     /** Mensalidade da assinatura. A avulsa também fica ligada a ela, mas leva a nossa referência. */
     public function isFee(): bool
     {
@@ -83,7 +96,7 @@ class Payment extends Model
 
     public function isUnconfirmed(): bool
     {
-        return in_array($this->status, ['pending', 'overdue'], true) && ! $this->asaas_payment_id && $this->asaas_reference !== null;
+        return $this->isOpen() && ! $this->asaas_payment_id && $this->asaas_reference !== null;
     }
 
     /** Está no Asaas, ou foi mandada e ainda não se sabe. A que só existe aqui não tem o id nem a referência. */

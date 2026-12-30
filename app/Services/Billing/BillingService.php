@@ -1086,6 +1086,7 @@ class BillingService
         if (! in_array($payment->status, ['pending', 'overdue'], true)) {
             throw new RuntimeException('Só cobranças pendentes ou vencidas podem ser canceladas.');
         }
+        PixAutomatic::waitForDebit($payment);
         $this->confirmPayment($payment);
         $done = $this->asaas->configured() || ! $payment->inAsaas();
         if ($done && $payment->asaas_payment_id) {
@@ -1104,6 +1105,7 @@ class BillingService
         if (! in_array($payment->status, ['pending', 'overdue'], true)) {
             throw new RuntimeException('Só cobranças pendentes ou vencidas podem ser marcadas como pagas.');
         }
+        PixAutomatic::waitForDebit($payment);
         $this->confirmPayment($payment);
         $done = $this->asaas->configured() || ! $payment->inAsaas();
         if ($done && $payment->asaas_payment_id) {
@@ -1323,7 +1325,7 @@ class BillingService
             return null;
         }
         $payment = Payment::whereKey((int) $m[1])->whereNull('asaas_payment_id')->first();
-        if (! $payment || ! $this->sameCustomer($payment->account, $data)) {
+        if (! $payment || ! self::sameCustomer($payment->account, $data)) {
             return null;
         }
         $payment->update(['asaas_payment_id' => $data['id']]);
@@ -1366,7 +1368,7 @@ class BillingService
             return $sub;
         }
         $sub = preg_match('/^sub:(\d+)$/', self::text($data, 'externalReference'), $m) ? Subscription::find((int) $m[1]) : null;
-        if (! $sub || ! $this->sameCustomer($sub->account, $data)) {
+        if (! $sub || ! self::sameCustomer($sub->account, $data)) {
             return null;
         }
         if (! $sub->asaas_subscription_id) {
@@ -1404,15 +1406,15 @@ class BillingService
     }
 
     /** Texto do evento do Asaas; ausente ou de outro tipo, vazio. */
-    protected static function text(array $data, string $key): string
+    public static function text(array $data, string $key): string
     {
         return is_string($data[$key] ?? null) ? $data[$key] : '';
     }
 
     /** O cliente do evento precisa ser o da conta local (nada de vincular cobrança de uma conta a outra). */
-    protected function sameCustomer(?Account $account, array $data): bool
+    public static function sameCustomer(?Account $account, array $data, string $key = 'customer'): bool
     {
-        return $account && $account->asaas_customer_id && ($data['customer'] ?? null) === $account->asaas_customer_id;
+        return $account && $account->asaas_customer_id && ($data[$key] ?? null) === $account->asaas_customer_id;
     }
 
     protected function date(mixed $value): ?string
