@@ -1,6 +1,6 @@
 # Integração WhatsApp (Cloud API da Meta e QR Code)
 
-WhatsApp **da plataforma**, exclusivo do Superadmin, por um de dois métodos, um por vez: a Cloud API da Meta (uma única conta WhatsApp Business, por modelos aprovados) ou um número comum conectado pelo QR Code ao WAHA (seção "Método QR Code"; **em uso na produção em 22/12/2026**). Envia só o essencial para destinatários: códigos de verificação, convite com link pessoal, lembrete e documento concluído (para quem não tem e-mail). Contas e usuários **não** conectam o próprio WhatsApp; a quantidade de envios de cada conta segue o plano (`max_whatsapp_month`). Mensagem promocional, só na aba Marketing e só a quem tem cadastro e aceitou receber (26/12/2026, [`whatsapp-marketing.md`](../modulos/whatsapp-marketing.md)); o que a pessoa responde não é lido nem guardado: do webhook, o app usa só a situação das mensagens enviadas e os eventos dos modelos, do número e da conta. Há duas exceções estreitas: na assinatura pelo WhatsApp (11/12/2026), o clique nos botões e a resposta do Flow das nossas mensagens (veja "Assinatura pelo WhatsApp"); e, com o texto comum com a conversa aberta (15/12/2026), o número em hash e a hora da última mensagem recebida, por 24 h, nunca o conteúdo. Nada do que chega ao número é repassado a outro sistema.
+WhatsApp **da plataforma**, exclusivo do Superadmin, por um de dois métodos, um por vez: a Cloud API da Meta (uma única conta WhatsApp Business, por modelos aprovados) ou um número comum conectado pelo QR Code ao WAHA (seção "Método QR Code"; **em uso na produção em 22/12/2026**). Envia só o essencial para destinatários: códigos de verificação, convite com link pessoal, lembrete e documento concluído (para quem não tem e-mail). Contas e usuários **não** conectam o próprio WhatsApp; a quantidade de envios de cada conta segue o plano (`max_whatsapp_month`). Mensagem promocional, só na aba Marketing e só a quem tem cadastro e aceitou receber (26/12/2026, [`whatsapp-marketing.md`](../modulos/whatsapp-marketing.md)); o que a pessoa responde não é lido nem guardado: do webhook, o app usa só a situação das mensagens enviadas e os eventos dos modelos, do número e da conta. Há duas exceções estreitas: na assinatura pelo WhatsApp (11/12/2026), o clique nos botões e a resposta do Flow das nossas mensagens (veja "Assinatura pelo WhatsApp"); e, com o texto comum com a conversa aberta (15/12/2026), o número em hash e a hora da última mensagem recebida, por 24 h, nunca o conteúdo. O app não repassa a outro sistema nada do que chega ao número; o que as pessoas escrevem chega à equipe por uma cópia do webhook feita fora dele, no nginx ("Respostas no Libredesk").
 
 Documentação da Meta conferida em 10/11/2026 (árvore nova `developers.facebook.com/documentation/business-messaging/whatsapp/`): Graph API **v27.0** (04/11/2026) é a padrão; v21.0 é a mais antiga aceita (até 21/01/2027).
 
@@ -276,6 +276,12 @@ método **Manual**. O aplicativo que era dividido com o Orvya passou a se chamar
 
 Por decisão do dono, os convites, avisos e códigos saem do (45) 3189-0029. No mesmo dia, por algumas horas, saíram do (45) 3224-5101, o
 dos rodapés do site e da central, que segue conectado na conta dele e fica só para o atendimento.
+
+**Respostas no Libredesk** (30/12/2026, decisão do dono): o webhook do número continua sendo o do ODSign, e o nginx do host manda uma cópia de
+cada aviso (`mirror` em `docker/nginx/odsign-app.conf`) a um serviço do servidor, que confere a assinatura e entrega ao Libredesk só o que as
+pessoas escrevem. Ficam só aqui a situação dos envios (marca `odsign:`), os toques em botões, as respostas dos Flows, que têm CPF, e os avisos de
+conta e de modelos. A equipe responde pelo Libredesk, com o mesmo token. O serviço e os cuidados estão no servidor, em
+`/opt/assistente-ia/whatsapp-odsign/LEIAME.md`; trocou o token, o segredo do app ou o número, muda lá também. A Política 2.18.15 descreve isso.
 
 - **Outra conta WhatsApp Business:** cada número tem a sua, as duas chamadas ODSign, no mesmo portfólio. O usuário do sistema **ODSign**
   tem acesso total às duas, então o token é o mesmo; na aba Conexão mudam só o ID da conta e o ID do número.

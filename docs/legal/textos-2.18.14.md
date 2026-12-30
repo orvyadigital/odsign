@@ -1,5 +1,7 @@
 # Política 2.18.14: o WhatsApp dos convites separado do atendimento
 
+> Substituída no mesmo dia pela [2.18.15](textos-2.18.15.md).
+
 **Situação:** publicada em 30/12/2026, no site e no app, por ordem do dono. Parte da [2.18.13](textos-2.18.13.md), do mesmo dia. Muda só a Política de
 privacidade; os Termos e o Acordo ficam iguais, com a versão nova, porque a versão é uma só para os três.
 
