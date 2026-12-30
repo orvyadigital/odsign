@@ -214,7 +214,7 @@ no fim da primeira tabela e mude a regra no `CLAUDE.md` e no documento do assunt
 | 30/12/2026 | Versão nova dos textos legais não pede mais aviso aos administradores, por e-mail nem no app; os avisos de preço, de funcionalidade, de incidente e de suboperador continuam | Decisão do dono; `docs/legal/textos-2.18.12.md` |
 | 30/12/2026 | Política e Termos 2.18.12, em vigor no dia: o formulário do chat, a identificação de robôs, o fim do aviso de versão nova e o prazo de 30 dias depois da vigência para cancelar com reembolso | Decisão do dono; `docs/legal/textos-2.18.12.md` |
 | 30/12/2026 | Política 2.18.13, em vigor no dia e com a revisão de advogado: a seção 3.3 diz que o chat aparece no site e no aplicativo | Decisão do dono; `docs/legal/textos-2.18.13.md` |
-| 30/12/2026 | Repositório privado, e o GitHub Actions liberado aos agentes só com o pedido expresso do dono, como os testes; pull request, issue e release seguem fora | Decisão do dono; `CLAUDE.md`, `docs/pendencias.md` |
+| 30/12/2026 | Repositório privado, e o GitHub Actions e o pull request liberados aos agentes só com o pedido expresso do dono, como os testes; issue e release seguem fora | Decisão do dono; `CLAUDE.md`, `docs/pendencias.md` |
 
 ## Decisões substituídas
 
