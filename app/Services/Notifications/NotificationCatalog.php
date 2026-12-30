@@ -90,6 +90,10 @@ class NotificationCatalog
             'label' => 'Mudança na Política de privacidade', 'description' => 'Mudanças relevantes na Política de privacidade e no Acordo de tratamento de dados. Aviso obrigatório.'],
         'billing.payment_overdue' => ['category' => 'account', 'audience' => 'admin', 'icon' => 'CreditCard', 'tone' => 'danger', 'email' => true, 'locked' => true,
             'label' => 'Cobrança vencida', 'description' => 'Uma cobrança venceu sem pagamento. Aviso obrigatório no app; o e-mail sai 3 dias antes de os envios da conta pararem e quando eles param.'],
+        'billing.pix_refused' => ['category' => 'account', 'audience' => 'admin', 'icon' => 'CreditCard', 'tone' => 'danger', 'email' => true, 'locked' => true,
+            'label' => 'Pix Automático não debitado', 'description' => 'O banco não debitou a mensalidade pelo Pix Automático, e ela precisa ser paga pelo link. Aviso obrigatório.'],
+        'billing.pix_off' => ['category' => 'account', 'audience' => 'admin', 'icon' => 'CreditCard', 'tone' => 'warning', 'email' => true, 'locked' => true,
+            'label' => 'Pix Automático desligado', 'description' => 'A autorização acabou no banco, e as próximas mensalidades voltam a ser pagas uma a uma. Aviso obrigatório.'],
         'billing.usage_declined' => ['category' => 'account', 'audience' => 'admin', 'icon' => 'CreditCard', 'tone' => 'danger', 'email' => true, 'locked' => true,
             'label' => 'Cartão recusado na fatura do uso', 'description' => 'O cartão não foi aceito na fatura do Pague pelo uso ou do excedente. Aviso obrigatório no app, com a data da nova tentativa.'],
         'billing.usage_prices' => ['category' => 'account', 'audience' => 'admin', 'icon' => 'CreditCard', 'tone' => 'warning', 'email' => true, 'locked' => true,
@@ -424,6 +428,16 @@ class NotificationCatalog
                 'url' => self::path('settings.plan'),
             ],
             'billing.payment_confirmed' => ['title' => 'Pagamento de '.self::money($v['value'] ?? 0).' confirmado', 'body' => self::clip((string) ($v['description'] ?? ''), 140) ?: null, 'url' => self::path('settings.plan')],
+            'billing.pix_refused' => [
+                'title' => 'O débito automático de '.self::money($v['value'] ?? 0).' não foi feito',
+                'body' => 'Pague esta mensalidade pelo link, em Plano e cobrança. O Pix Automático continua ligado para as próximas.',
+                'url' => self::path('settings.plan'),
+            ],
+            'billing.pix_off' => [
+                'title' => 'O Pix Automático foi desligado',
+                'body' => 'O plano '.($v['plan'] ?? '').' continua ativo. As próximas mensalidades voltam a ser pagas uma a uma, em Plano e cobrança.',
+                'url' => self::path('settings.plan'),
+            ],
             'billing.usage_declined' => [
                 'title' => 'O cartão não foi aceito na fatura de '.self::month($v['month'] ?? null).', de '.self::money($v['total'] ?? 0),
                 'body' => (! empty($v['next']) ? 'Vamos tentar de novo em '.Dates::date((string) $v['next']).'. ' : '').'Você pode trocar o cartão ou pagar com Pix.',

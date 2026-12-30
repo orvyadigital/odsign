@@ -134,6 +134,7 @@ class PlanCancellation
                 throw new RuntimeException('Não há um plano pago com renovação para cancelar.');
             }
             [$deleted, $left] = $this->pauseRemote($sub);
+            PixAutomatic::ended($sub);
             [$ends, $unpaid] = DB::transaction(function () use ($account, $sub, $deleted) {
                 Account::lockForBilling($account->id);
                 // Relida depois das chamadas ao Asaas: a mensalidade paga nesse meio tempo já passou o fim para o mês seguinte.
@@ -295,13 +296,13 @@ class PlanCancellation
                 'cycle' => $plan?->cycle === 'yearly' ? 'YEARLY' : 'MONTHLY',
                 'description' => 'Plano '.($plan?->name ?? ''),
                 'externalReference' => 'sub:'.$sub->id,
-            ]);
+            ] + app(PixAutomatic::class)->mode($sub->account, $type));
         } catch (AsaasUncertainException) {
             $new = rescue($found, null, false) ?? throw new RuntimeException('O sistema de pagamentos não respondeu, e o plano segue cancelado. Tente desfazer de novo em alguns minutos: nada é cobrado duas vezes.');
         } catch (\Throwable) {
             throw new RuntimeException('Não foi possível desfazer o cancelamento agora. Nada foi alterado: tente de novo em alguns minutos.');
         }
-        $sub->update(['asaas_subscription_id' => $new['id'], 'billing_type' => $type]);
+        $sub->update(['asaas_subscription_id' => $new['id'], 'billing_type' => $type] + PixAutomatic::created($new));
         // O aviso da cobrança dela pode ter chegado antes deste número, e ficado de fora como de outra assinatura.
         app(BillingService::class)->firstPayment($sub, true);
         rescue(fn () => Bus::dispatch(new CancelAsaasSubscription($old)));

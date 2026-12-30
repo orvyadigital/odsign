@@ -153,8 +153,35 @@ retomada). Campos do cartão na ordem número → validade → CVV → nome (Bay
   a mesma assinatura (e o valor: a assinatura nova do desfazer recusado usa `effectiveValue()`); trocar de plano ou de
   ciclo é um pedido novo, sem o cupom.
 
+## Pix Automático nas mensalidades (30/12/2026)
+
+`App\Services\Billing\PixAutomatic`, funcionalidade `billing.pix_automatic`, **desligada para todos** até a ordem do dono. Quem contrata
+no Pix paga a primeira mensalidade no QR Code de sempre e, ao terminar, o banco pode oferecer o débito das próximas. **É opcional:** quem
+não autoriza, ou usa um banco que não oferece, segue pagando cada cobrança pelo link.
+
+- **É a mesma assinatura do Asaas.** Numa conta do Asaas liberada para o recurso, `POST /subscriptions` já nasce com a oferta no QR Code.
+  Por isso, com a funcionalidade desligada (e sempre no boleto), a assinatura vai com `pixAutomaticAuthorizationMode: DISABLED`; ligada, o
+  campo é omitido, porque `OPTIONAL` seria recusado numa conta sem o recurso. A resposta diz o modo que valeu (`OPTIONAL` = ofertada).
+- **Só contratações novas.** Quem já assina no Pix não recebe a oferta. Mudar o valor, a forma de pagamento ou inativar a assinatura
+  (plano menor, troca de forma, cancelamento) encerra a autorização no Asaas, e ela não volta na mesma assinatura: as telas avisam antes.
+- **Situação** em `subscriptions.pix_auto_status` (`created`, `active`, `canceled`, `expired`) e, por cobrança, em `payments.pix_debit`
+  (`created`, `scheduled`, `refused`, `canceled`), pelos avisos `PIX_AUTOMATIC_RECURRING_*`. Eles repetem e chegam fora de ordem: a
+  situação só anda para a frente, e só vale a assinatura do próprio cliente do Asaas.
+- **Lembrete:** a mensalidade com débito não recebe o lembrete de antes do vencimento, como no cartão. Se o débito é recusado, o Asaas não
+  tenta de novo: a cobrança segue em aberto, o lembrete volta, e o administrador é avisado no sino e por e-mail (`billing.pix_refused`),
+  10 minutos depois e só se ela ainda não foi paga (`SendPixDebitNotice`). Autorização desligada no banco: `billing.pix_off`.
+- **Pagou, valeu:** quem confirma o pagamento continua sendo só o aviso `PAYMENT_*`.
+
+**Para ligar na produção**, nesta ordem: (1) o Asaas libera o recurso na conta (em 30/12/2026, a API responde 403, "Sua conta não tem
+permissão para usar este recurso"; pede-se ao atendimento dele) e confirma a tarifa; (2) os 10 eventos `PIX_AUTOMATIC_RECURRING_*` entram
+no webhook da produção; (3) o artigo da central de ajuda; (4) a funcionalidade, em Superadmin › Funcionalidades.
+
+Provado no sandbox: QR Code com e sem a oferta, o modo na resposta, o encerramento por mudança de valor, de forma e por inativação, e os
+avisos de criação. A autorização e o débito de verdade pedem uma segunda conta: foram simulados com avisos no formato do Asaas.
+
 ## Testes
 
+- `tests/Feature/PixAutomaticTest.php`: a oferta só no Pix e com a funcionalidade ligada, a autorização, o débito, o lembrete, os avisos, eventos repetidos, fora de ordem e de terceiros, e o fim por troca ou cancelamento.
 - `tests/Feature/AsaasNoAnswerTest.php`: o Asaas de mentira com estado (`tests/Support/FakeAsaas.php`, com os dias passando em `tests/Concerns/BillsWithAsaas.php`) perde respostas: pedido no Pix, no boleto e no cartão, pelo chat do atendimento, cancelar e desfazer o plano, assinatura e avulsa pelo painel, sempre com uma cobrança só no fim.
 - `tests/Feature/PaymentAlwaysCountsTest.php`: pago com o webhook atrasado antes de trocar ou cancelar, boleto pago depois do cartão ou da troca, cobrança já excluída e paga, avisos para a equipe só quando cabem, eventos repetidos, fora de ordem e interrompidos no meio, e as mensalidades de antes do plano.
 - `tests/Feature/UnpaidOrdersTest.php`: pedido não pago que termina sozinho, conferência antes de cancelar, volta meses depois, lembretes só do que é devido e a busca de hora em hora do que ficou sem resposta.

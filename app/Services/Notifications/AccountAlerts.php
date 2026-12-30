@@ -171,6 +171,44 @@ class AccountAlerts
         });
     }
 
+    /** O débito do Pix Automático não foi feito (SendPixDebitNotice): sino e e-mail, uma vez por cobrança. */
+    public function pixDebitFailed(Payment $payment): void
+    {
+        NotificationCenter::safely(function () use ($payment) {
+            $account = $payment->account;
+            $admins = $this->admins($account);
+            [$value, $due] = [self::money((float) $payment->value), Dates::date($payment->due_date?->toDateString())];
+            if (! $this->center->send($admins, 'billing.pix_refused', ['value' => (float) $payment->value, 'due_date' => $payment->due_date?->toDateString()], 'payment', $payment->id, "pix-refused:{$payment->id}", once: true)) {
+                return;
+            }
+            $this->mail($admins, 'billing.pix_refused', 'O Pix Automático não foi debitado no '.config('app.name'), 'O débito automático não foi feito', [
+                'icon' => 'lembrete',
+                'lead' => 'A mensalidade de '.$value.' da conta '.$account->name.' não foi debitada pelo Pix Automático. Isso costuma acontecer por falta de saldo ou pelo limite do Pix no banco. Pague pelo link, em Plano e cobrança.',
+                'details' => [['label' => 'Valor', 'value' => $value], ['label' => 'Vencimento', 'value' => (string) $due]],
+                'note' => 'O Pix Automático continua ligado para as próximas mensalidades. Se você já pagou esta, desconsidere este aviso.',
+                'button' => 'Ver a cobrança',
+            ]);
+        });
+    }
+
+    /** A autorização do Pix Automático acabou no banco de quem paga (PixAutomatic): sino e e-mail, uma vez por autorização. */
+    public function pixAutomaticOff(Subscription $sub): void
+    {
+        NotificationCenter::safely(function () use ($sub) {
+            $account = $sub->account;
+            $admins = $this->admins($account);
+            if (! $this->center->send($admins, 'billing.pix_off', ['plan' => $sub->plan?->name], 'subscription', $sub->id, "pix-off:{$sub->pix_auto_id}", once: true)) {
+                return;
+            }
+            $this->mail($admins, 'billing.pix_off', 'O Pix Automático foi desligado no '.config('app.name'), 'O Pix Automático foi desligado', [
+                'icon' => 'lembrete',
+                'lead' => 'As mensalidades do plano '.$sub->plan?->name.' da conta '.$account->name.' não são mais debitadas sozinhas. Seu plano continua ativo: a partir de agora, pague cada uma pelo link, em Plano e cobrança.',
+                'note' => 'O desligamento é feito no aplicativo do banco. Para não precisar pagar todo mês, você também pode usar um cartão de crédito.',
+                'button' => 'Ver Plano e cobrança',
+            ]);
+        });
+    }
+
     /** Aumento de preço marcado (AnnounceUsagePrices): sino e e-mail com os preços novos, uma vez por tabela e valores. */
     public function usagePrices(Account $account, UsagePrice $price, string $kind): void
     {

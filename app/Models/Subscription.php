@@ -21,9 +21,10 @@ class Subscription extends Model
 
     public const STATUS_LABELS = ['active' => 'Ativa', 'overdue' => 'Inadimplente', 'canceled' => 'Cancelada', 'courtesy' => 'Cortesia', 'pending' => 'Aguardando pagamento', 'trial' => 'Teste grátis'];
 
-    protected $fillable = ['account_id', 'plan_id', 'previous_plan_id', 'status', 'value', 'discount', 'coupon_id', 'coupon_discount', 'courtesy', 'billing_type', 'next_due_date', 'trial_ends_at', 'trial_reminded_at', 'canceled_at', 'ends_at', 'ending_reminded_at', 'asaas_subscription_id', 'origin', 'next_plan_id', 'next_plan_on', 'next_value', 'next_discount', 'next_billing_type', 'kept_limits'];
+    protected $fillable = ['account_id', 'plan_id', 'previous_plan_id', 'status', 'value', 'discount', 'coupon_id', 'coupon_discount', 'courtesy', 'billing_type', 'next_due_date', 'trial_ends_at', 'trial_reminded_at', 'canceled_at', 'ends_at', 'ending_reminded_at', 'asaas_subscription_id', 'origin', 'next_plan_id', 'next_plan_on', 'next_value', 'next_discount', 'next_billing_type', 'kept_limits', 'pix_auto_id', 'pix_auto_status'];
 
     /**
+     * pix_auto_status: a autorização do Pix Automático (App\Services\Billing\PixAutomatic).
      * value: preço de tabela por ciclo; discount: desconto total por ciclo (o do plano mais o do cupom); coupon_id e
      * coupon_discount: o cupom da contratação online e a parte dele no desconto (App\Services\Billing\Coupons). O cupom
      * vale enquanto a assinatura existir: trocar de plano ou de ciclo é uma contratação nova, sem ele.

@@ -54,6 +54,9 @@ class FakeAsaas
     /** Situação da 1ª cobrança de uma assinatura no cartão. */
     public string $cardStatus = 'CONFIRMED';
 
+    /** A conta do Asaas está liberada para o Pix Automático. */
+    public bool $pixAutomatic = true;
+
     /** Quantas das próximas cobranças no cartão guardado o banco recusa. */
     public int $declines = 0;
 
@@ -233,11 +236,13 @@ class FakeAsaas
     protected function createSubscription(array $d)
     {
         $id = $this->id('sub');
+        // Sem o campo, o Asaas oferece nas que podem; no cartão, nunca.
+        $offer = $d['billingType'] === 'CREDIT_CARD' ? null : ($this->pixAutomatic ? $d['pixAutomaticAuthorizationMode'] ?? 'OPTIONAL' : 'DISABLED');
         $this->subscriptions[$id] = ['id' => $id, 'customer' => $d['customer'], 'value' => $d['value'], 'cycle' => $d['cycle'], 'billingType' => $d['billingType'], 'status' => 'ACTIVE', 'deleted' => false,
-            'externalReference' => $d['externalReference'] ?? null, 'description' => $d['description'] ?? null, 'nextDueDate' => $d['nextDueDate'], 'day' => (int) substr($d['nextDueDate'], 8, 2)];
+            'externalReference' => $d['externalReference'] ?? null, 'description' => $d['description'] ?? null, 'nextDueDate' => $d['nextDueDate'], 'day' => (int) substr($d['nextDueDate'], 8, 2), 'pixAutomaticAuthorizationMode' => $offer];
         $this->charge($id, isset($d['creditCard']) && $d['nextDueDate'] <= Dates::today() ? $this->cardStatus : 'PENDING');
 
-        return Http::response(['id' => $id, 'status' => 'ACTIVE', 'creditCard' => isset($d['creditCard']) ? ['creditCardToken' => 'tok_SECRETO'] : null]);
+        return Http::response(['id' => $id, 'status' => 'ACTIVE', 'pixAutomaticAuthorizationMode' => $offer, 'creditCard' => isset($d['creditCard']) ? ['creditCardToken' => 'tok_SECRETO'] : null]);
     }
 
     protected function subscription(string $method, string $id, array $d)

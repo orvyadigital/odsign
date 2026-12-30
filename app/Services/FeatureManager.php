@@ -21,7 +21,7 @@ class FeatureManager
      * valendo o padrão global e os ajustes de conta e de usuário (casos especiais). Documento pessoal e selfie saíram da
      * base em 30/11/2026: o plano gratuito assina só com link pessoal, assinatura na tela e código por e-mail.
      */
-    public const BASE = ['envelopes.send', 'contacts', 'login.google', 'login.apple', 'login.sms', 'login.phone', 'envelopes.ai_recipients', 'two_factor.whatsapp', 'billing.usage', 'billing.overage', 'short_links', 'envelope_sets'];
+    public const BASE = ['envelopes.send', 'contacts', 'login.google', 'login.apple', 'login.sms', 'login.phone', 'envelopes.ai_recipients', 'two_factor.whatsapp', 'billing.usage', 'billing.overage', 'billing.pix_automatic', 'short_links', 'envelope_sets'];
 
     /**
      * Funcionalidades que dependem de outra: só valem com ela ligada (no app, no site e em Plano e cobrança). O envio em
@@ -74,6 +74,8 @@ class FeatureManager
         // UsageBilling::offered, que não aceita a chave que o banco ainda não tem.
         ['key' => 'billing.usage', 'name' => 'Pague pelo uso', 'area' => 'app', 'default_enabled' => false],
         ['key' => 'billing.overage', 'name' => 'Excedente por envelope', 'area' => 'app', 'default_enabled' => false],
+        // Débito das mensalidades no Pix (30/12/2026, PixAutomatic): nasce desligada. Confira só por PixAutomatic::offered.
+        ['key' => 'billing.pix_automatic', 'name' => 'Pix Automático', 'area' => 'app', 'default_enabled' => false],
         ['key' => 'superadmin.accounts', 'name' => 'Superadmin: Contas', 'area' => 'superadmin'],
         ['key' => 'superadmin.users', 'name' => 'Superadmin: Usuários', 'area' => 'superadmin'],
         ['key' => 'superadmin.plans', 'name' => 'Superadmin: Planos', 'area' => 'superadmin'],

@@ -61,6 +61,9 @@ Entrar e sair do Pague pelo uso, que não passa pela página de pagamento: [pagu
 - O período pago vai até a **primeira** mensalidade em aberto (`Subscription::paidUntil`): o Asaas gera cada uma 40 dias antes, e, perto
   do vencimento, há duas. Antes, quem cancelava nesses dias ganhava um mês a mais. Testes: `PlanChangeTest`.
 
+**Pix Automático** (30/12/2026, desligado): o plano menor, a troca da forma de pagamento e o cancelamento desligam o débito
+automático, e as janelas avisam antes (`docs/integracoes/asaas.md`, Pix Automático nas mensalidades).
+
 ## Programa de parceiros (18/11/2026)
 
 Superadmin › Planos › Parceiros (`PartnerController`, mesma permissão de Planos e Cupons): o parceiro (nome, CPF ou

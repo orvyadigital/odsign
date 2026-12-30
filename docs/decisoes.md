@@ -222,6 +222,7 @@ no fim da primeira tabela e mude a regra no `CLAUDE.md` e no documento do assunt
 | 30/12/2026 | Preencher com IA: testemunha só vira destinatário com o nome e ao menos um dado (CPF, e-mail ou celular) preenchidos no documento, e a linha em branco não cria ninguém; a empresa sai da lista quando o representante já está nela; e a leitura vai inteira até 30 páginas (acima disso, as 10 primeiras e as 20 últimas) | Decisão do dono, depois do teste com o Haiku; `docs/integracoes/anthropic.md` |
 | 30/12/2026 | Preencher com IA: testemunha só vira destinatário com o nome e ao menos um dado (CPF, e-mail ou celular) preenchidos no documento, e a linha em branco não cria ninguém; a empresa sai da lista quando o representante já está nela, e a pessoa, quando o procurador dela está; e a leitura vai inteira até 30 páginas (acima disso, as 10 primeiras e as 20 últimas) | Decisão do dono, depois do teste com o Haiku; `docs/integracoes/anthropic.md` |
 | 30/12/2026 | A janela da IA no site passa a **Preencher com IA?**, com três faíscas animadas sem fundo no lugar do quadrado azul, duas frases no lugar do parágrafo e da lista, e os botões empilhados | Decisão do dono; `docs/integracoes/anthropic.md` |
+| 30/12/2026 | Pix Automático nas mensalidades como opção: o banco oferece depois do primeiro pagamento, e ninguém é obrigado a autorizar; nasce desligado e só vale para contratações novas | Decisão do dono; `docs/integracoes/asaas.md` |
 
 ## Decisões substituídas
 

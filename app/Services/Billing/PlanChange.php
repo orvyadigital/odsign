@@ -145,6 +145,7 @@ class PlanChange
             } catch (AsaasRequestException) {
                 throw new RuntimeException(self::FAILED);
             }
+            PixAutomatic::ended($sub);
         }
         $sub->openFees()->where('status', 'pending')->update(['value' => $value, 'description' => $description]);
         rescue(fn () => app(Referrals::class)->repriced($sub));

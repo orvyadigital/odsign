@@ -50,6 +50,8 @@ interface Order {
     coupon: { code: string; pct: number; discount: number } | null;
     due_date: string | null;
     pix: { image: string | null; payload: string; expires_at: string | null } | null;
+    /** O QR Code leva a oferta do Pix Automático: o banco a mostra depois do pagamento. */
+    pix_auto: boolean;
     boleto: { line: string; pdf_url: string | null } | null;
     invoice_url: string | null;
     confirming: boolean;
@@ -60,6 +62,8 @@ interface Order {
 const props = defineProps<{
     account: { name: string; document: string | null; has_document: boolean };
     payer: { phone: string | null };
+    /** Pix Automático liberado: o banco pode oferecer o débito das próximas mensalidades. */
+    pixAuto: boolean;
     offer: Offer;
     planId: number;
     // Fora de venda, só dá para pagar ou cancelar o pedido já feito.
@@ -554,6 +558,9 @@ const appName = computed(() => usePage().props.app.name);
                         <a v-if="order.invoice_url" :href="order.invoice_url" target="_blank" rel="noopener">Abra a cobrança<span class="sr-only"> (abre em outra aba)</span></a
                         ><template v-else>Aguarde alguns segundos</template> ou tente outra forma de pagamento.
                     </UiAlert>
+                    <UiAlert v-if="order.pix && order.pix_auto" tone="info" title="Quer deixar no automático?" class="mt-6">
+                        Depois de pagar, seu banco pode oferecer o <b>Pix Automático</b>. Se você autorizar, {{ order.plan.cycle === 'yearly' ? 'as próximas anuidades são debitadas' : 'as próximas mensalidades são debitadas' }} no vencimento. É opcional, e você desliga quando quiser no app do banco.
+                    </UiAlert>
                     <p class="mt-5 border-t border-outline-variant pt-4 text-sm text-on-surface-variant">Assim que o Pix for pago, esta página atualiza sozinha e o plano é ativado na hora.</p>
                     <template v-if="!order.confirming" #footer>
                         <UiButton variant="ghost" @click="cancelOrder">Cancelar pedido</UiButton>
@@ -731,7 +738,10 @@ const appName = computed(() => usePage().props.app.name);
                         <!-- Pix -->
                         <div v-else-if="method === 'pix'" class="ods-detail-summary mt-6 text-sm">
                             <p>Ao continuar, geramos um QR Code Pix de <b>{{ money(total) }}</b> para você pagar no app do seu banco. A confirmação leva segundos e o plano é ativado na hora.</p>
-                            <p class="mt-2 text-on-surface-variant">Nas renovações, a nova cobrança Pix aparece em Plano e cobrança.</p>
+                            <p class="mt-2 text-on-surface-variant">
+                                <template v-if="pixAuto">Nas renovações, você paga a nova cobrança em Plano e cobrança ou autoriza o <b>Pix Automático</b>, se o seu banco oferecer depois do pagamento.</template>
+                                <template v-else>Nas renovações, a nova cobrança Pix aparece em Plano e cobrança.</template>
+                            </p>
                         </div>
 
                         <!-- Boleto -->

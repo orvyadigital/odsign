@@ -19,6 +19,7 @@ use App\Services\Billing\CouponException;
 use App\Services\Billing\Coupons;
 use App\Services\Billing\OrderPaidException;
 use App\Services\Billing\PaymentMethodChange;
+use App\Services\Billing\PixAutomatic;
 use App\Services\Billing\PlanCancellation;
 use App\Services\Billing\PlanCatalog;
 use App\Services\Billing\PlanChange;
@@ -153,6 +154,8 @@ class CheckoutController extends Controller
                 'next_due_date' => $current->paidUntil(),
                 'courtesy' => $current->courtesy,
                 'method' => $current->courtesy || $current->status === 'trial' ? null : self::method($current),
+                // Pix Automático: as mensalidades são debitadas sozinhas no banco de quem paga.
+                'pix_auto' => PixAutomatic::active($current) && ! $current->canceled_at,
                 // Cupom da contratação: vale em todas as renovações enquanto plano e ciclo forem mantidos.
                 'coupon' => self::couponInfo($current),
             ] : null,
@@ -227,7 +230,7 @@ class CheckoutController extends Controller
             // Uso do mês: a mesma conta do GET /api/v1/account e da tela de consentimento dos aplicativos.
             'usage' => app(AccountUsage::class)->usage($account),
             'overdue' => $this->overdue($account),
-            'payments' => $account->payments()->latest('due_date')->latest('id')->get()->map(fn ($p) => [
+            'payments' => $account->payments()->with('subscription')->latest('due_date')->latest('id')->get()->map(fn ($p) => [
                 'id' => $p->id,
                 'description' => $p->description,
                 'value' => (float) $p->value,
@@ -235,6 +238,7 @@ class CheckoutController extends Controller
                 'status' => $p->status,
                 'status_label' => Payment::STATUS_LABELS[$p->status] ?? $p->status,
                 'invoice_url' => in_array($p->status, ['pending', 'overdue'], true) ? $p->invoice_url : null,
+                'debit' => $p->status === 'pending' && PixAutomatic::debits($p),
                 // Cobrança do pedido em aberto: paga pela página de pagamento do app (cartão, Pix ou boleto).
                 'checkout' => $pending && (int) $p->subscription_id === (int) $pending->id && in_array($p->status, ['pending', 'overdue'], true),
             ]),
@@ -325,6 +329,8 @@ class CheckoutController extends Controller
             // Só um CPF ou CNPJ certo dispensa o campo: o que o Asaas recusaria volta nele, para corrigir.
             'account' => ['name' => $account->name, 'document' => $account->document ? TaxId::format($account->document) : null, 'has_document' => TaxId::valid($account->document)],
             'payer' => ['phone' => $user->phone],
+            // Pix Automático liberado: o banco pode oferecer o débito das próximas mensalidades.
+            'pixAuto' => app(PixAutomatic::class)->offered($account),
             'offer' => collect($offer)->only(['key', 'name', 'description', 'badge', 'monthly', 'yearly', 'highlights'])->all(),
             'planId' => $plan->id,
             // Fora de venda, só dá para pagar ou cancelar o pedido já feito.
@@ -574,6 +580,7 @@ class CheckoutController extends Controller
             'coupon' => self::couponInfo($sub),
             'due_date' => $payment?->due_date?->toDateString(),
             'pix' => $open && $method === 'pix' ? $billing->pixFor($payment) : null,
+            'pix_auto' => $method === 'pix' && in_array($sub->pix_auto_status, [PixAutomatic::CREATED, PixAutomatic::ACTIVE], true),
             'boleto' => $open && $method === 'boleto' ? $billing->boletoFor($payment) : null,
             'invoice_url' => $open ? $payment->invoice_url : null,
             // Pedido sem resposta do Asaas: ainda não dá para trocar de forma nem cancelar (evita cobrança dupla).

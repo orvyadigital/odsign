@@ -224,6 +224,7 @@ class BillingService
     protected function createRemote(Subscription $sub, array $payload): void
     {
         $payload['externalReference'] = 'sub:'.$sub->id;
+        $payload += app(PixAutomatic::class)->mode($sub->account, $payload['billingType']);
         try {
             $remote = isset($payload['creditCard']) ? $this->asaas->createCardSubscription($payload) : $this->asaas->createSubscription($payload);
         } catch (AsaasUncertainException $e) {
@@ -235,8 +236,8 @@ class BillingService
             $sub->delete();
             throw $e;
         }
-        // Só o id: o token do cartão que o Asaas devolve é descartado.
-        $sub->update(['asaas_subscription_id' => $remote['id']]);
+        // Só o id e a oferta do Pix Automático: o token do cartão que o Asaas devolve é descartado.
+        $sub->update(['asaas_subscription_id' => $remote['id']] + PixAutomatic::created($remote));
     }
 
     /**
@@ -1125,13 +1126,18 @@ class BillingService
     }
 
     /**
-     * Processa o webhook do Asaas (eventos PAYMENT_*). Idempotente: o mesmo evento entregue de novo, ou fora
+     * Processa o webhook do Asaas (eventos PAYMENT_* e, em PixAutomatic, os do Pix Automático). Idempotente: o mesmo evento entregue de novo, ou fora
      * de ordem, não duplica a cobrança nem faz o status voltar (ex.: paga → vencida). Eventos desconhecidos
      * ou incompletos são ignorados sem erro (o Asaas pausa a fila quando recebe erros).
      */
     public function handleWebhook(array $payload): void
     {
         $event = is_string($payload['event'] ?? null) ? $payload['event'] : '';
+        if (PixAutomatic::handles($event)) {
+            app(PixAutomatic::class)->handle($event, $payload);
+
+            return;
+        }
         $data = $payload['payment'] ?? null;
         if (! str_starts_with($event, 'PAYMENT_') || ! is_array($data) || ! is_string($data['id'] ?? null) || $data['id'] === '') {
             return;

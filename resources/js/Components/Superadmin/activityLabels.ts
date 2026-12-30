@@ -82,6 +82,8 @@ export const ACTION_LABELS: Record<string, string> = {
     usage_started: 'ativou o Pague pelo uso na',
     usage_scheduled: 'marcou o Pague pelo uso para a',
     usage_canceled: 'cancelou o Pague pelo uso da',
+    pix_auto_on: 'teve o Pix Automático ligado na',
+    pix_auto_off: 'teve o Pix Automático desligado na',
     usage_declined: 'teve o cartão recusado na fatura do uso da',
     usage_forgiven: 'dispensou o uso não cobrado da',
     usage_waived: 'dispensou a fatura do uso da',
@@ -176,7 +178,7 @@ export function actionTone(action: string): ActionTone {
     if (action === 'cli_denied' || action === 'cli_blocked') return 'danger';
     if (action.startsWith('impersonate') || action === 'cli_opened') return 'warning';
     if (['created', 'restored', 'signup', 'oauth_connected', 'checkout_paid', 'reactivated_paid', 'reactivated_plan', 'trial_started'].includes(action)) return 'success';
-    if (['oauth_disconnected', 'plan_canceled', 'usage_canceled', 'usage_declined', 'checkout_uncertain', 'free_ended', 'trial_ended', 'plan_ended', 'plan_refunded', 'account_deletion_requested'].includes(action)) return 'warning';
+    if (['oauth_disconnected', 'plan_canceled', 'usage_canceled', 'usage_declined', 'pix_auto_off', 'checkout_uncertain', 'free_ended', 'trial_ended', 'plan_ended', 'plan_refunded', 'account_deletion_requested'].includes(action)) return 'warning';
     if (action === 'login' || action === 'logout') return 'neutral';
     return 'info';
 }

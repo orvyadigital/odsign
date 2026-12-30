@@ -65,7 +65,7 @@ const props = defineProps<{
     account: { name: string; has_document: boolean };
     plan: { id: number; name: string; cycle: string; price: number; free: boolean } | null;
     // coupon: cupom da contratação (vale em todas as renovações enquanto plano e ciclo forem mantidos).
-    subscription: { status: string; status_label: string; value: number; next_due_date: string | null; courtesy: boolean; method: PayMethod | 'other' | null; coupon: { code: string; pct: number; discount: number } | null } | null;
+    subscription: { status: string; status_label: string; value: number; next_due_date: string | null; courtesy: boolean; method: PayMethod | 'other' | null; pix_auto: boolean; coupon: { code: string; pct: number; discount: number } | null } | null;
     pending: { id: number; plan: string | null; cycle: string | null; method: 'credit_card' | 'pix' | 'boleto' | 'other'; value: number; coupon: { code: string; pct: number; discount: number } | null; created_at: string | null; invoice_url: string | null } | null;
     usage: Record<'envelopes' | 'users' | 'whatsapp' | 'sms', { used: number; limit: number | null }>;
     /** Links curtos: os criados no mês e os finais personalizados da conta (null sem eles), e o que muda neles em cada plano. */
@@ -73,7 +73,7 @@ const props = defineProps<{
     linksAfter: Record<number, string>;
     /** A cobrança vencida mais antiga, com o último dia para pagar antes de os envios pararem (null com a regra desligada) ou se eles já pararam. */
     overdue: { count: number; value: number; due_date: string | null; last_day: string | null; paused: boolean; invoice_url: string | null } | null;
-    payments: { id: number; description: string | null; value: number; due_date: string | null; status: string; status_label: string; invoice_url: string | null; checkout: boolean }[];
+    payments: { id: number; description: string | null; value: number; due_date: string | null; status: string; status_label: string; invoice_url: string | null; debit: boolean; checkout: boolean }[];
     // included/comparison: "Incluído em todos os planos" e o comparativo (só o que muda), os mesmos do site.
     catalog: { offers: Offer[]; max_savings_pct: number | null; comparison?: PlanComparison; included?: Included; unlimited?: PlanUnlimited };
     selected: { plan_id: number; cycle: Cycle } | null;
@@ -176,7 +176,7 @@ const METHODS: { value: PayMethod; label: string; icon: typeof CreditCard }[] = 
     { value: 'pix', label: 'Pix', icon: QrCode },
     { value: 'boleto', label: 'Boleto', icon: Barcode },
 ];
-const methodLabel = computed(() => METHODS.find((m) => m.value === props.subscription?.method)?.label ?? 'Link de pagamento');
+const methodLabel = computed(() => (props.subscription?.pix_auto ? 'Pix Automático' : null) ?? METHODS.find((m) => m.value === props.subscription?.method)?.label ?? 'Link de pagamento');
 const methodOpen = ref(false);
 const method = ref<PayMethod | null>(null);
 const savingMethod = ref(false);
@@ -419,6 +419,7 @@ const subscriptionTone = computed(() => billingTone(props.subscription?.status))
                         <UiDetail v-if="methodChange && subscription.method" stacked label="Pagamento">
                             <span class="font-medium">{{ methodLabel }}</span>
                             <UiButton v-if="!impersonating" variant="link" class="ml-2" @click="openMethod">Trocar<span class="sr-only"> forma de pagamento</span></UiButton>
+                            <span v-if="subscription.pix_auto" class="block text-xs text-on-surface-variant">Debitado sozinho no vencimento. Para desligar, use o app do seu banco.</span>
                         </UiDetail>
                         <UiDetail v-if="subscription.coupon && !trial" stacked label="Cupom">
                             <span class="font-medium">{{ subscription.coupon.code }} ({{ subscription.coupon.pct }}% de desconto)</span>
@@ -463,6 +464,7 @@ const subscriptionTone = computed(() => billingTone(props.subscription?.status))
                                         <span class="sm:hidden">Vence em {{ formatDate(p.due_date) }}</span>
                                         <UiBadge :tone="paymentTone(p.status)">{{ p.status_label }}</UiBadge>
                                     </p>
+                                    <p v-if="p.debit" class="mt-1 text-xs text-on-surface-variant">Débito pelo Pix Automático no vencimento</p>
                                 </td>
                                 <td class="hidden whitespace-nowrap sm:table-cell">{{ formatDate(p.due_date) }}</td>
                                 <td class="text-right whitespace-nowrap tabular-nums">{{ money(p.value) }}</td>
@@ -686,6 +688,7 @@ const subscriptionTone = computed(() => billingTone(props.subscription?.status))
                     O plano {{ changeTo.name }} começa em <b>{{ formatDate(change.on) }}</b>, o seu próximo vencimento, por <b>{{ money(change.plans[changeTo.id]) }}</b> por {{ plan?.cycle === 'yearly' ? 'ano' : 'mês' }}. Nada é cobrado agora.
                 </p>
                 <p v-if="linksAfter[changeTo.id]">{{ linksAfter[changeTo.id] }}</p>
+                <p v-if="subscription?.pix_auto">O <b>Pix Automático</b> é desligado com esta mudança: depois dela, você paga cada cobrança pelo link, em Cobranças.</p>
                 <p class="text-on-surface-variant">Até lá, você continua com o {{ plan?.name }}, que já está pago, e pode desistir da mudança quando quiser.</p>
             </div>
             <template #footer>
@@ -706,14 +709,16 @@ const subscriptionTone = computed(() => billingTone(props.subscription?.status))
                         </span>
                     </label>
                 </div>
-                <p v-if="method === 'credit_card' && methodChange.card_fee" class="text-on-surface-variant">
+                <p v-if="method === 'pix' && subscription?.pix_auto" class="text-on-surface-variant">Já é a sua forma de pagamento, com o Pix Automático ligado.</p>
+                <p v-else-if="method === 'credit_card' && methodChange.card_fee" class="text-on-surface-variant">
                     Você informa o cartão na página segura do Asaas, ao pagar a cobrança de {{ money(methodChange.card_fee.value) }} que vence em {{ formatDate(methodChange.card_fee.due_date) }}. As seguintes saem nele.
                 </p>
                 <p v-else-if="method" class="text-on-surface-variant">Vale para as próximas cobranças, com o mesmo valor e o mesmo vencimento. Você paga cada uma pelo link, em Cobranças.</p>
+                <p v-if="method && method !== 'pix' && subscription?.pix_auto">O <b>Pix Automático</b> é desligado com esta troca.</p>
             </div>
             <template #footer>
                 <UiButton variant="ghost" :disabled="savingMethod" @click="methodOpen = false">Voltar</UiButton>
-                <UiButton variant="primary" :disabled="!method" :loading="savingMethod" @click="saveMethod">{{ method === 'credit_card' ? 'Ir para o Asaas' : 'Trocar' }}</UiButton>
+                <UiButton variant="primary" :disabled="!method || (method === 'pix' && !!subscription?.pix_auto)" :loading="savingMethod" @click="saveMethod">{{ method === 'credit_card' ? 'Ir para o Asaas' : 'Trocar' }}</UiButton>
             </template>
         </UiModal>
 

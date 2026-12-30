@@ -5,12 +5,14 @@ namespace App\Services\Support\Concerns;
 use App\Jobs\DeliverWebhook;
 use App\Models\ActivityLog;
 use App\Models\Plan;
+use App\Models\Subscription;
 use App\Models\User;
 use App\Models\Webhook;
 use App\Models\WebhookDelivery;
 use App\Services\Auth\PasswordLinks;
 use App\Services\Billing\BillingService;
 use App\Services\Billing\PaymentMethodChange;
+use App\Services\Billing\PixAutomatic;
 use App\Services\Billing\PlanCatalog;
 use App\Services\Billing\PlanChange;
 use App\Services\Erasure;
@@ -47,12 +49,18 @@ trait ActsOnAccount
                 'valor' => PlanCatalog::money($plan->effectivePrice()).($plan->cycle === 'yearly' ? ' por ano' : ' por mês'),
                 'quando_muda' => 'Em '.Dates::date($sub->paidUntil()).', no próximo vencimento. Nada é cobrado agora, e o plano atual vale até lá.',
                 'da_para_desistir' => 'Até esse dia.',
-            ]);
+            ] + self::pixAutomaticEnds($sub));
         }
         $this->consume($conversation, 'odsign_alterar_plano', $user, $data, $preview);
         $sub = $this->billed(fn () => $changes->schedule($user->account, $plan));
 
         return ['feito' => true, 'plano_novo' => $sub->nextPlan?->name, 'comeca_em' => Dates::date($sub->next_plan_on?->toDateString()), 'plano_ate_la' => $sub->plan?->name];
+    }
+
+    /** Mudar o valor ou a forma de pagamento desliga o Pix Automático: a pessoa precisa saber antes. @return array<string, string> */
+    protected static function pixAutomaticEnds(Subscription $sub): array
+    {
+        return PixAutomatic::active($sub) ? ['pix_automatico' => 'É desligado com esta mudança: as próximas mensalidades deixam de ser debitadas sozinhas.'] : [];
     }
 
     /** @return array<string, mixed> */
@@ -120,7 +128,7 @@ trait ActsOnAccount
                 'de' => PaymentMethodChange::LABELS[$sub->billing_type] ?? 'escolha na fatura',
                 'para' => PaymentMethodChange::LABELS[$type],
                 'depois' => 'Vale para as próximas cobranças e para as que estão em aberto, com o mesmo valor e o mesmo vencimento.',
-            ]);
+            ] + self::pixAutomaticEnds($sub));
         }
         $this->consume($conversation, 'odsign_trocar_forma_de_pagamento', $user, $data, $preview);
         $this->billed(fn () => app(PaymentMethodChange::class)->to($user->account, $type));

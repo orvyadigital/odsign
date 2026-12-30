@@ -95,6 +95,9 @@ decidiu em 23/12/2026.
 12. **Um PDF assinado para cada documento** (`modulos/conjunto-de-envelopes.md`), ligado para todos em 27/12/2026, com o termo aprovado pelo
    dono: falta percorrer um envio de verdade, por e-mail e pelo WhatsApp, e publicar as versões dos apps com a opção.
 
+29. **Pix Automático** (`integracoes/asaas.md`), pronto e desligado: falta o Asaas liberar o recurso na conta da produção e confirmar a
+    tarifa, os 10 eventos no webhook, o artigo da central e a ordem do dono para ligar.
+
 ### Documento pessoal com uma opção só, esperando o dono
 
 28. No ar desde 28/12/2026 no servidor, nas telas, na central de ajuda e no site (`modulos/auth-document.md`). Faltam, com o ok do dono:

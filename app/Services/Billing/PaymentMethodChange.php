@@ -75,6 +75,7 @@ class PaymentMethodChange
                 }
                 $sub->update($card ? ['next_billing_type' => $sub->billing_type === $type ? null : $type] : ['billing_type' => $type, 'next_billing_type' => null]);
                 $sub->openFees()->update(['billing_type' => $type]);
+                PixAutomatic::ended($sub);
             }
             ActivityLog::record('payment_method_changed', $account, ['method' => $type], ($card ? 'Foi à página do Asaas para informar o cartão' : 'Forma de pagamento trocada para '.self::LABELS[$type]).' (plano '.$sub->plan?->name.')');
 

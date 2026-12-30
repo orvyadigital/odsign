@@ -15,8 +15,8 @@ use Illuminate\Support\Carbon;
 /**
  * Lembretes de cobrança da plataforma por SMS (Superadmin › Cobranças › Lembretes por SMS):
  *
- * - antes do vencimento, nos dias escolhidos (ex.: 3 e 1 dia antes), exceto assinaturas no cartão de crédito,
- *   que o Asaas cobra automaticamente;
+ * - antes do vencimento, nos dias escolhidos (ex.: 3 e 1 dia antes), exceto assinaturas no cartão de crédito e no
+ *   Pix Automático, que o Asaas cobra automaticamente;
  * - em atraso (inadimplência), nos dias de atraso escolhidos (ex.: 1, 3 e 7), para qualquer forma de pagamento.
  *
  * Só das cobranças que a conta deve (Payment::owed): a de um pedido que ainda não foi pago não tem lembrete.
@@ -55,11 +55,14 @@ class BillingReminders
         Setting::put(self::SETTING, json_encode(array_intersect_key($data, self::DEFAULTS) + self::DEFAULTS));
     }
 
-    /** Mensalidade cobrada automaticamente (cartão de crédito): não recebe lembrete antes do vencimento. A avulsa recebe. */
+    /** Mensalidade cobrada automaticamente (cartão de crédito ou Pix Automático): não recebe lembrete antes do vencimento. A avulsa recebe. */
     public static function automatic(Payment $p): bool
     {
         if (! $p->isFee()) {
             return false;
+        }
+        if (PixAutomatic::debits($p)) {
+            return true;
         }
         $type = strtoupper((string) ($p->subscription?->billing_type ?: $p->billing_type));
 
