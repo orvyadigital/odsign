@@ -171,7 +171,7 @@ class AccountAlerts
         });
     }
 
-    /** O débito do Pix Automático não foi feito (SendPixDebitNotice): sino e e-mail, uma vez por cobrança. */
+    /** O débito do Pix Automático não foi feito (SendPixNotice): sino e e-mail, uma vez por cobrança. */
     public function pixDebitFailed(Payment $payment): void
     {
         NotificationCenter::safely(function () use ($payment) {

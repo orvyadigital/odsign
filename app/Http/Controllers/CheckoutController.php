@@ -165,6 +165,8 @@ class CheckoutController extends Controller
             'cancellation' => $cancelable ? [
                 'ends_at' => PlanCancellation::endsAt($cancelable),
                 'unpaid' => PlanCancellation::unpaid($cancelable),
+                // O débito do Pix Automático em andamento não se desfaz com o cancelamento.
+                'debiting' => PixAutomatic::feeDebiting($cancelable) !== null,
                 'fallback' => ($fallback = TrialService::freePlanFor($account, Carbon::parse(PlanCancellation::endsAt($cancelable))->addDay()->toDateString(), (int) $cancelable->plan_id))?->name,
                 // Os finais personalizados dos links curtos que pausam no plano gratuito (null: nenhum). Sem ele, o plano de agora segue valendo para eles.
                 'links' => $fallback ? app(ShortUrls::class)->customsAfter($account, $fallback) : null,
@@ -230,7 +232,7 @@ class CheckoutController extends Controller
             // Uso do mês: a mesma conta do GET /api/v1/account e da tela de consentimento dos aplicativos.
             'usage' => app(AccountUsage::class)->usage($account),
             'overdue' => $this->overdue($account),
-            // No dia do débito do Pix Automático, sem o link: o Asaas só desfaz o débito do que for pago até a véspera.
+            // Enquanto o Pix Automático debita, sem o link: quem pagasse por ele pagaria duas vezes.
             'payments' => $account->payments()->with('subscription')->latest('due_date')->latest('id')->get()->map(fn ($p) => [
                 'id' => $p->id,
                 'description' => $p->description,
@@ -238,7 +240,7 @@ class CheckoutController extends Controller
                 'due_date' => $p->due_date?->toDateString(),
                 'status' => $p->status,
                 'status_label' => Payment::STATUS_LABELS[$p->status] ?? $p->status,
-                'invoice_url' => in_array($p->status, ['pending', 'overdue'], true) && ! PixAutomatic::debitsToday($p) ? $p->invoice_url : null,
+                'invoice_url' => in_array($p->status, ['pending', 'overdue'], true) && ! PixAutomatic::debiting($p) ? $p->invoice_url : null,
                 'debit' => $p->status === 'pending' && PixAutomatic::debits($p),
                 // Cobrança do pedido em aberto: paga pela página de pagamento do app (cartão, Pix ou boleto).
                 'checkout' => $pending && (int) $p->subscription_id === (int) $pending->id && in_array($p->status, ['pending', 'overdue'], true),

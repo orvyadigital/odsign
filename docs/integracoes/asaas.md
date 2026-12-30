@@ -168,10 +168,14 @@ não autoriza, ou usa um banco que não oferece, segue pagando cada cobrança pe
   (`created`, `scheduled`, `refused`, `canceled`), com o número de cada um, pelos avisos `PIX_AUTOMATIC_RECURRING_*`. Eles repetem e
   chegam fora de ordem: a situação só anda para a frente, o fim de um número antigo não derruba o que vale, e só conta a assinatura do
   próprio cliente do Asaas.
-- **No dia do débito, a cobrança fica sem o link de pagar:** o Asaas só desfaz o débito do que for pago por outro meio até a véspera.
+- **Enquanto o banco debita (das 22h da véspera ao fim do dia do vencimento, `PixAutomatic::debiting`), nada muda na cobrança:** ela fica sem
+  o link em Cobranças, no chat e no reenvio pelo Superadmin, e o plano menor e a troca de forma esperam o dia seguinte. O Asaas não desfaz
+  mais esse débito, nem com a autorização encerrada, e a pessoa pagaria duas vezes. Cancelar o plano pode, com o aviso.
+- **Autorizou em cima da hora:** a cobrança que vence no próximo dia útil sem débito pedido segue com o link e o lembrete.
 - **Lembrete:** a mensalidade com débito não recebe o lembrete de antes do vencimento, como no cartão. Se o débito é recusado, o Asaas não
   tenta de novo: a cobrança segue em aberto, o lembrete volta, e o administrador é avisado no sino e por e-mail (`billing.pix_refused`),
-  10 minutos depois e só se ela ainda não foi paga (`SendPixDebitNotice`). Autorização desligada no banco: `billing.pix_off`.
+  10 minutos depois e só se ela ainda não foi paga (`SendPixNotice`). Autorização que acabou sem uma mudança feita aqui: `billing.pix_off`,
+  com a mesma espera.
 - **Pagou, valeu:** quem confirma o pagamento continua sendo só o aviso `PAYMENT_*`.
 
 **Para ligar na produção**, nesta ordem: (1) o Asaas libera o recurso na conta (em 30/12/2026, a API responde 403, "Sua conta não tem

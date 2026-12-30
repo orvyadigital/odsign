@@ -2,15 +2,16 @@
 
 namespace App\Services\Billing;
 
-use App\Jobs\SendPixDebitNotice;
+use App\Jobs\SendPixNotice;
 use App\Models\Account;
 use App\Models\ActivityLog;
 use App\Models\Payment;
 use App\Models\Subscription;
 use App\Services\FeatureManager;
-use App\Services\Notifications\AccountAlerts;
 use App\Support\Dates;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 /**
  * Pix Automático (30/12/2026, docs/integracoes/asaas.md): quem contrata no Pix paga a 1ª mensalidade como sempre, e o banco oferece
@@ -43,6 +44,9 @@ class PixAutomatic
     protected const AUTHORIZATION = ['CREATED' => self::CREATED, 'ACTIVATED' => self::ACTIVE, 'CANCELLED' => self::CANCELED, 'REFUSED' => self::CANCELED, 'EXPIRED' => self::EXPIRED];
 
     protected const INSTRUCTION = ['CREATED' => self::CREATED, 'SCHEDULED' => self::SCHEDULED, 'REFUSED' => self::REFUSED, 'CANCELLED' => self::CANCELED];
+
+    /** O débito já pedido ao banco. */
+    protected const ASKED = [self::CREATED, self::SCHEDULED];
 
     /** Ordem das situações; as de 3 são finais (moves). */
     protected const RANK = [self::CREATED => 1, self::ACTIVE => 2, self::SCHEDULED => 2, self::CANCELED => 3, self::EXPIRED => 3, self::REFUSED => 3];
@@ -80,16 +84,38 @@ class PixAutomatic
         return $sub?->pix_auto_status === self::ACTIVE && $sub->billing_type === 'PIX';
     }
 
-    /** Esta cobrança sai sozinha: o débito não foi recusado nem desfeito. */
+    /** Esta cobrança sai sozinha: o débito está com o banco ou ainda dá tempo de ele ser pedido (o Asaas o faz dias antes do vencimento). */
     public static function debits(Payment $payment): bool
     {
-        return $payment->isFee() && self::active($payment->subscription) && ! in_array($payment->pix_debit, [self::REFUSED, self::CANCELED], true);
+        if (! $payment->isFee()) {
+            return false;
+        }
+
+        return self::debiting($payment) || (self::active($payment->subscription) && (in_array($payment->pix_debit, self::ASKED, true)
+            || ($payment->pix_debit === null && $payment->due_date?->toDateString() > Carbon::parse(Dates::today())->addWeekday()->toDateString())));
     }
 
-    /** O débito é hoje: quem pagar por outro meio paga duas vezes. */
-    public static function debitsToday(Payment $payment): bool
+    /**
+     * O débito está sendo feito: das 22h da véspera ao fim do dia do vencimento, o Asaas não o desfaz mais, nem quando a autorização
+     * acaba. Quem pagasse por outro meio pagaria duas vezes.
+     */
+    public static function debiting(Payment $payment): bool
     {
-        return $payment->status === 'pending' && $payment->due_date?->toDateString() === Dates::today() && self::debits($payment);
+        return $payment->status === 'pending' && in_array($payment->pix_debit, self::ASKED, true) && $payment->due_date?->toDateString() <= Dates::local(now()->addHours(2))->toDateString();
+    }
+
+    /** A mensalidade que está sendo debitada agora. */
+    public static function feeDebiting(?Subscription $sub): ?Payment
+    {
+        return $sub?->openFees()->whereIn('pix_debit', self::ASKED)->get()->first(self::debiting(...));
+    }
+
+    /** Mudar a cobrança que o banco já está debitando não desfaz o débito: a mudança espera. @throws RuntimeException com a mensagem para a pessoa */
+    public static function waitForDebit(Subscription $sub): void
+    {
+        if ($fee = self::feeDebiting($sub)) {
+            throw new RuntimeException('A mensalidade de '.Dates::date($fee->due_date->toDateString()).' já está sendo debitada pelo Pix Automático. Tente de novo depois desse dia.');
+        }
     }
 
     /** Uma mudança pedida aqui (valor, forma de pagamento ou cancelamento) encerrou a autorização no Asaas. */
@@ -165,10 +191,7 @@ class PixAutomatic
                 ActivityLog::record('pix_auto_on', $sub->account, ['plan' => $sub->plan?->name], 'Pix Automático ligado no banco de quem paga: as próximas mensalidades são debitadas sozinhas', true);
             } elseif ($from === self::ACTIVE) {
                 self::off($sub, self::text($data, 'cancellationReason') ?: $to);
-                // O que nós encerramos (troca de plano ou de forma, cancelamento) a pessoa já sabe.
-                if (self::text($data, 'cancellationReason') !== 'REQUESTED_BY_RECEIVER_USER' && in_array($sub->status, ['active', 'overdue'], true) && ! $sub->canceled_at) {
-                    DB::afterCommit(fn () => app(AccountAlerts::class)->pixAutomaticOff($sub));
-                }
+                SendPixNotice::later($sub);
             }
         });
     }
@@ -188,7 +211,7 @@ class PixAutomatic
             }
             $payment->update(['pix_debit_id' => $id, 'pix_debit' => $to]);
             if (in_array($to, [self::REFUSED, self::CANCELED], true) && in_array($payment->status, ['pending', 'overdue'], true)) {
-                SendPixDebitNotice::later($payment);
+                SendPixNotice::later($payment);
             }
         });
     }

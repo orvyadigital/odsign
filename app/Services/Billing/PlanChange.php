@@ -136,6 +136,7 @@ class PlanChange
      */
     protected function charge(Subscription $sub, float $value, string $description): void
     {
+        PixAutomatic::waitForDebit($sub);
         if ($sub->asaas_subscription_id) {
             if (! $this->asaas->configured()) {
                 throw new RuntimeException(self::FAILED);

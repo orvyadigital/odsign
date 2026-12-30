@@ -100,7 +100,7 @@ const props = defineProps<{
     awaitingPlan: { reason: string | null; plan: string | null } | null;
     // Cancelar plano: até quando o plano segue (o vencimento já pago; com a mensalidade vencida, hoje) e o que vem depois.
     // refund: nos 7 dias do arrependimento, até quando pedir o valor de volta, e onde.
-    cancellation: { ends_at: string; unpaid: boolean; fallback: string | null; links: string | null; pending: string | null; refund: { until: string; url: string } | null } | null;
+    cancellation: { ends_at: string; unpaid: boolean; debiting: boolean; fallback: string | null; links: string | null; pending: string | null; refund: { until: string; url: string } | null } | null;
     // Plano já cancelado, ainda em vigor até `until` (sem renovação); `resumable`: dá para desfazer (até o último dia), com a
     // próxima cobrança de `value` em `resume_due`.
     canceled: { plan: string | null; until: string | null; canceled_at: string | null; fallback: string | null; resumable: boolean; resume_due: string; value: number } | null;
@@ -670,6 +670,7 @@ const subscriptionTone = computed(() => billingTone(props.subscription?.status))
                 </p>
                 <p v-if="cancellation.links">{{ cancellation.links }}</p>
                 <p v-if="subscription?.pix_auto">O <b>Pix Automático</b> é desligado agora e não volta se você desfizer o cancelamento.</p>
+                <p v-if="cancellation.debiting">A mensalidade deste vencimento já está com o banco e ainda pode ser debitada.</p>
                 <p v-if="cancellation.refund">
                     Contratou há menos de 7 dias e se arrependeu? Você tem direito ao valor de volta: peça até {{ formatDate(cancellation.refund.until) }} no
                     <UiButton variant="link" external :href="cancellation.refund.url" target="_blank" rel="noopener">Fale conosco<span class="sr-only"> (abre em outra aba)</span></UiButton>.

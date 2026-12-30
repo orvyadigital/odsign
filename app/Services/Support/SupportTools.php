@@ -20,6 +20,7 @@ use App\Services\Billing\AsaasUncertainException;
 use App\Services\Billing\BillingService;
 use App\Services\Billing\CouponException;
 use App\Services\Billing\Coupons;
+use App\Services\Billing\PixAutomatic;
 use App\Services\Billing\PlanCancellation;
 use App\Services\Billing\PlanCatalog;
 use App\Services\Billing\PlanChange;
@@ -393,17 +394,24 @@ class SupportTools
         };
     }
 
+    protected const DEBITING = 'Esta mensalidade já está sendo debitada pelo Pix Automático. Diga para a pessoa não pagar por outro meio, porque pagaria duas vezes.';
+
     /** @return array<string, mixed> */
     protected function payments(User $user): array
     {
-        return ['cobrancas' => $user->account->payments()->latest('due_date')->limit(12)->get()->map(fn (Payment $p) => [
+        return ['cobrancas' => $user->account->payments()->with('subscription')->latest('due_date')->limit(12)->get()->map(fn (Payment $p) => [
             'id' => (string) $p->id,
             'descricao' => $p->description,
             'valor' => PlanCatalog::money((float) $p->value),
             'vencimento' => Dates::date($p->due_date?->toDateString()),
             'situacao' => Payment::STATUS_LABELS[$p->status] ?? $p->status,
             'paga_em' => Dates::date($p->paid_at?->toDateString()),
-            'link_da_fatura' => $this->open($p) ? $p->invoice_url : null,
+            'link_da_fatura' => $this->open($p) && ! PixAutomatic::debiting($p) ? $p->invoice_url : null,
+            'pix_automatico' => match (true) {
+                PixAutomatic::debiting($p) => self::DEBITING,
+                $p->status === 'pending' && PixAutomatic::debits($p) => 'É debitada sozinha no vencimento.',
+                default => null,
+            },
         ])->all(), 'onde_ver_no_app' => route('settings.plan')];
     }
 
@@ -416,6 +424,9 @@ class SupportTools
         }
         if (! $this->open($p)) {
             return ['situacao' => Payment::STATUS_LABELS[$p->status] ?? $p->status, 'orientacao' => 'Esta cobrança não está em aberto: não há o que pagar.'];
+        }
+        if (PixAutomatic::debiting($p)) {
+            return ['situacao' => Payment::STATUS_LABELS[$p->status] ?? $p->status, 'orientacao' => self::DEBITING];
         }
         $billing = app(BillingService::class);
 
@@ -534,6 +545,7 @@ class SupportTools
                 'mensalidade_em_aberto' => PlanCancellation::unpaid($sub) ? 'Há mensalidade vencida: o plano vale só até hoje.' : null,
                 'direito_de_arrependimento' => $withdrawal ? 'Até '.Dates::date($withdrawal).', quem contratou pela internet pode receber o valor de volta (Código de Defesa do Consumidor, art. 49). Conte isso à pessoa: se ela quiser a devolução, passe para a equipe, que faz o estorno.' : null,
                 'depois' => 'A cobrança recorrente para agora e nada mais é cobrado. Depois do último dia, a conta vai para o plano gratuito, se ainda tiver direito, ou para de enviar envelopes até contratar outro plano. Dá para desfazer até o último dia.',
+                'debito_em_andamento' => PixAutomatic::feeDebiting($sub) ? 'A mensalidade deste vencimento já está com o banco e ainda pode ser debitada.' : null,
             ] + self::pixAutomaticEnds($sub));
         }
         $this->consume($conversation, 'odsign_cancelar_plano', $user, ['sub' => $sub->id], $preview);

@@ -13,6 +13,7 @@ use App\Models\Subscription;
 use App\Services\Billing\AsaasClient;
 use App\Services\Billing\BillingReminders;
 use App\Services\Billing\BillingService;
+use App\Services\Billing\PixAutomatic;
 use App\Services\IntegrationConfigurator;
 use App\Services\Notifier;
 use App\Services\Sms\SmsService;
@@ -264,6 +265,9 @@ class BillingController extends Controller
         $to = $payment->account?->email;
         if (! $to || ! $payment->invoice_url) {
             return back()->with('error', 'Conta sem e-mail ou cobrança sem link de pagamento.');
+        }
+        if (PixAutomatic::debiting($payment)) {
+            return back()->with('error', 'Esta cobrança já está sendo debitada pelo Pix Automático: com o link, a pessoa pagaria duas vezes.');
         }
         $notifier->plain($to, 'Sua cobrança '.config('app.name'), 'Cobrança disponível', [], 'Pagar agora', $payment->invoice_url, null, [
             'icon' => 'lembrete',

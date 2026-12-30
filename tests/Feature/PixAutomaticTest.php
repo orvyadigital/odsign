@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Billing\BillingReminders;
 use App\Services\Billing\PixAutomatic;
 use App\Services\FeatureManager;
+use App\Services\Support\SupportTools;
 use Illuminate\Support\Carbon;
 use Tests\Concerns\BillsWithAsaas;
 use Tests\TestCase;
@@ -156,11 +157,45 @@ class PixAutomaticTest extends TestCase
         $fee = $this->fee($sub);
         $fee->update(['invoice_url' => 'https://asaas.test/i/1']);
         $link = fn () => collect($this->page()['payments'])->firstWhere('id', $fee->id)['invoice_url'];
+        $this->instruction($fee, 'SCHEDULED');
         $this->assertNotNull($link());
+        // 22h da véspera em Brasília: o Asaas não desfaz mais o débito.
+        Carbon::setTestNow($fee->due_date->copy()->setTime(0, 59));
+        $this->assertNotNull($link());
+        Carbon::setTestNow($fee->due_date->copy()->setTime(1, 0));
+        $this->assertNull($link());
         Carbon::setTestNow($fee->due_date->copy()->setTime(15, 0));
         $this->assertNull($link());
+        $this->assertTrue($this->page()['cancellation']['debiting']);
+
+        // No chat e no reenvio pela equipe, também sem o link.
+        $chat = fn (string $tool) => json_encode(app(SupportTools::class)->run($tool, $this->admin->fresh(), ['cobranca_id' => (string) $fee->id], 'conversa-1'), JSON_UNESCAPED_SLASHES);
+        foreach (['odsign_cobrancas', 'odsign_segunda_via'] as $tool) {
+            $this->assertStringNotContainsString('asaas.test/i/1', $chat($tool));
+        }
+        $this->actingAs(User::factory()->superadmin()->create())->post(route('superadmin.billing.resend', $fee->id))->assertSessionHas('error');
+
+        // Trocar a forma ou o plano não desfaz esse débito: espera.
+        $this->actingAs($this->admin->fresh())->post(route('settings.plan.method'), ['method' => 'boleto'])->assertSessionHas('error');
+        $this->assertSame('active', $sub->fresh()->pix_auto_status);
+        $sub->update(['pix_auto_status' => 'canceled']);
+        $this->assertNull($link());
+        $this->assertTrue(BillingReminders::automatic($fee->fresh()));
+        $sub->update(['pix_auto_status' => 'active']);
+
         $this->instruction($fee, 'REFUSED');
         $this->assertNotNull($link());
+    }
+
+    public function test_a_fee_about_to_be_due_without_a_debit_keeps_link_and_reminder(): void
+    {
+        $sub = $this->authorized();
+        $fee = $this->fee($sub);
+        $fee->update(['invoice_url' => 'https://asaas.test/i/1']);
+        Carbon::setTestNow($fee->due_date->copy()->subDay()->setTime(15, 0));
+        $row = collect($this->page()['payments'])->firstWhere('id', $fee->id);
+        $this->assertSame(['https://asaas.test/i/1', false], [$row['invoice_url'], $row['debit']]);
+        $this->assertFalse(BillingReminders::automatic($fee->fresh()));
     }
 
     public function test_events_of_someone_else_or_incomplete_are_ignored(): void
@@ -207,6 +242,7 @@ class PixAutomaticTest extends TestCase
     {
         $sub = $this->authorized();
         $this->authorization($sub, 'CANCELLED', ['cancellationReason' => 'REQUESTED_BY_PAYER_USER']);
+        Carbon::setTestNow(now()->addMinutes(11));
         $this->work();
         $this->assertContains('billing.pix_off', $this->bell($this->admin));
         $this->assertFalse($this->page()['subscription']['pix_auto']);
@@ -219,9 +255,21 @@ class PixAutomaticTest extends TestCase
         $sub = $this->authorized('Business');
         $this->actingAs($this->admin->fresh())->post(route('settings.plan.change'), ['plan_id' => $this->plans['Team']->id])->assertSessionHas('success');
         $this->assertSame('canceled', $sub->fresh()->pix_auto_status);
+        // O aviso do Asaas pode chegar antes de a mudança terminar aqui.
+        $sub->fresh()->update(['pix_auto_status' => 'active']);
         $this->authorization($sub, 'CANCELLED', ['cancellationReason' => 'REQUESTED_BY_RECEIVER_USER']);
+        Carbon::setTestNow(now()->addMinutes(11));
         $this->work();
         $this->assertNotContains('billing.pix_off', $this->bell($this->admin));
+    }
+
+    public function test_ended_in_the_asaas_panel_the_account_is_told(): void
+    {
+        $sub = $this->authorized();
+        $this->authorization($sub, 'CANCELLED', ['cancellationReason' => 'REQUESTED_BY_RECEIVER_USER']);
+        Carbon::setTestNow(now()->addMinutes(11));
+        $this->work();
+        $this->assertContains('billing.pix_off', $this->bell($this->admin));
     }
 
     public function test_changing_to_boleto_or_canceling_ends_it(): void

@@ -56,6 +56,7 @@ class PaymentMethodChange
     {
         return Cache::lock('plan-cancel:'.$account->id, 60)->block(10, function () use ($account, $type) {
             $sub = $this->current($account->refresh()) ?? throw new RuntimeException('Não há uma assinatura paga em que trocar a forma de pagamento.');
+            PixAutomatic::waitForDebit($sub);
             $card = $type === 'CREDIT_CARD';
             $fee = $card ? self::cardFee($sub) : null;
             if ($card && ! $fee) {
