@@ -29,7 +29,7 @@ class LegalNotify extends Command
 
     public const LINES = [
         'Publicamos a versão 2.18.11 da Política de privacidade, dos Termos de uso e do Acordo de tratamento de dados do ODSign, em vigor desde 30/12/2026.',
-        'Os convites, os códigos e os avisos pelo WhatsApp saem agora do (45) 3224-5101, o mesmo número em que a nossa equipe atende. O que alguém responder a essas mensagens chega à equipe, que usa só para atender a pessoa. O sistema que envia os convites não guarda o que ela escreve.',
+        'Os convites, os códigos e os avisos pelo WhatsApp saem agora do (45) 3189-0029, o mesmo número em que a nossa equipe atende. O que alguém responder a essas mensagens chega à equipe, que usa só para atender a pessoa. O sistema que envia os convites não guarda o que ela escreve.',
         'O chat aparece no site e no aplicativo, no navegador. O assistente virtual tira dúvidas e, com a identidade confirmada, consulta a conta. A pedido de um administrador, e só depois da confirmação dele, também muda o plano, a forma de pagamento, os dados da conta e os usuários. Ele não vê nem altera documentos ou envelopes.',
         'A Política e os Termos dizem como é o aceite antes de assinar: a pessoa marca uma caixa, que vem desmarcada.',
         'A Política também explica os avisos de segurança por e-mail.',

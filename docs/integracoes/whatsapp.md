@@ -274,14 +274,14 @@ método **Manual**. O aplicativo que era dividido com o Orvya passou a se chamar
 
 ### Número que envia: (45) 3189-0029 (30/12/2026)
 
-Por decisão do dono, os convites, avisos e códigos saem do (45) 3189-0029. No mesmo dia, por algumas horas, saíram do (45) 3224-5101, o
-dos rodapés do site e da central, que segue conectado na conta dele e fica só para o atendimento.
+Por decisão do dono, os convites, avisos e códigos saem do (45) 3189-0029. No mesmo dia, por algumas horas, saíram do (45) 3224-5101,
+que ficou sem uso no ODSign: o 3189-0029 é também o número do atendimento e dos rodapés do site e da central.
 
 **Respostas no Libredesk** (30/12/2026, decisão do dono): o webhook do número continua sendo o do ODSign, e o nginx do host manda uma cópia de
 cada aviso (`mirror` em `docker/nginx/odsign-app.conf`) a um serviço do servidor, que confere a assinatura e entrega ao Libredesk só o que as
 pessoas escrevem. Ficam só aqui a situação dos envios (marca `odsign:`), os toques em botões, as respostas dos Flows, que têm CPF, e os avisos de
 conta e de modelos. A equipe responde pelo Libredesk, com o mesmo token. O serviço e os cuidados estão no servidor, em
-`/opt/assistente-ia/whatsapp-odsign/LEIAME.md`; trocou o token, o segredo do app ou o número, muda lá também. A Política 2.18.15 descreve isso.
+`/opt/assistente-ia/whatsapp-odsign/LEIAME.md`; trocou o token, o segredo do app ou o número, muda lá também. A Política 2.18.16 descreve isso.
 
 - **Outra conta WhatsApp Business:** cada número tem a sua, as duas chamadas ODSign, no mesmo portfólio. O usuário do sistema **ODSign**
   tem acesso total às duas, então o token é o mesmo; na aba Conexão mudam só o ID da conta e o ID do número.
@@ -289,9 +289,9 @@ conta e de modelos. A equipe responde pelo Libredesk, com o mesmo token. O servi
   Assinatura pelo WhatsApp. Trocar só o ID da conta apaga da ação os IDs de Flow que não são dela (`dropForeignFlows`), e **Criar
   recomendados** acha ou cria os da conta nova.
 - **Modelos de marketing:** só existem na conta do (45) 3189-0029.
-- **O (45) 3224-5101 também está no WhatsApp Business do celular e no atendimento**, pelo aplicativo Orvya, inscrito na mesma conta.
+- **O (45) 3224-5101 também estava no WhatsApp Business do celular e no atendimento**, pelo aplicativo Orvya, inscrito na mesma conta.
   O ODSign descarta o que as pessoas escrevem, como sempre. A situação do que saiu por ele ainda chega e é registrada.
-- **Trocar para o (45) 3224-5101:** em Conexão, o ID da conta e o do número dele; Testar conexão; Criar recomendados, em Modelos, para os
+- **Trocar para o (45) 3224-5101:** na noite de 30/12/2026, a Meta passou a negar ao ODSign a conta dele; conferir o acesso antes. Em Conexão, o ID da conta e o do número dele; Testar conexão; Criar recomendados, em Modelos, para os
   Flows; e Configurar automaticamente, no webhook. A fila reinicia sozinha ao salvar.
 
 ## Configuração na Meta (passo a passo)
