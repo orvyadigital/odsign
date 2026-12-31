@@ -57,8 +57,9 @@ decidiu em 23/12/2026.
 
 ### Esperando o dono
 
-1. **Textos legais em vigor: 2.18.16, de 30/12/2026** (`legal/textos-2.18.16.md`). A Política passou pela revisão de advogado em 30/12/2026, na 2.18.13; a
-   2.18.14, a 2.18.15 e a 2.18.16, publicadas por ordem do dono sem nova revisão, tratam só do número dos convites e de quem lê as respostas a ele.
+1. **Textos legais em vigor: 2.18.17, de 30/12/2026** (`legal/textos-2.18.17.md`). A Política passou pela revisão de advogado em 30/12/2026, na 2.18.13; a
+   2.18.14, a 2.18.15 e a 2.18.16, publicadas por ordem do dono sem nova revisão, tratam só do número dos convites e de quem lê as respostas a ele;
+   a 2.18.17, também sem nova revisão, do assistente virtual no WhatsApp.
 2. **Textos legais atrás do que já está ligado.** A proposta está em `legal/textos-2.19.md`, com cada trecho atual, o novo e o motivo.
    A Política e o Acordo 2.18 não citam: o WhatsApp por QR Code (número comum,
    sem os termos de tratamento de dados da plataforma comercial da Meta); o registro do número em hash e da hora da última
@@ -145,7 +146,7 @@ no site, nas lojas e nos textos legais: o roteiro do servidor (fora do repositó
     `integracoes/whatsapp.md`, Modelo de cada ação). **Aplicativo próprio**
     (28/12/2026, mesmo documento): falta uma Assinatura pelo WhatsApp de verdade, a Meta aprovar o nome do número e, no Super Admin
     do Orvya, o dono ligar **Receber eventos no Orvya**; depois, tirar o `WHATSAPP_RELAY_URL` e o repasse.
-    **Número** (30/12/2026): os convites, avisos e códigos saem do (45) 3189-0029, que é também o do atendimento, no Libredesk, e o dos rodapés do site e da central; a Política 2.18.16 e a central já dizem isso. O (45) 3224-5101 saiu de tudo.
+    **Número** (30/12/2026): os convites, avisos e códigos saem do (45) 3189-0029, que é também o do atendimento, no Libredesk, e o dos rodapés do site e da central; a Política (2.18.17) e a central já dizem isso. O (45) 3224-5101 saiu de tudo.
     **Marketing** (26/12/2026, `modulos/whatsapp-marketing.md`, Ordem para começar a enviar): ligado, com a Política 2.18.7
     em vigor, sem aviso aos administradores (`legal/textos-2.18.7.md`), e com os convites na tela desligados. Faltam a nova versão do
     `odsign_plano_uso` com o botão Não quero receber, aprovada pela Meta na conta do (45) 3189-0029, que envia desde 30/12/2026, e o artigo da central sobre Meu perfil.

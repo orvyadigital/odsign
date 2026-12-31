@@ -31,6 +31,13 @@ apagar o `<x-site.atendimento />` do `components/site/layout.blade.php`. A confi
 pessoa entra identificada (JWT assinado com o segredo da caixa), para a equipe saber com quem fala. Ligado desde 28/12/2026:
 `support:atende --on`. As ferramentas da conta têm interruptor próprio (`--ferramentas-on`), ligado no mesmo dia ("Textos legais e dados de envelopes").
 
+**Também no WhatsApp, o (45) 3189-0029 (30/12/2026, por decisão do dono):** o mesmo assistente responde primeiro a quem escreve ao número,
+também em resposta a um convite, um código ou um aviso. Ninguém chega identificado: o número do celular não vale como identidade, e a conta só
+abre com o código enviado ao e-mail de login. As imagens que a pessoa manda podem ir à Anthropic; de outros arquivos, só o nome e o tipo. A
+parada por robô ou sondagem não vale ali, só no chat. Para uma pessoa da equipe assumir, ela atribui a conversa a si no Libredesk. Liga-se no
+servidor do atendimento, por `configurar.py --whatsapp`; desligar: tirar as duas regras do WhatsApp do ODSign no painel e a caixa de
+`caixas.json`. Textos legais: 2.18.17.
+
 **Limites do assistente (28/12/2026):** não executa mais comandos; quando a base não basta, só procura
 trechos na cópia do código. A caixa não recebe anexos. Um freio
 no servidor do atendimento limita as mensagens por conversa, por conexão e no dia, só na caixa do ODSign. O teto de gasto do mês é o do

@@ -281,7 +281,8 @@ que ficou sem uso no ODSign: o 3189-0029 é também o número do atendimento e d
 cada aviso (`mirror` em `docker/nginx/odsign-app.conf`) a um serviço do servidor, que confere a assinatura e entrega ao Libredesk só o que as
 pessoas escrevem. Ficam só aqui a situação dos envios (marca `odsign:`), os toques em botões, as respostas dos Flows, que têm CPF, e os avisos de
 conta e de modelos. A equipe responde pelo Libredesk, com o mesmo token. O serviço e os cuidados estão no servidor, em
-`/opt/assistente-ia/whatsapp-odsign/LEIAME.md`; trocou o token, o segredo do app ou o número, muda lá também. A Política 2.18.16 descreve isso.
+`/opt/assistente-ia/whatsapp-odsign/LEIAME.md`; trocou o token, o segredo do app ou o número, muda lá também. Desde a noite de
+30/12/2026, quem responde primeiro ali é o assistente do atendimento ([`atendimento.md`](atendimento.md)). A Política 2.18.17 descreve isso.
 
 - **Outra conta WhatsApp Business:** cada número tem a sua, as duas chamadas ODSign, no mesmo portfólio. O usuário do sistema **ODSign**
   tem acesso total às duas, então o token é o mesmo; na aba Conexão mudam só o ID da conta e o ID do número.

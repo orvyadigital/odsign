@@ -43,7 +43,7 @@ class LegalNotifyTest extends TestCase
 
     public function test_publication_turns_on_ai_and_whatsapp_signing_and_sets_the_free_plan_to_five(): void
     {
-        $this->assertSame('2.18.16', LegalInfo::VERSION);
+        $this->assertSame('2.18.17', LegalInfo::VERSION);
         $this->assertTrue((bool) Feature::where('key', 'envelopes.ai_recipients')->value('default_enabled'));
         $this->assertTrue((bool) Feature::where('key', 'whatsapp_signing')->value('default_enabled'));
         $this->assertSame(5, Plan::where('name', 'Starter')->value('max_envelopes_month'));
